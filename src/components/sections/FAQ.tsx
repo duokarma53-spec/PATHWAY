@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/lib/supabase";
 
-const FAQS = [
+const FALLBACK_FAQS = [
   {
     question: "What courses does Pathway provide counselling for?",
     answer: "We provide comprehensive counselling for a wide range of higher education programs including Engineering, Medical, Management, Science, and Commerce streams.",
@@ -41,7 +42,21 @@ const FAQS = [
 ];
 
 export function FAQ() {
+  const [faqs, setFaqs] = useState(FALLBACK_FAQS);
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+
+  useEffect(() => {
+    supabase
+      .from("faqs")
+      .select("question, answer")
+      .eq("is_published", true)
+      .order("display_order", { ascending: true })
+      .then(({ data, error }) => {
+        if (!error && data && data.length > 0) {
+          setFaqs(data);
+        }
+      });
+  }, []);
 
   return (
     <section className="py-16 md:py-24 bg-ivory">
@@ -52,7 +67,7 @@ export function FAQ() {
         />
 
         <div className="mt-16 space-y-4">
-          {FAQS.map((faq, index) => (
+          {faqs.map((faq, index) => (
             <div 
               key={index} 
               className="bg-white rounded-sm border border-navy/5 overflow-hidden transition-all duration-300 shadow-sm hover:shadow-md"

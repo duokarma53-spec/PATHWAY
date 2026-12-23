@@ -14,38 +14,207 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { toast } from "sonner"
+import { createClient } from "@/lib/supabase/client"
+import { useLocalVault } from "@/lib/local-vault/vault-context"
+import { CATEGORY_UI_TO_DB, recalculateStudentDocumentProgress } from "@/lib/local-vault/documents-service"
+import type { StudentDocument } from "@/lib/crm-types"
 
 type ActionType = "lead" | "student" | "application" | "task" | "appointment" | "document" | null
 
-export function CRMQuickActions({ variant = "default", className }: { variant?: any; className?: string }) {
+interface StudentOption {
+  id: string
+  name: string
+}
+
+interface UniOption {
+  id: string
+  name: string
+}
+
+export function CRMQuickActions({ className }: { variant?: string; className?: string }) {
+  const { status: vaultStatus, linkVault, unlockVault, saveDocumentToVault } = useLocalVault()
   const [activeModal, setActiveModal] = React.useState<ActionType>(null)
   const [dropdownOpen, setDropdownOpen] = React.useState(false)
-
-  // Form states
   const [formData, setFormData] = React.useState<Record<string, string>>({})
+  const [docFile, setDocFile] = React.useState<File | null>(null)
   const [loading, setLoading] = React.useState(false)
+  const [students, setStudents] = React.useState<StudentOption[]>([])
+  const [universities, setUniversities] = React.useState<UniOption[]>([])
+
+  React.useEffect(() => {
+    if (!activeModal) return
+    const supabase = createClient()
+    if (activeModal === "application" || activeModal === "document") {
+      supabase
+        .from("students")
+        .select("id, first_name, last_name")
+        .order("created_at", { ascending: false })
+        .then(({ data }) => {
+          if (data) {
+            const list = data.map((s) => ({
+              id: s.id,
+              name: `${s.first_name || ""} ${s.last_name || ""}`.trim() || "Student",
+            }))
+            setStudents(list)
+            if (list.length > 0) {
+              setFormData((prev) => ({
+                ...prev,
+                appStudentId: prev.appStudentId || list[0].id,
+                docStudentId: prev.docStudentId || list[0].id,
+              }))
+            }
+          }
+        })
+    }
+    if (activeModal === "application") {
+      supabase
+        .from("universities")
+        .select("id, name")
+        .order("name", { ascending: true })
+        .then(({ data }) => {
+          if (data) {
+            setUniversities(data)
+            if (data.length > 0) {
+              setFormData((prev) => ({
+                ...prev,
+                appUniId: prev.appUniId || data[0].id,
+              }))
+            }
+          }
+        })
+    }
+  }, [activeModal])
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value })
+    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }))
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
-    setTimeout(() => {
-      setLoading(false)
-      const actionLabels: Record<string, string> = {
-        lead: "Lead created and assigned to counsellor",
-        student: "Student profile registered successfully",
-        application: "University application created in pipeline",
-        task: "CRM follow-up task added to calendar",
-        appointment: "Consultation appointment booked",
-        document: "Document uploaded and marked for verification"
+    const supabase = createClient()
+
+    try {
+      if (activeModal === "lead") {
+        const fullName = `${formData.firstName || ""} ${formData.lastName || ""}`.trim()
+        const { error } = await supabase.from("leads").insert([
+          {
+            full_name: fullName,
+            email: formData.email || null,
+            phone: formData.phone || "",
+            destination: formData.destination || "United Kingdom",
+            course: formData.course || "",
+            lead_source: formData.source || "Website Inquiry",
+            priority: (formData.priority || "medium").toLowerCase(),
+            status: "new",
+          },
+        ])
+        if (error) throw error
+        toast.success("Lead saved to Supabase")
+      } else if (activeModal === "student") {
+        const parts = (formData.stuName || "").trim().split(" ")
+        const firstName = parts[0] || "Student"
+        const lastName = parts.slice(1).join(" ") || "-"
+        const { error } = await supabase.from("students").insert([
+          {
+            first_name: firstName,
+            last_name: lastName,
+            email: formData.stuEmail,
+            phone: formData.stuPhone || null,
+            passport_number: formData.stuPassport || null,
+            status: "active",
+          },
+        ])
+        if (error) throw error
+        toast.success("Student profile saved to Supabase")
+      } else if (activeModal === "application") {
+        if (!formData.appStudentId || !formData.appUniId) {
+          toast.error("Please ensure a student and university exist first")
+          return
+        }
+        const appRef = `APP-${Date.now().toString().slice(-6)}`
+        const { error } = await supabase.from("applications").insert([
+          {
+            application_ref: appRef,
+            student_id: formData.appStudentId,
+            university_id: formData.appUniId,
+            course_name: formData.appCourse || "Degree Program",
+            intake_term: formData.appIntake || "Sept 2026",
+            status: "university_shortlisted",
+          },
+        ])
+        if (error) throw error
+        toast.success(`Application ${appRef} created in Supabase`)
+      } else if (activeModal === "task") {
+        const dueIso = formData.taskDue
+          ? new Date(formData.taskDue).toISOString()
+          : new Date(Date.now() + 86400000).toISOString()
+        const { error } = await supabase.from("tasks").insert([
+          {
+            title: formData.taskTitle,
+            due_date: dueIso,
+            priority: (formData.taskPriority || "medium").toLowerCase(),
+            category: "follow_up",
+            status: "pending",
+          },
+        ])
+        if (error) throw error
+        toast.success("Task scheduled in Supabase")
+      } else if (activeModal === "appointment") {
+        const scheduledAt = new Date(`${formData.aptDate}T${formData.aptTime}:00`).toISOString()
+        const { error } = await supabase.from("appointments").insert([
+          {
+            appointment_type: formData.aptType || "Initial Counselling",
+            scheduled_at: scheduledAt,
+            mode: formData.aptMode || "Office In-Person",
+            status: "scheduled",
+            notes: formData.aptStudent || "",
+          },
+        ])
+        if (error) throw error
+        toast.success("Appointment booked in Supabase")
+      } else if (activeModal === "document") {
+        if (!formData.docStudentId) {
+          toast.error("Select a student first")
+          return
+        }
+        if (!docFile) {
+          toast.error("Please select a file")
+          return
+        }
+        if (vaultStatus === "unlinked") {
+          const linked = await linkVault("Office Laptop Vault")
+          if (!linked) return
+        } else if (vaultStatus === "locked") {
+          const unlocked = await unlockVault()
+          if (!unlocked) return
+        } else if (vaultStatus === "unsupported") {
+          toast.error("Raw files can only be saved locally on a desktop Chrome/Edge browser.")
+          return
+        }
+        const catUi = (formData.docCategory || "Passport") as StudentDocument["category"]
+        const res = await saveDocumentToVault({
+          studentId: formData.docStudentId,
+          documentType: catUi,
+          category: CATEGORY_UI_TO_DB[catUi] || "other",
+          file: docFile,
+        })
+        if (!res.success) {
+          toast.error(res.error || "Local Vault save failed")
+          return
+        }
+        await recalculateStudentDocumentProgress(formData.docStudentId)
+        toast.success("Saved to Laptop Local Vault & synced metadata to Supabase")
       }
-      toast.success(actionLabels[activeModal || ""] || "Action completed successfully!")
+
       setActiveModal(null)
       setFormData({})
-    }, 600)
+      setDocFile(null)
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to save record")
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -53,7 +222,7 @@ export function CRMQuickActions({ variant = "default", className }: { variant?: 
       <div className="relative inline-block text-left">
         <Button
           onClick={() => setDropdownOpen(!dropdownOpen)}
-          className={`bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-medium rounded-xl shadow-md shadow-orange-500/20 border border-orange-400/25 flex items-center gap-1.5 transition-all text-xs h-9 px-3.5 active:scale-[0.98] ${className}`}
+          className={`bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-medium rounded-xl shadow-md shadow-orange-500/20 border border-orange-400/25 flex items-center gap-1.5 transition-all text-xs h-9 px-3.5 active:scale-[0.98] ${className || ""}`}
         >
           <Plus className="h-4 w-4" />
           <span>Quick Create</span>
@@ -108,14 +277,13 @@ export function CRMQuickActions({ variant = "default", className }: { variant?: 
                 className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#E8DED5] hover:bg-cyan-500/10 hover:text-cyan-400 rounded-xl transition-all text-left"
               >
                 <Upload className="h-4 w-4 text-cyan-400" />
-                Upload Document
+                Save Document (Local Vault)
               </button>
             </div>
           </div>
         )}
       </div>
 
-      {/* Modal Dialogs */}
       <Dialog open={activeModal !== null} onOpenChange={(open) => !open && setActiveModal(null)}>
         <DialogContent className="max-w-md sm:max-w-lg liquid-glass-hero border-white/10 rounded-2xl shadow-2xl text-[#F8F5F1] backdrop-blur-2xl">
           {activeModal === "lead" && (
@@ -125,88 +293,72 @@ export function CRMQuickActions({ variant = "default", className }: { variant?: 
                   <UserPlus className="h-5 w-5" /> Add New Prospective Lead
                 </DialogTitle>
                 <DialogDescription className="text-xs text-[#897B70]">
-                  Record an incoming inquiry manually or from walk-in / phone.
+                  Record an incoming inquiry directly to Supabase.
                 </DialogDescription>
               </DialogHeader>
               <div className="grid gap-3.5 py-4">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="firstName" className="text-xs font-medium text-[#BDB0A4]">First Name *</Label>
+                    <Label htmlFor="firstName" className="text-xs text-[#BDB0A4]">First Name *</Label>
                     <Input id="firstName" name="firstName" required placeholder="Aarav" onChange={handleInputChange} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="lastName" className="text-xs font-medium text-[#BDB0A4]">Last Name *</Label>
+                    <Label htmlFor="lastName" className="text-xs text-[#BDB0A4]">Last Name *</Label>
                     <Input id="lastName" name="lastName" required placeholder="Mehta" onChange={handleInputChange} />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="email" className="text-xs font-medium text-[#BDB0A4]">Email Address *</Label>
-                    <Input id="email" name="email" type="email" required placeholder="aarav@example.com" onChange={handleInputChange} />
+                    <Label htmlFor="email" className="text-xs text-[#BDB0A4]">Email Address</Label>
+                    <Input id="email" name="email" type="email" placeholder="aarav@example.com" onChange={handleInputChange} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="phone" className="text-xs font-medium text-[#BDB0A4]">Phone / WhatsApp *</Label>
+                    <Label htmlFor="phone" className="text-xs text-[#BDB0A4]">Phone / WhatsApp *</Label>
                     <Input id="phone" name="phone" required placeholder="+91 98200..." onChange={handleInputChange} />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="destination" className="text-xs font-medium text-[#BDB0A4]">Target Destination</Label>
-                    <select
-                      id="destination"
-                      name="destination"
-                      className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1] outline-none transition-all focus:border-orange-500/60 focus:ring-1 focus:ring-orange-500/30"
-                      onChange={handleInputChange}
-                    >
-                      <option value="UK">United Kingdom</option>
-                      <option value="USA">United States</option>
+                    <Label htmlFor="destination" className="text-xs text-[#BDB0A4]">Target Destination</Label>
+                    <select id="destination" name="destination" onChange={handleInputChange} className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1]">
+                      <option value="United Kingdom">United Kingdom</option>
+                      <option value="United States">United States</option>
                       <option value="Canada">Canada</option>
                       <option value="Australia">Australia</option>
                       <option value="Germany">Germany</option>
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="course" className="text-xs font-medium text-[#BDB0A4]">Intended Course / Major</Label>
+                    <Label htmlFor="course" className="text-xs text-[#BDB0A4]">Intended Course</Label>
                     <Input id="course" name="course" placeholder="MSc Data Science" onChange={handleInputChange} />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="source" className="text-xs font-medium text-[#BDB0A4]">Lead Source</Label>
-                    <select
-                      id="source"
-                      name="source"
-                      className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1] outline-none transition-all focus:border-orange-500/60 focus:ring-1 focus:ring-orange-500/30"
-                      onChange={handleInputChange}
-                    >
-                      <option value="Website">Website Form</option>
+                    <Label htmlFor="source" className="text-xs text-[#BDB0A4]">Lead Source</Label>
+                    <select id="source" name="source" onChange={handleInputChange} className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1]">
+                      <option value="Website Inquiry">Website Form</option>
                       <option value="WhatsApp">WhatsApp</option>
-                      <option value="Phone">Phone Call</option>
+                      <option value="Phone Call">Phone Call</option>
                       <option value="Walk-in">Walk-in</option>
                       <option value="Referral">Referral</option>
-                      <option value="Instagram">Instagram</option>
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="priority" className="text-xs font-medium text-[#BDB0A4]">Priority</Label>
-                    <select
-                      id="priority"
-                      name="priority"
-                      className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1] outline-none transition-all focus:border-orange-500/60 focus:ring-1 focus:ring-orange-500/30"
-                      onChange={handleInputChange}
-                    >
-                      <option value="Medium">Medium</option>
-                      <option value="High">High</option>
-                      <option value="Urgent">Urgent</option>
-                      <option value="Low">Low</option>
+                    <Label htmlFor="priority" className="text-xs text-[#BDB0A4]">Priority</Label>
+                    <select id="priority" name="priority" onChange={handleInputChange} className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1]">
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                      <option value="urgent">Urgent</option>
+                      <option value="low">Low</option>
                     </select>
                   </div>
                 </div>
               </div>
               <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => setActiveModal(null)} className="text-[#897B70] hover:text-[#F8F5F1] hover:bg-white/[0.06] rounded-xl">Cancel</Button>
-                <Button type="submit" disabled={loading} className="bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white rounded-xl shadow-md shadow-orange-500/20 border border-orange-400/25">
-                  {loading ? "Creating..." : "Save Lead"}
+                <Button type="button" variant="ghost" onClick={() => setActiveModal(null)}>Cancel</Button>
+                <Button type="submit" disabled={loading} className="bg-orange-500 text-white rounded-xl">
+                  {loading ? "Saving..." : "Save Lead"}
                 </Button>
               </DialogFooter>
             </form>
@@ -219,48 +371,33 @@ export function CRMQuickActions({ variant = "default", className }: { variant?: 
                   <GraduationCap className="h-5 w-5" /> Register Student Profile
                 </DialogTitle>
                 <DialogDescription className="text-xs text-[#897B70]">
-                  Create an official student record for consultation, document tracking and applications.
+                  Create a student record in Supabase.
                 </DialogDescription>
               </DialogHeader>
               <div className="grid gap-3.5 py-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="stuName" className="text-xs font-medium text-[#BDB0A4]">Student Full Name *</Label>
-                  <Input id="stuName" name="stuName" required placeholder="Full legal name as per passport" onChange={handleInputChange} />
+                  <Label htmlFor="stuName" className="text-xs text-[#BDB0A4]">Student Full Name *</Label>
+                  <Input id="stuName" name="stuName" required placeholder="Full legal name" onChange={handleInputChange} />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="stuEmail" className="text-xs font-medium text-[#BDB0A4]">Email Address *</Label>
+                    <Label htmlFor="stuEmail" className="text-xs text-[#BDB0A4]">Email Address *</Label>
                     <Input id="stuEmail" name="stuEmail" type="email" required placeholder="student@example.com" onChange={handleInputChange} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="stuPhone" className="text-xs font-medium text-[#BDB0A4]">Phone Number *</Label>
+                    <Label htmlFor="stuPhone" className="text-xs text-[#BDB0A4]">Phone Number *</Label>
                     <Input id="stuPhone" name="stuPhone" required placeholder="+91 ..." onChange={handleInputChange} />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="stuPassport" className="text-xs font-medium text-[#BDB0A4]">Passport Number</Label>
-                    <Input id="stuPassport" name="stuPassport" placeholder="P1234567" onChange={handleInputChange} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="stuCounsellor" className="text-xs font-medium text-[#BDB0A4]">Assigned Counsellor</Label>
-                    <select
-                      id="stuCounsellor"
-                      name="stuCounsellor"
-                      className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1] outline-none transition-all focus:border-orange-500/60 focus:ring-1 focus:ring-orange-500/30"
-                      onChange={handleInputChange}
-                    >
-                      <option value="Rohan Varma">Rohan Varma (UK Lead)</option>
-                      <option value="Neha Sharma">Neha Sharma (Canada/Aus)</option>
-                      <option value="Dev Patel">Dev Patel (US/Visa)</option>
-                    </select>
-                  </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="stuPassport" className="text-xs text-[#BDB0A4]">Passport Number</Label>
+                  <Input id="stuPassport" name="stuPassport" placeholder="P1234567" onChange={handleInputChange} />
                 </div>
               </div>
               <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => setActiveModal(null)} className="text-[#897B70] hover:text-[#F8F5F1] hover:bg-white/[0.06] rounded-xl">Cancel</Button>
-                <Button type="submit" disabled={loading} className="bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl shadow-md shadow-emerald-500/20 border border-emerald-400/25">
-                  {loading ? "Registering..." : "Create Student Profile"}
+                <Button type="button" variant="ghost" onClick={() => setActiveModal(null)}>Cancel</Button>
+                <Button type="submit" disabled={loading} className="bg-emerald-500 text-white rounded-xl">
+                  {loading ? "Saving..." : "Create Student"}
                 </Button>
               </DialogFooter>
             </form>
@@ -272,60 +409,34 @@ export function CRMQuickActions({ variant = "default", className }: { variant?: 
                 <DialogTitle className="flex items-center gap-2 text-lg text-blue-400">
                   <FileText className="h-5 w-5" /> Start University Application
                 </DialogTitle>
-                <DialogDescription className="text-xs text-[#897B70]">
-                  Link a student to a university and course in the admission pipeline.
-                </DialogDescription>
               </DialogHeader>
               <div className="grid gap-3.5 py-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="appStudent" className="text-xs font-medium text-[#BDB0A4]">Select Student *</Label>
-                  <select
-                    id="appStudent"
-                    name="appStudent"
-                    required
-                    className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1] outline-none transition-all focus:border-orange-500/60 focus:ring-1 focus:ring-orange-500/30"
-                    onChange={handleInputChange}
-                  >
-                    <option value="Zainab Al-Mansoor">Zainab Al-Mansoor (STU-2041)</option>
-                    <option value="Arjun Nair">Arjun Nair (STU-2040)</option>
-                    <option value="Sneha Mukherjee">Sneha Mukherjee (STU-2039)</option>
-                    <option value="Karan Johal">Karan Johal (STU-2038)</option>
+                  <Label className="text-xs text-[#BDB0A4]">Select Student *</Label>
+                  <select name="appStudentId" value={formData.appStudentId || ""} onChange={handleInputChange} className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1]">
+                    {students.length === 0 ? <option value="">No students in Supabase yet</option> : students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-[#BDB0A4]">Select University *</Label>
+                  <select name="appUniId" value={formData.appUniId || ""} onChange={handleInputChange} className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1]">
+                    {universities.length === 0 ? <option value="">No universities in Supabase yet</option> : universities.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
                   </select>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="appUni" className="text-xs font-medium text-[#BDB0A4]">University *</Label>
-                    <Input id="appUni" name="appUni" required placeholder="University of Manchester" onChange={handleInputChange} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="appCountry" className="text-xs font-medium text-[#BDB0A4]">Country</Label>
-                    <select
-                      id="appCountry"
-                      name="appCountry"
-                      className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1] outline-none transition-all focus:border-orange-500/60 focus:ring-1 focus:ring-orange-500/30"
-                      onChange={handleInputChange}
-                    >
-                      <option value="UK">United Kingdom</option>
-                      <option value="USA">United States</option>
-                      <option value="Canada">Canada</option>
-                      <option value="Australia">Australia</option>
-                    </select>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="appCourse" className="text-xs font-medium text-[#BDB0A4]">Program / Course *</Label>
+                    <Label htmlFor="appCourse" className="text-xs text-[#BDB0A4]">Program / Course *</Label>
                     <Input id="appCourse" name="appCourse" required placeholder="MSc Data Science" onChange={handleInputChange} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="appIntake" className="text-xs font-medium text-[#BDB0A4]">Intake</Label>
+                    <Label htmlFor="appIntake" className="text-xs text-[#BDB0A4]">Intake</Label>
                     <Input id="appIntake" name="appIntake" placeholder="Sept 2026" onChange={handleInputChange} />
                   </div>
                 </div>
               </div>
               <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => setActiveModal(null)} className="text-[#897B70] hover:text-[#F8F5F1] hover:bg-white/[0.06] rounded-xl">Cancel</Button>
-                <Button type="submit" disabled={loading} className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-md shadow-blue-600/20 border border-blue-500/25">
+                <Button type="button" variant="ghost" onClick={() => setActiveModal(null)}>Cancel</Button>
+                <Button type="submit" disabled={loading || students.length === 0 || universities.length === 0} className="bg-blue-600 text-white rounded-xl">
                   {loading ? "Adding..." : "Add to Pipeline"}
                 </Button>
               </DialogFooter>
@@ -336,75 +447,34 @@ export function CRMQuickActions({ variant = "default", className }: { variant?: 
             <form onSubmit={handleSubmit}>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2 text-lg text-purple-400">
-                  <CheckSquare className="h-5 w-5" /> Create CRM Task or Follow-up
+                  <CheckSquare className="h-5 w-5" /> Create CRM Task
                 </DialogTitle>
-                <DialogDescription className="text-xs text-[#897B70]">
-                  Assign a reminder, call follow-up, or deadline to staff.
-                </DialogDescription>
               </DialogHeader>
               <div className="grid gap-3.5 py-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="taskTitle" className="text-xs font-medium text-[#BDB0A4]">Task Title *</Label>
-                  <Input id="taskTitle" name="taskTitle" required placeholder="Follow up with student regarding CAS letter" onChange={handleInputChange} />
+                  <Label htmlFor="taskTitle" className="text-xs text-[#BDB0A4]">Task Title *</Label>
+                  <Input id="taskTitle" name="taskTitle" required placeholder="Follow up regarding CAS letter" onChange={handleInputChange} />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="taskCategory" className="text-xs font-medium text-[#BDB0A4]">Task Type</Label>
-                    <select
-                      id="taskCategory"
-                      name="taskCategory"
-                      className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1] outline-none transition-all focus:border-orange-500/60 focus:ring-1 focus:ring-orange-500/30"
-                      onChange={handleInputChange}
-                    >
-                      <option value="Call follow-up">Call follow-up</option>
-                      <option value="WhatsApp follow-up">WhatsApp follow-up</option>
-                      <option value="Email follow-up">Email follow-up</option>
-                      <option value="Document reminder">Document reminder</option>
-                      <option value="Application reminder">Application reminder</option>
-                      <option value="Visa reminder">Visa reminder</option>
-                      <option value="Appointment">Appointment</option>
-                      <option value="Custom task">Custom task</option>
-                    </select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="taskDue" className="text-xs font-medium text-[#BDB0A4]">Due Date & Time *</Label>
+                    <Label htmlFor="taskDue" className="text-xs text-[#BDB0A4]">Due Date *</Label>
                     <Input id="taskDue" name="taskDue" type="datetime-local" required onChange={handleInputChange} />
                   </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="taskStaff" className="text-xs font-medium text-[#BDB0A4]">Assigned Staff</Label>
-                    <select
-                      id="taskStaff"
-                      name="taskStaff"
-                      className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1] outline-none transition-all focus:border-orange-500/60 focus:ring-1 focus:ring-orange-500/30"
-                      onChange={handleInputChange}
-                    >
-                      <option value="Rohan Varma">Rohan Varma</option>
-                      <option value="Neha Sharma">Neha Sharma</option>
-                      <option value="Dev Patel">Dev Patel</option>
-                    </select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="taskPriority" className="text-xs font-medium text-[#BDB0A4]">Priority</Label>
-                    <select
-                      id="taskPriority"
-                      name="taskPriority"
-                      className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1] outline-none transition-all focus:border-orange-500/60 focus:ring-1 focus:ring-orange-500/30"
-                      onChange={handleInputChange}
-                    >
-                      <option value="Urgent">Urgent</option>
-                      <option value="High">High</option>
-                      <option value="Medium">Medium</option>
-                      <option value="Low">Low</option>
+                    <Label htmlFor="taskPriority" className="text-xs text-[#BDB0A4]">Priority</Label>
+                    <select id="taskPriority" name="taskPriority" onChange={handleInputChange} className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1]">
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                      <option value="urgent">Urgent</option>
+                      <option value="low">Low</option>
                     </select>
                   </div>
                 </div>
               </div>
               <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => setActiveModal(null)} className="text-[#897B70] hover:text-[#F8F5F1] hover:bg-white/[0.06] rounded-xl">Cancel</Button>
-                <Button type="submit" disabled={loading} className="bg-purple-600 hover:bg-purple-700 text-white rounded-xl shadow-md shadow-purple-600/20 border border-purple-500/25">
-                  {loading ? "Scheduling..." : "Create Task"}
+                <Button type="button" variant="ghost" onClick={() => setActiveModal(null)}>Cancel</Button>
+                <Button type="submit" disabled={loading} className="bg-purple-600 text-white rounded-xl">
+                  {loading ? "Saving..." : "Create Task"}
                 </Button>
               </DialogFooter>
             </form>
@@ -414,52 +484,37 @@ export function CRMQuickActions({ variant = "default", className }: { variant?: 
             <form onSubmit={handleSubmit}>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2 text-lg text-amber-400">
-                  <Calendar className="h-5 w-5" /> Schedule Counselling Appointment
+                  <Calendar className="h-5 w-5" /> Schedule Appointment
                 </DialogTitle>
-                <DialogDescription className="text-xs text-[#897B70]">
-                  Book an in-person, Zoom, or phone counseling session.
-                </DialogDescription>
               </DialogHeader>
               <div className="grid gap-3.5 py-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="aptStudent" className="text-xs font-medium text-[#BDB0A4]">Student / Lead Name *</Label>
+                  <Label htmlFor="aptStudent" className="text-xs text-[#BDB0A4]">Student / Lead Name *</Label>
                   <Input id="aptStudent" name="aptStudent" required placeholder="Aarav Mehta" onChange={handleInputChange} />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="aptDate" className="text-xs font-medium text-[#BDB0A4]">Date *</Label>
+                    <Label htmlFor="aptDate" className="text-xs text-[#BDB0A4]">Date *</Label>
                     <Input id="aptDate" name="aptDate" type="date" required onChange={handleInputChange} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="aptTime" className="text-xs font-medium text-[#BDB0A4]">Time *</Label>
+                    <Label htmlFor="aptTime" className="text-xs text-[#BDB0A4]">Time *</Label>
                     <Input id="aptTime" name="aptTime" type="time" required onChange={handleInputChange} />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="aptType" className="text-xs font-medium text-[#BDB0A4]">Session Type</Label>
-                    <select
-                      id="aptType"
-                      name="aptType"
-                      className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1] outline-none transition-all focus:border-orange-500/60 focus:ring-1 focus:ring-orange-500/30"
-                      onChange={handleInputChange}
-                    >
-                      <option value="Initial counselling">Initial counselling</option>
-                      <option value="Follow-up">Follow-up</option>
-                      <option value="University counselling">University counselling</option>
-                      <option value="Visa counselling">Visa counselling</option>
-                      <option value="Document review">Document review</option>
-                      <option value="Parent meeting">Parent meeting</option>
+                    <Label htmlFor="aptType" className="text-xs text-[#BDB0A4]">Type</Label>
+                    <select id="aptType" name="aptType" onChange={handleInputChange} className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1]">
+                      <option value="Initial Counselling">Initial Counselling</option>
+                      <option value="University Shortlisting">University Shortlisting</option>
+                      <option value="Visa Interview Prep">Visa Interview Prep</option>
+                      <option value="Parent Consultation">Parent Consultation</option>
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="aptMode" className="text-xs font-medium text-[#BDB0A4]">Mode</Label>
-                    <select
-                      id="aptMode"
-                      name="aptMode"
-                      className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1] outline-none transition-all focus:border-orange-500/60 focus:ring-1 focus:ring-orange-500/30"
-                      onChange={handleInputChange}
-                    >
+                    <Label htmlFor="aptMode" className="text-xs text-[#BDB0A4]">Mode</Label>
+                    <select id="aptMode" name="aptMode" onChange={handleInputChange} className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1]">
                       <option value="Office In-Person">Office In-Person</option>
                       <option value="Zoom Video">Zoom Video</option>
                       <option value="Phone Call">Phone Call</option>
@@ -468,9 +523,9 @@ export function CRMQuickActions({ variant = "default", className }: { variant?: 
                 </div>
               </div>
               <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => setActiveModal(null)} className="text-[#897B70] hover:text-[#F8F5F1] hover:bg-white/[0.06] rounded-xl">Cancel</Button>
-                <Button type="submit" disabled={loading} className="bg-amber-500 hover:bg-amber-600 text-white rounded-xl shadow-md shadow-amber-500/20 border border-amber-400/25">
-                  {loading ? "Booking..." : "Schedule Appointment"}
+                <Button type="button" variant="ghost" onClick={() => setActiveModal(null)}>Cancel</Button>
+                <Button type="submit" disabled={loading} className="bg-amber-500 text-white rounded-xl">
+                  {loading ? "Booking..." : "Schedule"}
                 </Button>
               </DialogFooter>
             </form>
@@ -480,58 +535,40 @@ export function CRMQuickActions({ variant = "default", className }: { variant?: 
             <form onSubmit={handleSubmit}>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2 text-lg text-cyan-400">
-                  <Upload className="h-5 w-5" /> Upload Student Document
+                  <Upload className="h-5 w-5" /> Save Document to Local Vault
                 </DialogTitle>
                 <DialogDescription className="text-xs text-[#897B70]">
-                  Upload and tag an academic, passport, or visa record.
+                  Raw file is written to your laptop SSD; metadata syncs to Supabase.
                 </DialogDescription>
               </DialogHeader>
               <div className="grid gap-3.5 py-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="docStudent" className="text-xs font-medium text-[#BDB0A4]">Student *</Label>
-                  <select
-                    id="docStudent"
-                    name="docStudent"
-                    required
-                    className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1] outline-none transition-all focus:border-orange-500/60 focus:ring-1 focus:ring-orange-500/30"
-                    onChange={handleInputChange}
-                  >
-                    <option value="Zainab Al-Mansoor">Zainab Al-Mansoor (STU-2041)</option>
-                    <option value="Arjun Nair">Arjun Nair (STU-2040)</option>
-                    <option value="Sneha Mukherjee">Sneha Mukherjee (STU-2039)</option>
+                  <Label className="text-xs text-[#BDB0A4]">Student *</Label>
+                  <select name="docStudentId" value={formData.docStudentId || ""} onChange={handleInputChange} className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1]">
+                    {students.length === 0 ? <option value="">No students in Supabase yet</option> : students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="docCategory" className="text-xs font-medium text-[#BDB0A4]">Document Category *</Label>
-                  <select
-                    id="docCategory"
-                    name="docCategory"
-                    required
-                    className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1] outline-none transition-all focus:border-orange-500/60 focus:ring-1 focus:ring-orange-500/30"
-                    onChange={handleInputChange}
-                  >
+                  <Label className="text-xs text-[#BDB0A4]">Category *</Label>
+                  <select name="docCategory" value={formData.docCategory || "Passport"} onChange={handleInputChange} className="w-full rounded-xl border border-white/10 bg-[#1B1512] px-3.5 py-2 text-sm text-[#F8F5F1]">
                     <option value="Passport">Passport</option>
                     <option value="Academic transcripts">Academic transcripts</option>
-                    <option value="Degree certificate">Degree certificate</option>
-                    <option value="Resume/CV">Resume/CV</option>
-                    <option value="SOP">SOP</option>
-                    <option value="LOR">LOR</option>
-                    <option value="English test">English test (IELTS/TOEFL/PTE)</option>
+                    <option value="English test">English test</option>
                     <option value="Financial documents">Financial documents</option>
-                    <option value="Offer letter">Offer letter</option>
+                    <option value="SOP">SOP / LOR</option>
                     <option value="Visa documents">Visa documents</option>
                     <option value="Other">Other</option>
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="docFile" className="text-xs font-medium text-[#BDB0A4]">Choose File *</Label>
-                  <Input id="docFile" name="docFile" type="file" required className="cursor-pointer file:text-orange-400 file:font-medium" />
+                  <Label className="text-xs text-[#BDB0A4]">Choose File *</Label>
+                  <Input type="file" required onChange={(e) => setDocFile(e.target.files?.[0] || null)} className="cursor-pointer file:text-orange-400" />
                 </div>
               </div>
               <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => setActiveModal(null)} className="text-[#897B70] hover:text-[#F8F5F1] hover:bg-white/[0.06] rounded-xl">Cancel</Button>
-                <Button type="submit" disabled={loading} className="bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl shadow-md shadow-cyan-600/20 border border-cyan-500/25">
-                  {loading ? "Uploading..." : "Upload File"}
+                <Button type="button" variant="ghost" onClick={() => setActiveModal(null)}>Cancel</Button>
+                <Button type="submit" disabled={loading || students.length === 0} className="bg-cyan-600 text-white rounded-xl">
+                  {loading ? "Saving..." : "Save Locally"}
                 </Button>
               </DialogFooter>
             </form>

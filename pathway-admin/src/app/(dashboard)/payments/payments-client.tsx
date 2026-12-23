@@ -19,7 +19,8 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { StatusBadge } from "@/components/ui/status-badge"
-import { INITIAL_PAYMENTS, PaymentRecord } from "@/lib/mock-data"
+import type { PaymentRecord } from "@/lib/crm-types"
+import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import {
   Dialog,
@@ -31,12 +32,64 @@ import {
 } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapDbPayment(row: any): PaymentRecord {
+  const amt = Number(row.total_amount || 0)
+  const paid = Number(row.paid_amount || 0)
+  const studentName = row.students
+    ? `${row.students.first_name || ""} ${row.students.last_name || ""}`.trim()
+    : "Student"
+  return {
+    id: row.id,
+    invoiceRef: row.invoice_ref || `INV-${String(row.id).slice(0, 6).toUpperCase()}`,
+    studentId: row.student_id || "",
+    studentName,
+    service: row.service_description || "Consultancy Advisory",
+    amount: amt,
+    amountPaid: paid,
+    remaining: Math.max(0, amt - paid),
+    paymentDate: row.payment_date || "",
+    method: (row.payment_method as PaymentRecord["method"]) || "Bank Transfer",
+    status:
+      row.status === "paid"
+        ? "Paid"
+        : row.status === "partial"
+        ? "Partial"
+        : row.status === "overdue"
+        ? "Overdue"
+        : "Pending",
+  }
+}
+
 export function PaymentsClientView() {
-  const [payments, setPayments] = React.useState<PaymentRecord[]>(INITIAL_PAYMENTS)
+  const [payments, setPayments] = React.useState<PaymentRecord[]>([])
   const [search, setSearch] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState("ALL")
   const [showAddModal, setShowAddModal] = React.useState(false)
   const [newPay, setNewPay] = React.useState<Partial<PaymentRecord>>({})
+
+  const fetchPayments = React.useCallback(async () => {
+    const supabase = createClient()
+    const { data, error } = await supabase
+      .from("payments")
+      .select("*, students(first_name, last_name)")
+      .order("created_at", { ascending: false })
+    if (!error && data) {
+      setPayments(data.map(mapDbPayment))
+    }
+  }, [])
+
+  React.useEffect(() => {
+    fetchPayments()
+    const supabase = createClient()
+    const channel = supabase
+      .channel("payments-live-sync")
+      .on("postgres_changes", { event: "*", schema: "public", table: "payments" }, () => fetchPayments())
+      .subscribe()
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [fetchPayments])
 
   const filteredPayments = React.useMemo(() => {
     return payments.filter((p) => {
@@ -58,33 +111,51 @@ export function PaymentsClientView() {
   const totalPending = payments.reduce((acc, p) => acc + p.remaining, 0)
   const overdueCount = payments.filter((p) => p.status === "Overdue").length
 
-  const handleAddSubmit = (e: React.FormEvent) => {
+  const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newPay.studentName || !newPay.amount) return
     const amt = Number(newPay.amount) || 1000
     const paid = Number(newPay.amountPaid) || 0
-    const rem = amt - paid
-    const record: PaymentRecord = {
-      id: "pay-" + Date.now(),
-      invoiceRef: "INV-2026-" + Math.floor(100 + Math.random() * 900),
-      studentId: "stu-1",
-      studentName: newPay.studentName,
-      service: newPay.service || "Consultancy Advisory Package",
-      amount: amt,
-      amountPaid: paid,
-      remaining: rem,
-      paymentDate: new Date().toISOString().slice(0, 10),
-      method: (newPay.method as any) || "Bank Transfer",
-      status: paid >= amt ? "Paid" : paid > 0 ? "Partial" : "Pending"
+    const invoiceRef = "INV-2026-" + Math.floor(1000 + Math.random() * 9000)
+    const statusDb = paid >= amt ? "paid" : paid > 0 ? "partial" : "pending"
+
+    const supabase = createClient()
+    const { data, error } = await supabase
+      .from("payments")
+      .insert([
+        {
+          invoice_ref: invoiceRef,
+          service_description: newPay.service ? `${newPay.studentName} — ${newPay.service}` : `${newPay.studentName} — Consultancy Advisory`,
+          total_amount: amt,
+          paid_amount: paid,
+          payment_method: newPay.method || "Bank Transfer",
+          payment_date: new Date().toISOString().slice(0, 10),
+          status: statusDb,
+        },
+      ])
+      .select("*, students(first_name, last_name)")
+      .single()
+
+    if (error || !data) {
+      toast.error(error?.message || "Failed to save invoice")
+      return
     }
-    setPayments([record, ...payments])
+    const created = mapDbPayment(data)
+    created.studentName = newPay.studentName
+    setPayments([created, ...payments])
     setShowAddModal(false)
     setNewPay({})
-    toast.success(`Invoice ${record.invoiceRef} generated`)
+    toast.success(`Invoice ${invoiceRef} saved to Supabase`)
   }
 
-  const handleDeletePayment = (id: string, ref: string) => {
+  const handleDeletePayment = async (id: string, ref: string) => {
     if (!window.confirm(`Are you sure you want to delete invoice "${ref}"?`)) {
+      return
+    }
+    const supabase = createClient()
+    const { error } = await supabase.from("payments").delete().eq("id", id)
+    if (error) {
+      toast.error("Failed to delete invoice")
       return
     }
     setPayments((prev) => prev.filter((p) => p.id !== id))

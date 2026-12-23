@@ -304,7 +304,6 @@ export function Sidebar() {
   const handleLogout = async () => {
     if (typeof window !== "undefined") {
       localStorage.removeItem(SESSION_START_KEY)
-      document.cookie = "pathway_demo_auth=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;"
     }
     await supabase.auth.signOut()
     router.push("/login")

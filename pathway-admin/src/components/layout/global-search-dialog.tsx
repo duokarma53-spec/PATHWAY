@@ -4,12 +4,6 @@ import * as React from "react"
 import { Search, Users, GraduationCap, FileText, Landmark, CheckSquare, ArrowRight, X } from "lucide-react"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { useRouter } from "next/navigation"
-import {
-  INITIAL_STUDENTS,
-  INITIAL_APPLICATIONS,
-  INITIAL_UNIVERSITIES,
-  INITIAL_TASKS,
-} from "@/lib/mock-data"
 import { createClient } from "@/lib/supabase/client"
 
 interface GlobalSearchDialogProps {
@@ -27,25 +21,123 @@ interface LiveLeadSearchResult {
   preferredDestination: string
 }
 
+interface LiveStudentSearchResult {
+  id: string
+  name: string
+  email: string
+  studentCode: string
+  status: string
+  destination: string
+  course: string
+}
+
+interface LiveAppSearchResult {
+  id: string
+  university: string
+  studentName: string
+  course: string
+  intake: string
+  status: string
+  applicationCode: string
+}
+
+interface LiveUniSearchResult {
+  id: string
+  name: string
+  country: string
+  city: string
+  ranking: number
+  tuitionRange: string
+}
+
+interface LiveTaskSearchResult {
+  id: string
+  title: string
+  priority: string
+  assignedStaff: string
+  entityName: string
+}
+
 export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogProps) {
   const [query, setQuery] = React.useState("")
   const [liveLeads, setLiveLeads] = React.useState<LiveLeadSearchResult[]>([])
+  const [liveStudents, setLiveStudents] = React.useState<LiveStudentSearchResult[]>([])
+  const [liveApps, setLiveApps] = React.useState<LiveAppSearchResult[]>([])
+  const [liveUnis, setLiveUnis] = React.useState<LiveUniSearchResult[]>([])
+  const [liveTasks, setLiveTasks] = React.useState<LiveTaskSearchResult[]>([])
   const router = useRouter()
 
   React.useEffect(() => {
     if (!open) return
     const supabase = createClient()
-    supabase.from("leads").select("id, full_name, email, course, destination, status").then(({ data }) => {
-      if (data) {
+    Promise.all([
+      supabase.from("leads").select("id, full_name, email, course, destination, status").limit(50),
+      supabase.from("students").select("id, first_name, last_name, email, status, target_country, career_goals").limit(50),
+      supabase.from("applications").select("id, application_ref, course_name, intake_term, status, students(first_name, last_name), universities(name)").limit(50),
+      supabase.from("universities").select("id, name, country, city, global_ranking, tuition_range").limit(50),
+      supabase.from("tasks").select("id, title, priority, profiles(full_name), students(first_name, last_name)").limit(50),
+    ]).then(([leadsRes, studentsRes, appsRes, unisRes, tasksRes]) => {
+      if (leadsRes.data) {
         setLiveLeads(
-          data.map((r) => ({
+          leadsRes.data.map((r) => ({
             id: r.id,
             name: r.full_name || "Prospective Student",
             email: r.email || "",
             course: r.course || r.destination || "Higher Education",
-            leadCode: `LD-${r.id ? r.id.replace(/-/g, "").substring(0, 4).toUpperCase() : "0000"}`,
+            leadCode: `LD-${String(r.id || "").replace(/-/g, "").slice(0, 4).toUpperCase()}`,
             status: r.status || "New",
             preferredDestination: r.destination || "Study Abroad",
+          }))
+        )
+      }
+      if (studentsRes.data) {
+        setLiveStudents(
+          studentsRes.data.map((s) => ({
+            id: s.id,
+            name: `${s.first_name || ""} ${s.last_name || ""}`.trim() || "Student",
+            email: s.email || "",
+            studentCode: `STU-${String(s.id || "").replace(/-/g, "").slice(0, 4).toUpperCase()}`,
+            status: s.status || "Active",
+            destination: s.target_country || "Study Abroad",
+            course: s.career_goals || "Higher Education",
+          }))
+        )
+      }
+      if (appsRes.data) {
+        setLiveApps(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          appsRes.data.map((a: any) => ({
+            id: a.id,
+            university: a.universities?.name || "University",
+            studentName: a.students ? `${a.students.first_name || ""} ${a.students.last_name || ""}`.trim() : "Student",
+            course: a.course_name || "",
+            intake: a.intake_term || "",
+            status: a.status || "",
+            applicationCode: a.application_ref || "",
+          }))
+        )
+      }
+      if (unisRes.data) {
+        setLiveUnis(
+          unisRes.data.map((u) => ({
+            id: u.id,
+            name: u.name || "",
+            country: u.country || "",
+            city: u.city || "",
+            ranking: Number(u.global_ranking || 0),
+            tuitionRange: u.tuition_range || "",
+          }))
+        )
+      }
+      if (tasksRes.data) {
+        setLiveTasks(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          tasksRes.data.map((t: any) => ({
+            id: t.id,
+            title: t.title || "",
+            priority: t.priority || "medium",
+            assignedStaff: t.profiles?.full_name || "Staff",
+            entityName: t.students ? `${t.students.first_name || ""} ${t.students.last_name || ""}`.trim() : "CRM",
           }))
         )
       }
@@ -75,7 +167,7 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
     : []
 
   const matchedStudents = cleanQuery
-    ? INITIAL_STUDENTS.filter(s =>
+    ? liveStudents.filter(s =>
         s.name.toLowerCase().includes(cleanQuery) ||
         s.email.toLowerCase().includes(cleanQuery) ||
         s.studentCode.toLowerCase().includes(cleanQuery) ||
@@ -84,7 +176,7 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
     : []
 
   const matchedApplications = cleanQuery
-    ? INITIAL_APPLICATIONS.filter(a =>
+    ? liveApps.filter(a =>
         a.university.toLowerCase().includes(cleanQuery) ||
         a.studentName.toLowerCase().includes(cleanQuery) ||
         a.course.toLowerCase().includes(cleanQuery) ||
@@ -93,7 +185,7 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
     : []
 
   const matchedUniversities = cleanQuery
-    ? INITIAL_UNIVERSITIES.filter(u =>
+    ? liveUnis.filter(u =>
         u.name.toLowerCase().includes(cleanQuery) ||
         u.country.toLowerCase().includes(cleanQuery) ||
         u.city.toLowerCase().includes(cleanQuery)
@@ -101,7 +193,7 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
     : []
 
   const matchedTasks = cleanQuery
-    ? INITIAL_TASKS.filter(t =>
+    ? liveTasks.filter(t =>
         t.title.toLowerCase().includes(cleanQuery) ||
         t.entityName.toLowerCase().includes(cleanQuery)
       ).slice(0, 3)
@@ -129,7 +221,7 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search leads, students, applications, universities, tasks... (e.g. 'Aarav', 'Manchester')"
+            placeholder="Search leads, students, applications, universities, tasks..."
             className="flex-1 bg-transparent text-sm md:text-base text-[#F8F5F1] placeholder:text-[#897B70] outline-none font-medium"
             autoFocus
           />
@@ -151,9 +243,9 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
           {!cleanQuery && (
             <div className="py-10 text-center text-[#897B70] space-y-2">
               <Search className="h-8 w-8 mx-auto opacity-30 text-primary" />
-              <p className="text-sm font-medium text-[#BDB0A4]">Quick search across the entire consultancy CRM</p>
+              <p className="text-sm font-medium text-[#BDB0A4]">Quick search across Supabase CRM records</p>
               <p className="text-xs text-[#897B70]">
-                Try searching for student names, email addresses, university codes, or tasks
+                Try searching for student names, email addresses, university names, or tasks
               </p>
             </div>
           )}
@@ -161,11 +253,10 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
           {cleanQuery && !hasResults && (
             <div className="py-10 text-center text-[#897B70]">
               <p className="text-sm font-medium text-[#BDB0A4]">No results found for &quot;{query}&quot;</p>
-              <p className="text-xs mt-1 text-[#897B70]">Check for spelling or try searching by country or university.</p>
+              <p className="text-xs mt-1 text-[#897B70]">Try searching by country, email, or university.</p>
             </div>
           )}
 
-          {/* Matched Leads */}
           {matchedLeads.length > 0 && (
             <div className="py-2.5">
               <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#897B70]">
@@ -199,7 +290,6 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
             </div>
           )}
 
-          {/* Matched Students */}
           {matchedStudents.length > 0 && (
             <div className="py-2.5">
               <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#897B70]">
@@ -233,7 +323,6 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
             </div>
           )}
 
-          {/* Matched Applications */}
           {matchedApplications.length > 0 && (
             <div className="py-2.5">
               <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#897B70]">
@@ -264,7 +353,6 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
             </div>
           )}
 
-          {/* Matched Universities */}
           {matchedUniversities.length > 0 && (
             <div className="py-2.5">
               <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#897B70]">
@@ -293,7 +381,6 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
             </div>
           )}
 
-          {/* Matched Tasks */}
           {matchedTasks.length > 0 && (
             <div className="py-2.5">
               <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#897B70]">

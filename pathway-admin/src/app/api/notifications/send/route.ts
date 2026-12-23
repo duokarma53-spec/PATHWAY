@@ -1,49 +1,71 @@
 import { NextRequest, NextResponse } from "next/server";
 import webPush from "web-push";
+import { z } from "zod";
 import { subscriptionsStore } from "@/lib/notifications/subscriptions-store";
+import { requireCrmOwner } from "@/lib/auth/verify-owner";
 
-const VAPID_PUBLIC_KEY =
-  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ||
-  "BHB9KrgJlCV5QwlIK6ZSEu3FEaF3XiPXBr1vCYIJbrL37HheTWPLIxSBFZGJB-IR7RKEtUAp_qVNpefmdN0k9M0";
-
-const VAPID_PRIVATE_KEY =
-  process.env.VAPID_PRIVATE_KEY ||
-  "UJHurt0sk-bQZ9zu4yUmeECRnkBZJR0334TLJ_DtPz0";
-
-webPush.setVapidDetails(
-  "mailto:admin@pathwayeducation.com",
-  VAPID_PUBLIC_KEY,
-  VAPID_PRIVATE_KEY
-);
+const sendPayloadSchema = z.object({
+  title: z.string().min(1).max(160).optional(),
+  body: z.string().min(1).max(500).optional(),
+  url: z.string().min(1).max(300).optional(),
+  tag: z.string().min(1).max(100).optional(),
+});
 
 export async function POST(req: NextRequest) {
-  try {
-    const { title, body, url, tag } = await req.json();
+  const auth = await requireCrmOwner();
+  if (!auth.ok) return auth.response;
 
+  const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY;
+  const vapidSubject = process.env.VAPID_SUBJECT || "mailto:admin@pathwayeducation.com";
+
+  if (!vapidPublicKey || !vapidPrivateKey) {
+    return NextResponse.json(
+      { error: "Server push configuration missing (VAPID keys)" },
+      { status: 500 }
+    );
+  }
+
+  webPush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
+
+  try {
+    const raw = await req.json();
+    const parsed = sendPayloadSchema.safeParse(raw);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Invalid notification payload" }, { status: 400 });
+    }
+
+    const { title, body, url, tag } = parsed.data;
     const payload = JSON.stringify({
-      title: title || "🔔 New Pathway Inquiry",
+      title: title || "New Pathway Inquiry",
       body: body || "A student submitted an inquiry to Pathway CRM.",
       url: url || "/inquiries",
       tag: tag || `pathway-${Date.now()}`,
     });
 
-    const results = [];
+    const results: { endpoint: string; status: "sent" | "failed"; error?: string }[] = [];
     const deadEndpoints: string[] = [];
 
     for (const [endpoint, sub] of subscriptionsStore.entries()) {
       try {
         await webPush.sendNotification(sub, payload);
         results.push({ endpoint, status: "sent" });
-      } catch (err: any) {
-        console.error("Push delivery error for endpoint:", endpoint, err?.statusCode);
-        if (err?.statusCode === 410 || err?.statusCode === 404) {
+      } catch (err: unknown) {
+        const statusCode =
+          typeof err === "object" && err !== null && "statusCode" in err
+            ? (err as { statusCode?: number }).statusCode
+            : undefined;
+        if (statusCode === 410 || statusCode === 404) {
           deadEndpoints.push(endpoint);
         }
-        results.push({ endpoint, status: "failed", error: err?.message });
+        results.push({
+          endpoint,
+          status: "failed",
+          error: err instanceof Error ? err.message : "Delivery failed",
+        });
       }
     }
 
-    // Clean up expired subscriptions
     deadEndpoints.forEach((ep) => subscriptionsStore.delete(ep));
 
     return NextResponse.json({

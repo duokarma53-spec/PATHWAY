@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
+import { supabase } from "@/lib/supabase";
 
-const DESTINATIONS = [
+const FALLBACK_DESTINATIONS = [
   {
     name: "UNITED KINGDOM",
     description: "Home to some of the world's oldest and most prestigious universities. Experience a rich academic tradition mixed with vibrant, modern student life.",
@@ -35,7 +36,31 @@ const DESTINATIONS = [
 ];
 
 export function StudyAbroad() {
-  const [hoveredDest, setHoveredDest] = useState(DESTINATIONS[0]);
+  const [destinations, setDestinations] = useState(FALLBACK_DESTINATIONS);
+  const [hoveredDest, setHoveredDest] = useState(FALLBACK_DESTINATIONS[0]);
+
+  useEffect(() => {
+    supabase
+      .from("destinations")
+      .select("name, description, image_url, average_tuition, work_rights")
+      .eq("is_published", true)
+      .order("created_at", { ascending: true })
+      .then(({ data, error }) => {
+        if (!error && data && data.length > 0) {
+          const mapped = data.map((d, idx) => ({
+            name: String(d.name || "Destination").toUpperCase(),
+            description:
+              d.description ||
+              (d.work_rights
+                ? `${d.work_rights}${d.average_tuition ? ` • Tuition: ${d.average_tuition}` : ""}`
+                : `Explore university admissions and student visa pathways in ${d.name}.`),
+            image: d.image_url || FALLBACK_DESTINATIONS[idx % FALLBACK_DESTINATIONS.length].image,
+          }));
+          setDestinations(mapped);
+          setHoveredDest(mapped[0]);
+        }
+      });
+  }, []);
 
   return (
     <section id="study-abroad" className="py-24 md:py-32 bg-navy text-ivory relative overflow-hidden">
@@ -87,7 +112,7 @@ export function StudyAbroad() {
           {/* Left: The List */}
           <div className="lg:col-span-7 flex flex-col justify-center">
             <div className="border-t border-white/10">
-              {DESTINATIONS.map((dest, i) => (
+              {destinations.map((dest, i) => (
                 <div
                   key={dest.name}
                   className="group relative border-b border-white/10 py-6 md:py-8 cursor-pointer flex flex-col gap-4"

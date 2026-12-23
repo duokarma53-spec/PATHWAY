@@ -83,7 +83,8 @@ export function useAdminProfile() {
   }, []);
 
   const updateProfile = async (newProfile: Partial<AdminProfile>) => {
-    const updated: AdminProfile = { ...profile, ...newProfile };
+    const { role: _ignoredRole, ...safeUpdates } = newProfile;
+    const updated: AdminProfile = { ...profile, ...safeUpdates, role: profile.role };
     setProfile(updated);
 
     if (typeof window !== "undefined") {
@@ -91,14 +92,13 @@ export function useAdminProfile() {
       window.dispatchEvent(new CustomEvent("pathway_profile_updated", { detail: updated }));
     }
 
-    // Persist to Supabase auth user metadata if logged in
+    // Persist to Supabase auth user metadata if logged in (role cannot be self-updated)
     try {
       const supabase = createClient();
       await supabase.auth.updateUser({
         email: updated.email !== profile.email ? updated.email : undefined,
         data: {
           full_name: updated.name,
-          role: updated.role,
           phone: updated.phone,
           company: updated.company,
         },

@@ -9,13 +9,7 @@ import {
 } from "lucide-react";
 import { InstagramIcon } from "@/components/ui/InstagramIcon";
 import { cn } from "@/lib/utils";
-import { createClient } from "@supabase/supabase-js";
-
-// ── Supabase client ─────────────────────────────────────────────────────────
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://dhfuflpfgmgfipchitpq.supabase.co";
-const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRoZnVmbHBmZ21nZmlwY2hpdHBxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA1MTgwMTIsImV4cCI6MjEwNjA5NDAxMn0.aUQtsiG6sSQtNBOYx84o4mvA6jcrrTlINymq4QkMrk0";
-
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+import { supabase } from "@/lib/supabase";
 
 // ── Option Constants ────────────────────────────────────────────────────────
 const QUALIFICATION_OPTIONS = [
@@ -257,7 +251,7 @@ export function Contact() {
     };
 
     try {
-      const { data, error } = await supabase.from("leads").insert([leadPayload]).select();
+      const { error } = await supabase.from("leads").insert([leadPayload]);
 
       if (error) {
         console.error("Supabase insert error:", error);
@@ -266,18 +260,14 @@ export function Contact() {
         return;
       }
 
-      const confirmedLead = data && data[0] ? data[0] : leadPayload;
-
-      // Broadcast event across browser tabs to instantly alert CRM
+      // Broadcast event across same-origin browser tabs if open
       try {
         if (typeof window !== "undefined") {
           const bc = new BroadcastChannel("pathway_leads_channel");
-          bc.postMessage({ type: "NEW_LEAD", lead: confirmedLead });
-          const existing = JSON.parse(localStorage.getItem("pathway_local_leads") || "[]");
-          localStorage.setItem("pathway_local_leads", JSON.stringify([confirmedLead, ...existing]));
-          window.dispatchEvent(new CustomEvent("pathway_new_lead", { detail: confirmedLead }));
+          bc.postMessage({ type: "NEW_LEAD", lead: leadPayload });
+          window.dispatchEvent(new CustomEvent("pathway_new_lead", { detail: leadPayload }));
         }
-      } catch (e) {
+      } catch {
         // broadcast silent fallback
       }
 

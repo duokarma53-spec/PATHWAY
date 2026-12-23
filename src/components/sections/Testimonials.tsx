@@ -3,14 +3,9 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabase";
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://dhfuflpfgmgfipchitpq.supabase.co";
-const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRoZnVmbHBmZ21nZmlwY2hpdHBxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA1MTgwMTIsImV4cCI6MjEwNjA5NDAxMn0.aUQtsiG6sSQtNBOYx84o4mvA6jcrrTlINymq4QkMrk0";
-
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-// Static fallbacks shown while loading or if DB has no testimonials yet
+// Static fallbacks shown if DB has no published stories yet
 const FALLBACK_TESTIMONIALS = [
   {
     id: "fb-1",
@@ -44,16 +39,20 @@ export function Testimonials() {
     async function fetchTestimonials() {
       try {
         const { data, error } = await supabase
-          .from("website_content")
-          .select("id, title, subtitle")
-          .eq("category", "Testimonial")
+          .from("success_stories")
+          .select("id, student_name, course, country, university, quote")
           .eq("is_published", true)
-          .order("created_at", { ascending: false });
+          .order("display_order", { ascending: true });
 
         if (!error && data && data.length > 0) {
-          setTestimonials(data);
+          setTestimonials(
+            data.map((s) => ({
+              id: s.id,
+              title: s.quote || `Admitted to ${s.university} for ${s.course}.`,
+              subtitle: `${s.student_name} • ${s.course}, ${s.country}`,
+            }))
+          );
         } else {
-          // Use fallbacks if no DB testimonials yet
           setTestimonials(FALLBACK_TESTIMONIALS);
         }
       } catch {

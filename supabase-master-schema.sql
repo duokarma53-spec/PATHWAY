@@ -182,20 +182,40 @@ CREATE TABLE IF NOT EXISTS application_status_history (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- ── 10. DOCUMENTS & KYC VAULT ────────────────────────────────────────────────
+-- ── 10. DOCUMENTS & LOCAL KYC VAULT ──────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS documents (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   student_id UUID REFERENCES students(id) ON DELETE CASCADE,
   document_type TEXT NOT NULL,
   category TEXT NOT NULL CHECK (category IN ('passport', 'academic_transcripts', 'english_test', 'financial_documents', 'sop_lor', 'visa_forms', 'other')),
   file_name TEXT NOT NULL,
-  file_url TEXT NOT NULL,
+  file_url TEXT,
   file_size_kb INTEGER,
+  mime_type TEXT,
+  storage_mode TEXT NOT NULL DEFAULT 'local_vault' CHECK (storage_mode IN ('local_vault', 'requested')),
+  vault_id TEXT,
+  vault_label TEXT,
+  local_relative_path TEXT,
+  file_hash_sha256 TEXT,
+  pending_local_delete BOOLEAN DEFAULT false,
+  notes TEXT,
   expiry_date DATE,
   is_verified BOOLEAN DEFAULT false,
-  status TEXT DEFAULT 'under_review' CHECK (status IN ('approved', 'under_review', 'rejected', 'expired')),
+  status TEXT DEFAULT 'under_review' CHECK (status IN ('requested', 'approved', 'under_review', 'rejected', 'expired')),
   rejection_reason TEXT,
   uploaded_by UUID REFERENCES profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ── 10B. REGISTERED LOCAL VAULT DEVICES ──────────────────────────────────────
+CREATE TABLE IF NOT EXISTS vault_devices (
+  vault_id TEXT PRIMARY KEY,
+  label TEXT NOT NULL,
+  owner_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
+  last_connected_at TIMESTAMPTZ DEFAULT NOW(),
+  total_files INTEGER DEFAULT 0,
+  total_size_kb BIGINT DEFAULT 0,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -329,8 +349,11 @@ CREATE TABLE IF NOT EXISTS services (
   slug TEXT UNIQUE NOT NULL,
   description TEXT,
   icon TEXT,
+  image_url TEXT,
+  order_num INTEGER DEFAULT 1,
   is_published BOOLEAN DEFAULT true,
-  created_at TIMESTAMPTZ DEFAULT NOW()
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS success_stories (
@@ -342,6 +365,7 @@ CREATE TABLE IF NOT EXISTS success_stories (
   quote TEXT,
   image_url TEXT,
   visa_year INTEGER DEFAULT 2026,
+  display_order INTEGER DEFAULT 1,
   is_published BOOLEAN DEFAULT true,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -369,6 +393,7 @@ ALTER TABLE parents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE applications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE application_status_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE documents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE vault_devices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tasks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE appointments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE payments ENABLE ROW LEVEL SECURITY;
@@ -399,17 +424,13 @@ DROP POLICY IF EXISTS "Public can read faqs" ON faqs;
 CREATE POLICY "Public can read faqs" ON faqs FOR SELECT USING (true);
 
 -- ── Website Lead & Inquiry Form Submission policies ───────────────────────────
+-- Anonymous users may ONLY submit leads/forms (no anonymous SELECT, UPDATE, DELETE).
 DROP POLICY IF EXISTS "Public can insert leads" ON leads;
 CREATE POLICY "Public can insert leads" ON leads FOR INSERT WITH CHECK (true);
 
 DROP POLICY IF EXISTS "Public can read leads" ON leads;
-CREATE POLICY "Public can read leads" ON leads FOR SELECT USING (true);
-
 DROP POLICY IF EXISTS "Public can update leads" ON leads;
-CREATE POLICY "Public can update leads" ON leads FOR UPDATE USING (true) WITH CHECK (true);
-
 DROP POLICY IF EXISTS "Public can delete leads" ON leads;
-CREATE POLICY "Public can delete leads" ON leads FOR DELETE USING (true);
 
 DROP POLICY IF EXISTS "Public can insert consultations" ON consultations;
 CREATE POLICY "Public can insert consultations" ON consultations FOR INSERT WITH CHECK (true);
@@ -421,95 +442,154 @@ CREATE POLICY "Public can insert contact submissions" ON contact_submissions FOR
 DO $$
 BEGIN
   ALTER PUBLICATION supabase_realtime ADD TABLE leads;
-EXCEPTION
-  WHEN duplicate_object THEN NULL;
+EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
--- ── Authenticated Admin staff access policies ─────────────────────────────────
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE documents;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE students;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE applications;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE vault_devices;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+-- ── Owner-only access helper & role escalation guard ──────────────────────────
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS auth_user_id UUID UNIQUE REFERENCES auth.users(id) ON DELETE SET NULL;
+
+CREATE OR REPLACE FUNCTION public.is_crm_owner()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.profiles p
+    WHERE (p.auth_user_id = auth.uid() OR p.id = auth.uid())
+      AND p.role IN ('Super Admin', 'Admin')
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.prevent_profile_role_escalation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.role IS DISTINCT FROM OLD.role THEN
+    IF auth.role() NOT IN ('service_role', 'postgres') THEN
+      RAISE EXCEPTION 'Forbidden: profile roles cannot be changed by authenticated clients';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_prevent_profile_role_escalation ON profiles;
+CREATE TRIGGER trg_prevent_profile_role_escalation
+  BEFORE UPDATE ON profiles
+  FOR EACH ROW
+  EXECUTE FUNCTION public.prevent_profile_role_escalation();
+
+-- ── Authenticated Owner access policies ───────────────────────────────────────
 DROP POLICY IF EXISTS "Authenticated full access profiles" ON profiles;
-CREATE POLICY "Authenticated full access profiles" ON profiles FOR ALL USING (auth.role() = 'authenticated');
+DROP POLICY IF EXISTS "Owner read profiles" ON profiles;
+CREATE POLICY "Owner read profiles" ON profiles FOR SELECT USING (public.is_crm_owner());
+DROP POLICY IF EXISTS "Owner update own profile" ON profiles;
+CREATE POLICY "Owner update own profile" ON profiles FOR UPDATE USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access destinations" ON destinations;
-CREATE POLICY "Authenticated full access destinations" ON destinations FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access destinations" ON destinations FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access universities" ON universities;
-CREATE POLICY "Authenticated full access universities" ON universities FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access universities" ON universities FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access leads" ON leads;
-CREATE POLICY "Authenticated full access leads" ON leads FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access leads" ON leads FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access students" ON students;
-CREATE POLICY "Authenticated full access students" ON students FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access students" ON students FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access parents" ON parents;
-CREATE POLICY "Authenticated full access parents" ON parents FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access parents" ON parents FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access applications" ON applications;
-CREATE POLICY "Authenticated full access applications" ON applications FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access applications" ON applications FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access app_history" ON application_status_history;
-CREATE POLICY "Authenticated full access app_history" ON application_status_history FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access app_history" ON application_status_history FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access documents" ON documents;
-CREATE POLICY "Authenticated full access documents" ON documents FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access documents" ON documents FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
+
+DROP POLICY IF EXISTS "Authenticated full access vault_devices" ON vault_devices;
+CREATE POLICY "Owner full access vault_devices" ON vault_devices FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access tasks" ON tasks;
-CREATE POLICY "Authenticated full access tasks" ON tasks FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access tasks" ON tasks FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access appointments" ON appointments;
-CREATE POLICY "Authenticated full access appointments" ON appointments FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access appointments" ON appointments FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access payments" ON payments;
-CREATE POLICY "Authenticated full access payments" ON payments FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access payments" ON payments FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access communications" ON communications;
-CREATE POLICY "Authenticated full access communications" ON communications FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access communications" ON communications FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access notes" ON notes;
-CREATE POLICY "Authenticated full access notes" ON notes FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access notes" ON notes FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access audit_logs" ON audit_logs;
-CREATE POLICY "Authenticated full access audit_logs" ON audit_logs FOR ALL USING (auth.role() = 'authenticated');
+DROP POLICY IF EXISTS "Owner read audit_logs" ON audit_logs;
+CREATE POLICY "Owner read audit_logs" ON audit_logs FOR SELECT USING (public.is_crm_owner());
+DROP POLICY IF EXISTS "Owner insert audit_logs" ON audit_logs;
+CREATE POLICY "Owner insert audit_logs" ON audit_logs FOR INSERT WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access notifications" ON notifications;
-CREATE POLICY "Authenticated full access notifications" ON notifications FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access notifications" ON notifications FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access consultations" ON consultations;
-CREATE POLICY "Authenticated full access consultations" ON consultations FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access consultations" ON consultations FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access contact_submissions" ON contact_submissions;
-CREATE POLICY "Authenticated full access contact_submissions" ON contact_submissions FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access contact_submissions" ON contact_submissions FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access services" ON services;
-CREATE POLICY "Authenticated full access services" ON services FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access services" ON services FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access success_stories" ON success_stories;
-CREATE POLICY "Authenticated full access success_stories" ON success_stories FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access success_stories" ON success_stories FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access faqs" ON faqs;
-CREATE POLICY "Authenticated full access faqs" ON faqs FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Owner full access faqs" ON faqs FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
--- ── Demo / Client Read policies ───────────────────────────────────────────────
+-- Drop any legacy anonymous read policies for CRM tables
 DROP POLICY IF EXISTS "Anon read for demo students" ON students;
-CREATE POLICY "Anon read for demo students" ON students FOR SELECT USING (true);
-
 DROP POLICY IF EXISTS "Anon read for demo applications" ON applications;
-CREATE POLICY "Anon read for demo applications" ON applications FOR SELECT USING (true);
-
 DROP POLICY IF EXISTS "Anon read for demo documents" ON documents;
-CREATE POLICY "Anon read for demo documents" ON documents FOR SELECT USING (true);
-
 DROP POLICY IF EXISTS "Anon read for demo tasks" ON tasks;
-CREATE POLICY "Anon read for demo tasks" ON tasks FOR SELECT USING (true);
-
 DROP POLICY IF EXISTS "Anon read for demo appointments" ON appointments;
-CREATE POLICY "Anon read for demo appointments" ON appointments FOR SELECT USING (true);
-
 DROP POLICY IF EXISTS "Anon read for demo payments" ON payments;
-CREATE POLICY "Anon read for demo payments" ON payments FOR SELECT USING (true);
-
 DROP POLICY IF EXISTS "Anon read for demo profiles" ON profiles;
-CREATE POLICY "Anon read for demo profiles" ON profiles FOR SELECT USING (true);
 
 -- ==============================================================================
 -- 20. INITIAL SEED DATA (Fully Idempotent & Re-runnable)

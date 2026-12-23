@@ -1,10 +1,10 @@
 // Pathway Admin CRM Service Worker
-// Cache Version bumped to force instant purge — sidebar layout fix
-const SW_VERSION = 'v2026-10-03-sidebar-layout-fix';
+// Bump SW_VERSION whenever caching behavior changes so clients drop stale workers
+const SW_VERSION = 'v2026-12-23-pass-through-auth-fix';
 
 const CACHE_NAME = `pathway-admin-${SW_VERSION}`;
 
-// DO NOT cache '/' (HTML). Keeping HTML un-cached guarantees fresh data on every app open.
+// DO NOT cache HTML, RSC payloads, auth routes, or APIs.
 const STATIC_ASSETS = [
   '/icon.svg',
   '/icon-maskable.svg',
@@ -40,35 +40,29 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // Network-only for navigation (HTML) and API calls
-  // This guarantees fresh code and zero stale dummy data
-  const isNavigation = event.request.mode === 'navigate';
-  const isApi = url.pathname.startsWith('/api/');
+  // Never intercept cross-origin requests (e.g. Supabase Auth/REST)
+  if (url.origin !== self.location.origin) return;
 
-  if (isNavigation || isApi) {
+  // Never intercept navigation, RSC payloads, auth pages, or API routes —
+  // let the browser handle Server Action redirects and auth cookies directly.
+  if (
+    event.request.mode === 'navigate' ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname === '/login' ||
+    url.searchParams.has('_rsc') ||
+    event.request.headers.get('RSC') === '1'
+  ) {
+    return;
+  }
+
+  // Only serve known static PWA assets from cache; never throw an unhandled rejection
+  if (STATIC_ASSETS.includes(url.pathname)) {
     event.respondWith(
-      fetch(event.request, { cache: 'no-store' }).catch(() => {
-        return caches.match('/icon.svg');
+      caches.match(event.request).then((cachedResponse) => {
+        return cachedResponse || fetch(event.request);
       })
     );
-    return;
   }
-
-  // Network-first for Next.js build chunks
-  const isNextChunk = url.pathname.startsWith('/_next/');
-  if (isNextChunk) {
-    event.respondWith(
-      fetch(event.request).catch(() => caches.match(event.request))
-    );
-    return;
-  }
-
-  // Cache-first only for static icons & manifest
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      return cachedResponse || fetch(event.request);
-    })
-  );
 });
 
 // ── Native Phone Push & Real Inquiry Notification Support ───────────────

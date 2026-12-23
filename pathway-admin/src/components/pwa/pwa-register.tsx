@@ -32,7 +32,7 @@ export function PwaRegister() {
       if ("caches" in window) {
         caches.keys().then((keys) => {
           keys.forEach((key) => {
-            if (!key.includes("v2026-10-03-sidebar-layout-fix")) caches.delete(key);
+            if (!key.includes("v2026-12-23-pass-through-auth-fix")) caches.delete(key);
           });
         });
       }

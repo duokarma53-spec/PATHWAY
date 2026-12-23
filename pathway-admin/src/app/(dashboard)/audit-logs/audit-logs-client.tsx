@@ -21,55 +21,9 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { INITIAL_ACTIVITY_LOGS, ActivityLog } from "@/lib/mock-data"
+import type { ActivityLog } from "@/lib/crm-types"
+import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
-
-const EXTENDED_LOGS: ActivityLog[] = [
-  ...INITIAL_ACTIVITY_LOGS,
-  {
-    id: "act-7",
-    actor: "Rohan Varma",
-    actorRole: "Counsellor",
-    action: "changed Lead #1024 status from New → Contacted",
-    entity: "Simran Kaur",
-    entityCode: "LD-1024",
-    timestamp: "Yesterday, 5:40 PM",
-    type: "lead"
-  },
-  {
-    id: "act-8",
-    actor: "Administrator",
-    actorRole: "Admin",
-    action: "uploaded and approved Passport document",
-    entity: "Karan Johal",
-    entityCode: "STU-2038",
-    timestamp: "2 days ago",
-    type: "document"
-  },
-  {
-    id: "act-9",
-    actor: "Dev Patel",
-    actorRole: "Visa Specialist",
-    action: "marked CAS issuance complete for Manchester application",
-    entity: "Zainab Al-Mansoor",
-    entityCode: "APP-8012",
-    timestamp: "2 days ago",
-    type: "application"
-  },
-  {
-    id: "act-10",
-    actor: "Neha Sharma",
-    actorRole: "Counsellor",
-    action: "scheduled Parent Consultation for Australia study permit",
-    entity: "Aditya Rao",
-    entityCode: "LD-1046",
-    timestamp: "3 days ago",
-    type: "lead"
-  }
-]
-
-const STORAGE_KEY = "pathway_audit_logs"
-const CLEARED_KEY = "pathway_audit_logs_cleared"
 
 const TYPE_CONFIG: Record<string, { label: string; badge: string; text: string; icon: any }> = {
   lead: { label: "Lead Intake", badge: "border-primary/40 bg-primary/10 text-primary", text: "text-primary", icon: User },
@@ -85,60 +39,46 @@ export function AuditLogsClientView() {
   const [typeFilter, setTypeFilter] = React.useState("ALL")
   const [loaded, setLoaded] = React.useState(false)
 
-  // Initialize logs from localStorage or default
-  React.useEffect(() => {
-    if (typeof window === "undefined") return
-    const isCleared = localStorage.getItem(CLEARED_KEY) === "true"
-    if (isCleared) {
-      setLogs([])
-    } else {
-      const saved = localStorage.getItem(STORAGE_KEY)
-      if (saved) {
-        try {
-          setLogs(JSON.parse(saved))
-        } catch {
-          setLogs(EXTENDED_LOGS)
-        }
-      } else {
-        setLogs(EXTENDED_LOGS)
+  const fetchLogs = React.useCallback(async () => {
+    try {
+      const supabase = createClient()
+      const { data } = await supabase
+        .from("audit_logs")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(200)
+
+      if (data) {
+        setLogs(
+          data.map((r) => ({
+            id: r.id,
+            actor: r.actor_name || "Staff",
+            actorRole: "Admin / Staff",
+            action: r.action,
+            entity: (r.details && (r.details.studentName || r.details.fileName)) || r.entity_type || "Record",
+            entityCode: String(r.entity_id || "").slice(0, 8),
+            timestamp: r.created_at ? new Date(r.created_at).toLocaleString() : "",
+            type: (r.entity_type as ActivityLog["type"]) || "document",
+          }))
+        )
       }
+    } finally {
+      setLoaded(true)
     }
-    setLoaded(true)
   }, [])
 
-  const saveLogs = (updated: ActivityLog[]) => {
-    setLogs(updated)
-    if (typeof window !== "undefined") {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
-      if (updated.length === 0) {
-        localStorage.setItem(CLEARED_KEY, "true")
-      } else {
-        localStorage.removeItem(CLEARED_KEY)
-      }
+  React.useEffect(() => {
+    fetchLogs()
+    const supabase = createClient()
+    const channel = supabase
+      .channel("audit-logs-realtime")
+      .on("postgres_changes", { event: "*", schema: "public", table: "audit_logs" }, () => fetchLogs())
+      .subscribe()
+    return () => {
+      supabase.removeChannel(channel)
     }
-  }
+  }, [fetchLogs])
 
-  const handleClearAll = () => {
-    if (logs.length === 0) return
-    const confirmed = window.confirm(
-      "Are you sure you want to clear all activity and audit logs? This will reset the trail for clean testing."
-    )
-    if (!confirmed) return
-
-    saveLogs([])
-    toast.success("Activity logs have been completely cleared")
-  }
-
-  const handleDeleteItem = (id: string) => {
-    const updated = logs.filter((l) => l.id !== id)
-    saveLogs(updated)
-    toast.success("Activity log entry removed")
-  }
-
-  const handleRestoreSampleLogs = () => {
-    saveLogs(EXTENDED_LOGS)
-    toast.success("Sample activity logs restored")
-  }
 
   const filteredLogs = React.useMemo(() => {
     return logs.filter((log) => {
@@ -197,25 +137,14 @@ export function AuditLogsClientView() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {logs.length > 0 ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleClearAll}
-              className="rounded-xl border-destructive/40 text-destructive hover:bg-destructive/10 text-xs flex items-center gap-1.5 transition-colors h-9"
-            >
-              <Trash2 className="h-3.5 w-3.5" /> Clear All Logs
-            </Button>
-          ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleRestoreSampleLogs}
-              className="rounded-xl border-white/10 hover:border-white/20 text-xs flex items-center gap-1.5 h-9"
-            >
-              <RefreshCw className="h-3.5 w-3.5" /> Load Sample Logs
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={fetchLogs}
+            className="rounded-xl border-white/10 hover:border-white/20 text-xs flex items-center gap-1.5 h-9"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> Refresh
+          </Button>
 
           <Button
             variant="outline"
@@ -301,16 +230,7 @@ export function AuditLogsClientView() {
                 ? "The system audit trail has been cleared. New counselor actions, inquiries, document checks, and status changes will record here automatically."
                 : "No log records match your current search and type filters. Try adjusting your query."}
             </p>
-            {logs.length === 0 ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleRestoreSampleLogs}
-                className="text-xs text-primary hover:text-primary/80 hover:bg-primary/10 rounded-xl mt-2"
-              >
-                Restore sample logs for demo
-              </Button>
-            ) : (
+            {logs.length === 0 ? null : (
               <Button
                 variant="outline"
                 size="sm"
@@ -331,7 +251,6 @@ export function AuditLogsClientView() {
                   <th className="py-3.5 px-4">Action Narrative</th>
                   <th className="py-3.5 px-4">Target Entity</th>
                   <th className="py-3.5 px-4">Event Category</th>
-                  <th className="py-3.5 px-5 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.06]">
@@ -391,18 +310,6 @@ export function AuditLogsClientView() {
                           <TypeIcon className="h-3 w-3" />
                           {typeMeta.label}
                         </span>
-                      </td>
-
-                      <td className="py-4 px-5 text-right whitespace-nowrap">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleDeleteItem(log.id)}
-                          className="h-7 w-7 p-0 text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
-                          title="Delete log entry"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
                       </td>
                     </tr>
                   )

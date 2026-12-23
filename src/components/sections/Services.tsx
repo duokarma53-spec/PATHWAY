@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { supabase } from "@/lib/supabase";
 
-const SERVICES = [
+const FALLBACK_SERVICES = [
   {
     id: "01",
     title: "University Selection",
@@ -39,7 +40,28 @@ const SERVICES = [
 ];
 
 export function Services() {
-  const [hoveredService, setHoveredService] = useState(SERVICES[0]);
+  const [services, setServices] = useState(FALLBACK_SERVICES);
+  const [hoveredService, setHoveredService] = useState(FALLBACK_SERVICES[0]);
+
+  useEffect(() => {
+    supabase
+      .from("services")
+      .select("id, title, description, image_url")
+      .eq("is_published", true)
+      .order("order_num", { ascending: true })
+      .then(({ data, error }) => {
+        if (!error && data && data.length > 0) {
+          const mapped = data.map((s, idx) => ({
+            id: String(idx + 1).padStart(2, "0"),
+            title: s.title,
+            description: s.description || "",
+            image: s.image_url || FALLBACK_SERVICES[idx % FALLBACK_SERVICES.length].image,
+          }));
+          setServices(mapped);
+          setHoveredService(mapped[0]);
+        }
+      });
+  }, []);
 
   return (
     <section id="services" className="py-24 md:py-32 bg-ivory relative border-t border-navy/5">
@@ -66,7 +88,7 @@ export function Services() {
           {/* Left Side - Vertical Interactive List */}
           <div className="w-full lg:w-1/2 flex flex-col justify-center">
             <div className="border-t border-navy/10">
-              {SERVICES.map((service) => (
+              {services.map((service) => (
                 <div 
                   key={service.id}
                   className="group relative border-b border-navy/10 py-6 md:py-8 cursor-pointer overflow-hidden"

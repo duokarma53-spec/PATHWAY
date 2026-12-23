@@ -22,7 +22,8 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { INITIAL_STAFF, StaffMember } from "@/lib/mock-data"
+import type { StaffMember } from "@/lib/crm-types"
+import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import {
   Dialog,
@@ -43,35 +44,97 @@ const ROLE_COLORS: Record<string, { badge: string; text: string; bg: string }> =
 }
 
 export function StaffClientView() {
-  const [staff, setStaff] = React.useState<StaffMember[]>(INITIAL_STAFF)
+  const [staff, setStaff] = React.useState<StaffMember[]>([])
   const [showAddModal, setShowAddModal] = React.useState(false)
   const [newStaff, setNewStaff] = React.useState<Partial<StaffMember>>({})
   const [search, setSearch] = React.useState("")
   const [roleFilter, setRoleFilter] = React.useState("ALL")
   const [deptFilter, setDeptFilter] = React.useState("ALL")
 
-  const handleAddSubmit = (e: React.FormEvent) => {
+  React.useEffect(() => {
+    const supabase = createClient()
+    async function loadStaff() {
+      const [profilesRes, leadsRes, studentsRes, appsRes, tasksRes] = await Promise.all([
+        supabase.from("profiles").select("*").order("created_at", { ascending: true }),
+        supabase.from("leads").select("assigned_counsellor"),
+        supabase.from("students").select("assigned_counsellor"),
+        supabase.from("applications").select("assigned_counsellor"),
+        supabase.from("tasks").select("assigned_to, status"),
+      ])
+
+      if (profilesRes.data) {
+        const mapped: StaffMember[] = profilesRes.data.map((p) => {
+          const name = p.full_name || p.email || "Staff"
+          const initials = name
+            .split(" ")
+            .map((w: string) => w[0])
+            .join("")
+            .slice(0, 2)
+            .toUpperCase()
+          return {
+            id: p.id,
+            name,
+            avatar: initials || "ST",
+            email: p.email || "",
+            phone: p.phone || "—",
+            role: (p.role as StaffMember["role"]) || "Counsellor",
+            department: p.department || "Admissions",
+            status: "Active",
+            assignedLeads: (leadsRes.data || []).filter((l) => l.assigned_counsellor === p.id).length,
+            assignedStudents: (studentsRes.data || []).filter((s) => s.assigned_counsellor === p.id).length,
+            pendingFollowups: (tasksRes.data || []).filter((t) => t.assigned_to === p.id && t.status !== "completed").length,
+            applications: (appsRes.data || []).filter((a) => a.assigned_counsellor === p.id).length,
+            completedTasks: (tasksRes.data || []).filter((t) => t.assigned_to === p.id && t.status === "completed").length,
+          }
+        })
+        setStaff(mapped)
+      }
+    }
+    loadStaff()
+  }, [])
+
+  const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newStaff.name || !newStaff.email) return
+    const supabase = createClient()
+    const { data, error } = await supabase
+      .from("profiles")
+      .insert([
+        {
+          email: newStaff.email,
+          full_name: newStaff.name,
+          role: newStaff.role || "Counsellor",
+          phone: newStaff.phone || null,
+          department: newStaff.department || "Admissions",
+        },
+      ])
+      .select()
+      .single()
+
+    if (error || !data) {
+      toast.error(error?.message || "Failed to register staff profile")
+      return
+    }
+
     const member: StaffMember = {
-      id: "staff-" + Date.now(),
-      name: newStaff.name,
-      avatar: newStaff.name.slice(0, 2).toUpperCase(),
-      email: newStaff.email,
-      phone: newStaff.phone || "+91 98000 00000",
-      role: (newStaff.role as any) || "Counsellor",
-      department: (newStaff.department as any) || "Admissions",
+      id: data.id,
+      name: data.full_name,
+      avatar: data.full_name.slice(0, 2).toUpperCase(),
+      email: data.email,
+      phone: data.phone || "—",
+      role: data.role || "Counsellor",
+      department: data.department || "Admissions",
       status: "Active",
       assignedLeads: 0,
       assignedStudents: 0,
       pendingFollowups: 0,
       applications: 0,
-      completedTasks: 0
+      completedTasks: 0,
     }
     setStaff([...staff, member])
     setShowAddModal(false)
     setNewStaff({})
-    toast.success(`Staff account for ${member.name} registered`)
+    toast.success(`Staff account for ${member.name} saved to Supabase`)
   }
 
   // Filter staff based on search, role, and department

@@ -18,7 +18,8 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent } from "@/components/ui/card"
-import { INITIAL_UNIVERSITIES, University } from "@/lib/mock-data"
+import type { University } from "@/lib/crm-types"
+import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import {
   Dialog,
@@ -30,13 +31,46 @@ import {
 } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapDbUniversity(row: any): University {
+  const name = row.name || "University"
+  return {
+    id: row.id,
+    name,
+    country: row.country || "United Kingdom",
+    city: row.city || "",
+    logo: row.logo_url || name.split(" ").map((w: string) => w[0]).join("").slice(0, 4).toUpperCase(),
+    ranking: Number(row.global_ranking || 100),
+    popularCourses: Array.isArray(row.popular_courses) ? row.popular_courses : [],
+    tuitionRange: row.tuition_range || "Contact counsellor",
+    intakes: Array.isArray(row.intakes) && row.intakes.length > 0 ? row.intakes : ["September", "January"],
+    deadline: row.deadline || "Rolling",
+    entryRequirements: row.entry_requirements || "60%+ in relevant qualification",
+    englishRequirements: row.ielts_minimum ? `IELTS ${row.ielts_minimum}+` : (row.english_requirements || "IELTS 6.5+"),
+    scholarships: row.scholarships_available || "Merit scholarships available",
+    website: row.website || "https://example.edu",
+    type: (row.partner_status as University["type"]) || "Public Research",
+  }
+}
+
 export function UniversitiesClientView() {
-  const [universities, setUniversities] = React.useState<University[]>(INITIAL_UNIVERSITIES)
+  const [universities, setUniversities] = React.useState<University[]>([])
   const [search, setSearch] = React.useState("")
   const [countryFilter, setCountryFilter] = React.useState("ALL")
   const [typeFilter, setTypeFilter] = React.useState("ALL")
   const [showAddModal, setShowAddModal] = React.useState(false)
   const [newUni, setNewUni] = React.useState<Partial<University>>({})
+
+  React.useEffect(() => {
+    const supabase = createClient()
+    supabase
+      .from("universities")
+      .select("*")
+      .order("global_ranking", { ascending: true })
+      .then(({ data }) => {
+        if (data) setUniversities(data.map(mapDbUniversity))
+      })
+  }, [])
 
   const filteredUnis = React.useMemo(() => {
     return universities.filter((u) => {
@@ -53,35 +87,48 @@ export function UniversitiesClientView() {
     })
   }, [universities, search, countryFilter, typeFilter])
 
-  const handleAddSubmit = (e: React.FormEvent) => {
+  const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newUni.name) return
-    const uni: University = {
-      id: "uni-" + Date.now(),
-      name: newUni.name || "",
-      country: newUni.country || "United Kingdom",
-      city: newUni.city || "",
-      logo: (newUni.name || "").slice(0, 3).toUpperCase(),
-      ranking: Number(newUni.ranking) || 50,
-      popularCourses: newUni.popularCourses || ["Business", "Computer Science"],
-      tuitionRange: newUni.tuitionRange || "₹20 Lakh - ₹30 Lakh / year",
-      intakes: ["September", "January"],
-      deadline: newUni.deadline || "Rolling",
-      entryRequirements: newUni.entryRequirements || "60%+ in Bachelor's",
-      englishRequirements: newUni.englishRequirements || "IELTS 6.5+",
-      scholarships: newUni.scholarships || "Merit awards available",
-      website: newUni.website || "https://example.edu",
-      type: (newUni.type as any) || "Public Research"
+    const supabase = createClient()
+    const { data, error } = await supabase
+      .from("universities")
+      .insert([
+        {
+          name: newUni.name,
+          country: newUni.country || "United Kingdom",
+          city: newUni.city || "",
+          global_ranking: Number(newUni.ranking) || 50,
+          popular_courses: newUni.popularCourses || ["Business", "Computer Science"],
+          tuition_range: newUni.tuitionRange || "₹20 Lakh - ₹30 Lakh / year",
+          scholarships_available: newUni.scholarships || "Merit awards available",
+          website: newUni.website || "https://example.edu",
+          partner_status: newUni.type || "Direct Partner",
+        },
+      ])
+      .select()
+      .single()
+
+    if (error || !data) {
+      toast.error(error?.message || "Failed to add university")
+      return
     }
-    setUniversities([uni, ...universities])
+    const created = mapDbUniversity(data)
+    setUniversities([created, ...universities])
     setShowAddModal(false)
     setNewUni({})
-    toast.success(`Added ${uni.name} to University Database`)
+    toast.success(`Added ${created.name} to Supabase`)
   }
 
-  const handleDeleteUniversity = (id: string, name: string) => {
+  const handleDeleteUniversity = async (id: string, name: string) => {
     if (!window.confirm(`Are you sure you want to delete "${name}"?`)) {
       return;
+    }
+    const supabase = createClient()
+    const { error } = await supabase.from("universities").delete().eq("id", id)
+    if (error) {
+      toast.error("Failed to delete university")
+      return
     }
     setUniversities((prev) => prev.filter((u) => u.id !== id));
     toast.success(`University "${name}" deleted`);

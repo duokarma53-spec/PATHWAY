@@ -21,7 +21,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { INITIAL_COMM_TEMPLATES, Lead } from "@/lib/mock-data"
+import { COMM_TEMPLATES, type Lead } from "@/lib/crm-types"
 import { toast } from "sonner"
 import { createClient } from "@/lib/supabase/client"
 
@@ -99,7 +99,7 @@ export function CommunicationsClientView() {
     loadRealLeads()
   }, [])
 
-  const handleApplyTemplate = (tpl: typeof INITIAL_COMM_TEMPLATES[0]) => {
+  const handleApplyTemplate = (tpl: typeof COMM_TEMPLATES[0]) => {
     setActiveTemplateId(tpl.id)
     const replaced = tpl.body
       .replace(/{{name}}/g, selectedLead.name || "Student")
@@ -290,7 +290,7 @@ export function CommunicationsClientView() {
                       setSelectedLead(lead)
                       // If active template, refresh it with new lead
                       if (activeTemplateId) {
-                        const tpl = INITIAL_COMM_TEMPLATES.find((t) => t.id === activeTemplateId)
+                        const tpl = COMM_TEMPLATES.find((t) => t.id === activeTemplateId)
                         if (tpl) handleApplyTemplate(tpl)
                       }
                     }}
@@ -420,7 +420,7 @@ export function CommunicationsClientView() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {INITIAL_COMM_TEMPLATES.map((tpl) => {
+              {COMM_TEMPLATES.map((tpl) => {
                 const isActive = activeTemplateId === tpl.id
                 return (
                   <button

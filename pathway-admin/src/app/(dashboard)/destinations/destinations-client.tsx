@@ -17,7 +17,8 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { INITIAL_DESTINATIONS, Destination } from "@/lib/mock-data"
+import type { Destination } from "@/lib/crm-types"
+import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import {
   Dialog,
@@ -30,46 +31,114 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapDbDestination(row: any): Destination {
+  return {
+    id: row.id,
+    name: row.name || "Destination",
+    code: row.code || (row.name || "GL").slice(0, 2).toUpperCase(),
+    flag: row.flag || "🌍",
+    universitiesCount: Number(row.universities_count || 0),
+    popularCourses: Array.isArray(row.popular_courses) && row.popular_courses.length > 0
+      ? row.popular_courses
+      : ["Computer Science", "Management", "Engineering"],
+    visaInfo: row.visa_processing_time
+      ? `Processing: ${row.visa_processing_time}${row.work_rights ? ` • Work rights: ${row.work_rights}` : ""}`
+      : row.work_rights || "Standard Student Visa",
+    intakeDates: Array.isArray(row.popular_intakes) && row.popular_intakes.length > 0
+      ? row.popular_intakes.join(" / ")
+      : "September / January",
+    requirements: Array.isArray(row.requirements) && row.requirements.length > 0
+      ? row.requirements.join(" • ")
+      : "Academic transcripts & English proficiency",
+    estimatedTuition: row.average_tuition || "Contact counsellor",
+    livingCosts: row.living_cost || "Varies by city",
+    scholarships: row.scholarships || "Merit scholarships available",
+    importantDeadlines: row.important_deadlines || "Rolling",
+  }
+}
+
 export function DestinationsClientView() {
-  const [destinations, setDestinations] = React.useState<Destination[]>(INITIAL_DESTINATIONS)
-  const [selectedDest, setSelectedDest] = React.useState<Destination>(INITIAL_DESTINATIONS[0])
+  const [destinations, setDestinations] = React.useState<Destination[]>([])
+  const [selectedDest, setSelectedDest] = React.useState<Destination | null>(null)
+  const [loading, setLoading] = React.useState(true)
   const [showAddModal, setShowAddModal] = React.useState(false)
   const [newDest, setNewDest] = React.useState<Partial<Destination>>({})
 
-  const handleAddSubmit = (e: React.FormEvent) => {
+  const fetchDestinations = React.useCallback(async () => {
+    try {
+      const supabase = createClient()
+      const { data } = await supabase
+        .from("destinations")
+        .select("*")
+        .order("created_at", { ascending: true })
+      if (data) {
+        const mapped = data.map(mapDbDestination)
+        setDestinations(mapped)
+        setSelectedDest((prev) =>
+          prev ? mapped.find((m) => m.id === prev.id) || mapped[0] || null : mapped[0] || null
+        )
+      }
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  React.useEffect(() => {
+    fetchDestinations()
+  }, [fetchDestinations])
+
+  const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newDest.name) return
-    const dest: Destination = {
-      id: "dest-" + Date.now(),
-      name: newDest.name,
-      code: newDest.code || newDest.name.slice(0, 2).toUpperCase(),
-      flag: newDest.flag || "🌍",
-      universitiesCount: 25,
-      popularCourses: ["Computer Science", "Management", "Engineering"],
-      visaInfo: newDest.visaInfo || "Standard Student Visa",
-      intakeDates: "September / February",
-      requirements: "60%+ in Bachelor's",
-      estimatedTuition: "₹18 Lakh - ₹30 Lakh / year",
-      livingCosts: "₹10 Lakh / year",
-      scholarships: "Government & University merit scholarships",
-      importantDeadlines: "Rolling"
+    const slug = newDest.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+    const supabase = createClient()
+    const { data, error } = await supabase
+      .from("destinations")
+      .insert([
+        {
+          name: newDest.name,
+          slug: `${slug}-${Date.now().toString().slice(-4)}`,
+          code: newDest.code || newDest.name.slice(0, 2).toUpperCase(),
+          flag: newDest.flag || "🌍",
+          visa_processing_time: newDest.visaInfo || "Standard Student Visa",
+          average_tuition: newDest.estimatedTuition || "₹18 Lakh - ₹30 Lakh / year",
+          living_cost: newDest.livingCosts || "₹10 Lakh / year",
+          popular_intakes: ["September", "January"],
+          requirements: ["Academic Transcripts", "English Proficiency"],
+          is_published: true,
+        },
+      ])
+      .select()
+      .single()
+
+    if (error || !data) {
+      toast.error(error?.message || "Failed to save destination")
+      return
     }
-    setDestinations([...destinations, dest])
-    setSelectedDest(dest)
+    const created = mapDbDestination(data)
+    setDestinations((prev) => [...prev, created])
+    setSelectedDest(created)
     setShowAddModal(false)
     setNewDest({})
-    toast.success(`Destination ${dest.name} added successfully`)
+    toast.success(`Destination ${created.name} saved to Supabase`)
   }
 
-  const handleDeleteDestination = (id: string, name: string, e: React.MouseEvent) => {
+  const handleDeleteDestination = async (id: string, name: string, e: React.MouseEvent) => {
     e.stopPropagation()
     if (!window.confirm(`Are you sure you want to delete destination "${name}"?`)) {
       return
     }
+    const supabase = createClient()
+    const { error } = await supabase.from("destinations").delete().eq("id", id)
+    if (error) {
+      toast.error("Failed to delete destination")
+      return
+    }
     const filtered = destinations.filter((d) => d.id !== id)
     setDestinations(filtered)
-    if (selectedDest.id === id && filtered.length > 0) {
-      setSelectedDest(filtered[0])
+    if (selectedDest?.id === id) {
+      setSelectedDest(filtered[0] || null)
     }
     toast.success(`Destination "${name}" deleted`)
   }
@@ -107,7 +176,7 @@ export function DestinationsClientView() {
             key={dest.id}
             onClick={() => setSelectedDest(dest)}
             className={`p-4 rounded-2xl border text-left transition-all cursor-pointer relative group ${
-              selectedDest.id === dest.id
+              selectedDest?.id === dest.id
                 ? "bg-primary/10 border-primary/50 shadow-md ring-1 ring-primary/40"
                 : "bg-card/75 border-border/60 hover:border-border hover:bg-card"
             }`}
@@ -131,6 +200,15 @@ export function DestinationsClientView() {
       </div>
 
       {/* Selected Country Deep-Dive Profile */}
+      {loading ? (
+        <Card className="border-border/60 bg-card/85 p-8 text-center text-xs text-muted-foreground">
+          Loading destinations from Supabase...
+        </Card>
+      ) : !selectedDest ? (
+        <Card className="border-border/60 bg-card/85 p-8 text-center text-xs text-muted-foreground">
+          No destinations in Supabase yet. Click &ldquo;Add Destination&rdquo; to publish one to the CRM and website.
+        </Card>
+      ) : (
       <Card className="border-border/60 bg-card/85 backdrop-blur-xl shadow-lg">
         <CardHeader className="border-b border-border/40 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -218,6 +296,7 @@ export function DestinationsClientView() {
           </div>
         </CardContent>
       </Card>
+      )}
 
       {/* Add Destination Modal */}
       <Dialog open={showAddModal} onOpenChange={setShowAddModal}>

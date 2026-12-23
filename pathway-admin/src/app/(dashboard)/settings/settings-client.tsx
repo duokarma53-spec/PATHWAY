@@ -27,116 +27,39 @@ import {
   RotateCcw
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { verifyOwnerPassword } from "./actions";
 
-const SETTINGS_PIN = "1010";
+// ── Password Re-verification Gate ─────────────────────────────────────────────
+function PasswordVerifyGate({ onUnlock }: { onUnlock: () => void }) {
+  const [password, setPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [isVerifying, setIsVerifying] = React.useState(false);
 
-// ── PIN Gate ─────────────────────────────────────────────────────────────────
-function PinGate({ onUnlock }: { onUnlock: () => void }) {
-  const [pin, setPin] = React.useState(["", "", "", ""]);
-  const [error, setError] = React.useState(false);
-  const [shaking, setShaking] = React.useState(false);
-  const refs = [
-    React.useRef<HTMLInputElement>(null),
-    React.useRef<HTMLInputElement>(null),
-    React.useRef<HTMLInputElement>(null),
-    React.useRef<HTMLInputElement>(null),
-  ];
-
-  const handleChange = (index: number, value: string) => {
-    const digit = value.replace(/\D/g, "").slice(-1);
-    const next = [...pin];
-    next[index] = digit;
-    setPin(next);
-    setError(false);
-
-    if (digit && index < 3) {
-      refs[index + 1].current?.focus();
-    }
-
-    // Auto-submit when all 4 digits entered
-    if (digit && index === 3) {
-      const fullPin = [...next].join("");
-      if (fullPin === SETTINGS_PIN) {
-        onUnlock();
-      } else {
-        setError(true);
-        setShaking(true);
-        setTimeout(() => {
-          setShaking(false);
-          setPin(["", "", "", ""]);
-          refs[0].current?.focus();
-        }, 600);
-      }
-    }
-  };
-
-  const handleKeyDown = (index: number, e: React.KeyboardEvent) => {
-    if (e.key === "Backspace" && !pin[index] && index > 0) {
-      refs[index - 1].current?.focus();
-    }
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const fullPin = pin.join("");
-    if (fullPin === SETTINGS_PIN) {
-      onUnlock();
-    } else {
-      setError(true);
-      setShaking(true);
-      setTimeout(() => {
-        setShaking(false);
-        setPin(["", "", "", ""]);
-        refs[0].current?.focus();
-      }, 600);
-    }
-  };
+    if (!password) return;
 
-  const handleDigitPress = (digit: string) => {
-    const firstEmpty = pin.findIndex((val) => val === "");
-    const targetIdx = firstEmpty !== -1 ? firstEmpty : 3;
-    const next = [...pin];
-    next[targetIdx] = digit;
-    setPin(next);
-    setError(false);
-
-    if (targetIdx < 3) {
-      refs[targetIdx + 1].current?.focus();
-    }
-
-    if (targetIdx === 3) {
-      const fullPin = next.join("");
-      if (fullPin === SETTINGS_PIN) {
+    setIsVerifying(true);
+    setError(null);
+    try {
+      const result = await verifyOwnerPassword(password);
+      if (result.ok) {
+        setPassword("");
         onUnlock();
       } else {
-        setError(true);
-        setShaking(true);
-        setTimeout(() => {
-          setShaking(false);
-          setPin(["", "", "", ""]);
-          refs[0].current?.focus();
-        }, 600);
+        setError(result.error || "Incorrect password. Please verify your credentials.");
       }
-    }
-  };
-
-  const handleBackspace = () => {
-    const lastFilled = [...pin].reverse().findIndex((val) => val !== "");
-    if (lastFilled !== -1) {
-      const idx = 3 - lastFilled;
-      const next = [...pin];
-      next[idx] = "";
-      setPin(next);
-      refs[idx].current?.focus();
+    } catch {
+      setError("Unable to verify password right now. Please try again.");
+    } finally {
+      setIsVerifying(false);
     }
   };
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[65vh] px-3 sm:px-4 w-full">
       <div className="w-full max-w-sm sm:max-w-md p-5 sm:p-8 rounded-3xl bg-[#14100D]/95 border border-white/[0.08] backdrop-blur-2xl shadow-2xl flex flex-col items-center gap-5 sm:gap-6 relative overflow-hidden box-border">
-        {/* Subtle orange accent glow at top */}
-        <div className="absolute top-0 left-1/4 right-1/4 h-[2px] bg-gradient-to-r from-transparent via-primary to-transparent" />
-
         <div className="flex flex-col items-center gap-3 text-center w-full">
           <div className="h-14 w-14 sm:h-16 sm:w-16 rounded-2xl bg-[#271A12] border border-primary/30 flex items-center justify-center shadow-lg shadow-primary/10">
             <Lock className="h-7 w-7 sm:h-8 sm:w-8 text-primary" />
@@ -146,113 +69,58 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
               Administrative Clearance
             </h2>
             <p className="text-xs text-muted-foreground mt-1 max-w-xs leading-relaxed mx-auto">
-              Enter the 4-digit system access PIN to unlock sensitive account credentials and administrative controls.
+              Re-enter your Supabase account password to unlock sensitive account credentials and administrative controls.
             </p>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col items-center gap-4 w-full">
-          <div
-            className={`flex gap-2 sm:gap-3.5 justify-center items-center max-w-full transition-transform ${shaking ? "animate-[shake_0.5s_ease-in-out]" : ""}`}
-            style={shaking ? { animation: "shake 0.5s ease-in-out" } : {}}
-          >
-            {pin.map((digit, i) => (
-              <input
-                key={i}
-                ref={refs[i]}
-                type="password"
-                inputMode="numeric"
-                maxLength={1}
-                value={digit}
-                autoFocus={i === 0}
-                onChange={(e) => handleChange(i, e.target.value)}
-                onKeyDown={(e) => handleKeyDown(i, e)}
-                className={`w-12 h-12 sm:w-14 sm:h-14 shrink-0 text-center text-xl sm:text-2xl font-bold rounded-xl sm:rounded-2xl border-2 bg-black/60 outline-none transition-all font-mono
-                  ${
-                    error
-                      ? "border-destructive text-destructive bg-destructive/10"
-                      : digit
-                      ? "border-primary text-primary shadow-sm shadow-primary/20"
-                      : "border-white/[0.12] text-foreground focus:border-primary/70 focus:bg-black/80"
-                  }`}
+        <form onSubmit={handleSubmit} className="flex flex-col items-stretch gap-4 w-full">
+          <div className="space-y-1.5">
+            <Label htmlFor="verify-password" className="text-xs font-semibold text-foreground">
+              Account Password
+            </Label>
+            <div className="relative">
+              <KeyRound className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                id="verify-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                autoFocus
+                required
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) setError(null);
+                }}
+                placeholder="Enter your password"
+                className="pl-9 pr-10 h-11 rounded-xl text-xs bg-black/50 border-white/[0.12] text-foreground focus:border-primary/70"
               />
-            ))}
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              </button>
+            </div>
           </div>
 
           {error && (
-            <div className="flex items-center gap-1.5 text-xs text-destructive font-semibold animate-in fade-in">
-              <AlertTriangle className="h-3.5 w-3.5" />
-              <span>Incorrect PIN. Please re-enter credentials.</span>
+            <div className="flex items-center gap-1.5 text-xs text-destructive font-semibold">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <span>{error}</span>
             </div>
           )}
 
-          {/* Luxury Obsidian Keypad */}
-          <div className="grid grid-cols-3 gap-2 w-full max-w-[240px] pt-1">
-            {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((num) => (
-              <button
-                key={num}
-                type="button"
-                onClick={() => handleDigitPress(num)}
-                className="h-10 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:bg-primary/20 border border-white/[0.08] text-foreground font-mono font-bold text-sm transition-all hover:scale-105 active:scale-95"
-              >
-                {num}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => { setPin(["", "", "", ""]); setError(false); refs[0].current?.focus(); }}
-              className="h-10 rounded-xl bg-white/[0.02] hover:bg-white/[0.06] border border-white/[0.06] text-muted-foreground text-xs font-semibold transition-all"
-            >
-              Clear
-            </button>
-            <button
-              type="button"
-              onClick={() => handleDigitPress("0")}
-              className="h-10 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:bg-primary/20 border border-white/[0.08] text-foreground font-mono font-bold text-sm transition-all hover:scale-105 active:scale-95"
-            >
-              0
-            </button>
-            <button
-              type="button"
-              onClick={handleBackspace}
-              className="h-10 rounded-xl bg-white/[0.02] hover:bg-white/[0.06] border border-white/[0.06] text-muted-foreground text-xs font-semibold transition-all flex items-center justify-center"
-              title="Backspace"
-            >
-              ⌫
-            </button>
-          </div>
-
           <Button
             type="submit"
-            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl h-11 text-xs shadow-lg shadow-primary/20 transition-all hover:scale-[1.01] active:scale-[0.99] mt-1"
-            disabled={pin.some((d) => !d)}
+            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl h-11 text-xs shadow-lg shadow-primary/20 transition-all mt-1"
+            disabled={isVerifying || !password}
           >
-            Unlock Security Settings
+            {isVerifying ? "Verifying Credentials..." : "Unlock Security Settings"}
           </Button>
-
-          <div className="text-center pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                setPin(["1", "0", "1", "0"]);
-                onUnlock();
-              }}
-              className="text-[11px] text-primary/75 hover:text-primary hover:underline font-mono transition-colors"
-            >
-              Authorize with clearance (1010)
-            </button>
-          </div>
         </form>
-
-        <style>{`
-          @keyframes shake {
-            0%, 100% { transform: translateX(0); }
-            20%       { transform: translateX(-8px); }
-            40%       { transform: translateX(8px); }
-            60%       { transform: translateX(-6px); }
-            80%       { transform: translateX(6px); }
-          }
-        `}</style>
       </div>
     </div>
   );
@@ -347,9 +215,9 @@ export function SettingsClientView() {
     }
   };
 
-  // Show PIN gate until unlocked
+  // Require Supabase password re-verification before unlocking settings
   if (!unlocked) {
-    return <PinGate onUnlock={() => setUnlocked(true)} />;
+    return <PasswordVerifyGate onUnlock={() => setUnlocked(true)} />;
   }
 
   return (
@@ -468,9 +336,11 @@ export function SettingsClientView() {
                     id="role"
                     name="role"
                     value={formState.role}
-                    onChange={handleChange}
-                    className="pl-9 h-10 rounded-xl text-xs bg-black/40 border-white/[0.08] text-foreground focus:border-primary/50"
-                    placeholder="e.g. SUPER ADMIN, DIRECTOR"
+                    readOnly
+                    disabled
+                    title="Administrative role is managed in the database"
+                    className="pl-9 h-10 rounded-xl text-xs bg-black/40 border-white/[0.08] text-muted-foreground cursor-not-allowed"
+                    placeholder="Owner"
                   />
                 </div>
               </div>

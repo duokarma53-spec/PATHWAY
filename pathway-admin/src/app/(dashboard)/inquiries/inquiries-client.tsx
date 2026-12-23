@@ -24,7 +24,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { StatusBadge, PriorityBadge } from "@/components/ui/status-badge"
-import { Lead } from "@/lib/mock-data"
+import type { Lead } from "@/lib/crm-types"
 import Link from "next/link"
 import { toast } from "sonner"
 import { createClient } from "@/lib/supabase/client"
@@ -117,7 +117,6 @@ function mapDbLeadToLead(row: any): Lead {
 export function InquiriesClientView() {
   const [inquiries, setInquiries] = React.useState<Lead[]>([])
   const [isLoading, setIsLoading] = React.useState(true)
-  const [isClearing, setIsClearing] = React.useState(false)
   const [searchQuery, setSearchQuery] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState("ALL")
   const [destFilter, setDestFilter] = React.useState("ALL")
@@ -171,36 +170,6 @@ export function InquiriesClientView() {
     };
   }, [loadLiveInquiries]);
 
-  const handleClearAllInquiries = async () => {
-    if (!window.confirm("Are you sure you want to clear all inquiries? This will permanently remove all website inquiries.")) {
-      return;
-    }
-
-    setIsClearing(true);
-    try {
-      const supabase = createClient();
-      const { error } = await supabase
-        .from("leads")
-        .delete()
-        .neq("id", "00000000-0000-0000-0000-000000000000");
-
-      if (error) {
-        console.warn("Supabase delete failed:", error.message);
-      }
-
-      try {
-        localStorage.removeItem("pathway_local_leads");
-      } catch (e) {}
-
-      setInquiries([]);
-      toast.success("All inquiries cleared successfully");
-    } catch (err) {
-      console.error(err);
-      toast.error("Failed to clear inquiries");
-    } finally {
-      setIsClearing(false);
-    }
-  };
 
   const handleDeleteInquiry = async (id: string, name: string) => {
     if (!window.confirm(`Are you sure you want to delete inquiry for "${name}"?`)) {
@@ -289,17 +258,6 @@ export function InquiriesClientView() {
           >
             <RefreshCw className="h-3.5 w-3.5 mr-1.5 text-orange-400" />
             Refresh
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleClearAllInquiries}
-            disabled={isClearing || inquiries.length === 0}
-            className="h-9 px-3.5 text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 border-rose-500/25 bg-rose-500/5 rounded-xl font-medium transition-colors disabled:opacity-50"
-          >
-            <Trash2 className="h-3.5 w-3.5 mr-1.5" />
-            {isClearing ? "Clearing..." : "Clear Inquiries"}
           </Button>
         </div>
       </div>

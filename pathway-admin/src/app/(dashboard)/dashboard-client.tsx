@@ -98,13 +98,13 @@ export function DashboardClientView() {
         // 4. Fetch registered destinations
         const { data: rawDests } = await supabase
           .from("destinations")
-          .select("country_name, name")
+          .select("name")
           .order("created_at", { ascending: true });
 
         if (rawDests && rawDests.length > 0) {
-          setDestinationsList(rawDests.map((d) => d.country_name || d.name || "Destination"));
+          setDestinationsList(rawDests.map((d) => d.name || "Destination"));
         } else {
-          setDestinationsList(["United Kingdom", "Canada", "Australia", "United States"]);
+          setDestinationsList([]);
         }
       } catch (err) {
         console.error("Dashboard real data fetch error:", err);

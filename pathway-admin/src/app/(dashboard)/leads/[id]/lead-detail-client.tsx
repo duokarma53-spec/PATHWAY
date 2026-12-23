@@ -30,7 +30,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { StatusBadge, PriorityBadge, LeadStatus } from "@/components/ui/status-badge"
-import { INITIAL_LEADS, Lead } from "@/lib/mock-data"
+import type { Lead } from "@/lib/crm-types"
 import Link from "next/link"
 import { toast } from "sonner"
 import { useRouter } from "next/navigation"
@@ -145,9 +145,7 @@ const FALLBACK_EMPTY_LEAD: Lead = {
 
 export function LeadDetailClient({ leadId }: { leadId: string }) {
   const router = useRouter()
-  // Locate lead from store (or fallback)
-  const initialLead = INITIAL_LEADS.find((l) => l.id === leadId) || FALLBACK_EMPTY_LEAD
-  const [lead, setLead] = React.useState<Lead>(initialLead)
+  const [lead, setLead] = React.useState<Lead>(FALLBACK_EMPTY_LEAD)
 
   // Fetch live lead if opened from Supabase or localStorage
   React.useEffect(() => {

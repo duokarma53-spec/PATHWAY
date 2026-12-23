@@ -27,26 +27,82 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent } from "@/components/ui/card"
 import { StatusBadge, ApplicationStatus } from "@/components/ui/status-badge"
-import { INITIAL_APPLICATIONS, Application } from "@/lib/mock-data"
+import type { Application } from "@/lib/crm-types"
+import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import { CRMQuickActions } from "@/components/actions/crm-quick-actions"
 
-const DELETED_APPS_KEY = "pathway_deleted_applications"
-
-function getDeletedAppIds(): Set<string> {
-  try {
-    const raw = localStorage.getItem(DELETED_APPS_KEY)
-    if (raw) return new Set(JSON.parse(raw) as string[])
-  } catch {}
-  return new Set()
+const DB_STAGE_TO_UI: Record<string, ApplicationStatus> = {
+  university_shortlisted: "Shortlisted",
+  documents_pending: "Documents Pending",
+  ready_to_apply: "Ready to Apply",
+  application_submitted: "Application Submitted",
+  under_university_review: "Under Review",
+  conditional_offer_received: "Conditional Offer",
+  unconditional_offer_received: "Unconditional Offer",
+  fee_deposit_paid: "Deposit Paid",
+  cas_i20_issued: "Visa Processing",
+  visa_applied: "Visa Processing",
+  visa_approved_enrolled: "Completed",
 }
 
-function persistDeletedAppId(id: string) {
-  try {
-    const existing = getDeletedAppIds()
-    existing.add(id)
-    localStorage.setItem(DELETED_APPS_KEY, JSON.stringify(Array.from(existing)))
-  } catch {}
+const UI_STAGE_TO_DB: Record<ApplicationStatus, string> = {
+  Shortlisted: "university_shortlisted",
+  "Documents Pending": "documents_pending",
+  "Ready to Apply": "ready_to_apply",
+  "Application Submitted": "application_submitted",
+  "Under Review": "under_university_review",
+  "Conditional Offer": "conditional_offer_received",
+  "Unconditional Offer": "unconditional_offer_received",
+  "Deposit Pending": "unconditional_offer_received",
+  "Deposit Paid": "fee_deposit_paid",
+  "Visa Processing": "visa_applied",
+  Completed: "visa_approved_enrolled",
+  Rejected: "rejected",
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapDbApp(row: any): Application {
+  const studentName = row.students
+    ? `${row.students.first_name || ""} ${row.students.last_name || ""}`.trim()
+    : "Student"
+  return {
+    id: row.id,
+    applicationCode: row.application_ref || `APP-${String(row.id || "").slice(0, 6).toUpperCase()}`,
+    studentId: row.student_id || "",
+    studentName,
+    university: row.universities?.name || "University",
+    country: row.universities?.country || "Study Abroad",
+    course: row.course_name || "Degree Program",
+    intake: row.intake_term || "Upcoming",
+    counsellor: row.profiles?.full_name || "Owner",
+    applicationDate: row.submission_date || "",
+    deadline: row.deadline || "Rolling",
+    status: DB_STAGE_TO_UI[row.status] || "Shortlisted",
+    offerStatus:
+      row.offer_status === "conditional"
+        ? "Conditional"
+        : row.offer_status === "unconditional"
+        ? "Unconditional"
+        : row.offer_status === "declined"
+        ? "Declined"
+        : "Pending",
+    depositStatus:
+      row.deposit_status === "paid"
+        ? "Paid"
+        : row.deposit_status === "pending"
+        ? "Pending"
+        : "Not Required",
+    visaStatus:
+      row.visa_status === "granted"
+        ? "Granted"
+        : row.visa_status === "in_process"
+        ? "In Process"
+        : row.visa_status === "refused"
+        ? "Refused"
+        : "Not Started",
+    fees: row.tuition_fee || "—",
+  }
 }
 
 const PIPELINE_COLUMNS: ApplicationStatus[] = [
@@ -72,16 +128,35 @@ const PIPELINE_PHASES = [
 ]
 
 export function ApplicationsClientView() {
-  const [applications, setApplications] = React.useState<Application[]>(() => {
-    if (typeof window === "undefined") return INITIAL_APPLICATIONS
-    const deleted = getDeletedAppIds()
-    return INITIAL_APPLICATIONS.filter((a) => !deleted.has(a.id))
-  })
+  const [applications, setApplications] = React.useState<Application[]>([])
   const [viewMode, setViewMode] = React.useState<"kanban" | "table">("kanban")
   const [search, setSearch] = React.useState("")
   const [countryFilter, setCountryFilter] = React.useState("ALL")
   const [counsellorFilter, setCounsellorFilter] = React.useState("ALL")
   const [activePhase, setActivePhase] = React.useState("ALL")
+
+  const fetchApplications = React.useCallback(async () => {
+    const supabase = createClient()
+    const { data, error } = await supabase
+      .from("applications")
+      .select("*, students(first_name, last_name), universities(name, country), profiles(full_name)")
+      .order("created_at", { ascending: false })
+    if (!error && data) {
+      setApplications(data.map(mapDbApp))
+    }
+  }, [])
+
+  React.useEffect(() => {
+    fetchApplications()
+    const supabase = createClient()
+    const channel = supabase
+      .channel("applications-live-sync")
+      .on("postgres_changes", { event: "*", schema: "public", table: "applications" }, () => fetchApplications())
+      .subscribe()
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [fetchApplications])
 
   const filteredApps = React.useMemo(() => {
     return applications.filter((app) => {
@@ -100,21 +175,33 @@ export function ApplicationsClientView() {
   }, [applications, search, countryFilter, counsellorFilter])
 
   // Shift application stage forwards/backwards
-  const handleMoveStage = (appId: string, direction: "next" | "prev") => {
+  const handleMoveStage = async (appId: string, direction: "next" | "prev") => {
+    const target = applications.find((a) => a.id === appId)
+    if (!target) return
+    const currentIndex = PIPELINE_COLUMNS.indexOf(target.status)
+    if (currentIndex === -1) return
+    const newIndex = direction === "next" ? currentIndex + 1 : currentIndex - 1
+    if (newIndex < 0 || newIndex >= PIPELINE_COLUMNS.length) return
+
+    const newStatus = PIPELINE_COLUMNS[newIndex]
+    const dbStatus = UI_STAGE_TO_DB[newStatus] || "under_university_review"
+
     setApplications((prev) =>
-      prev.map((app) => {
-        if (app.id !== appId) return app
-        const currentIndex = PIPELINE_COLUMNS.indexOf(app.status)
-        if (currentIndex === -1) return app
-
-        const newIndex = direction === "next" ? currentIndex + 1 : currentIndex - 1
-        if (newIndex < 0 || newIndex >= PIPELINE_COLUMNS.length) return app
-
-        const newStatus = PIPELINE_COLUMNS[newIndex]
-        toast.success(`Moved ${app.studentName}'s application to "${newStatus}"`)
-        return { ...app, status: newStatus }
-      })
+      prev.map((app) => (app.id === appId ? { ...app, status: newStatus } : app))
     )
+
+    const supabase = createClient()
+    const { error } = await supabase
+      .from("applications")
+      .update({ status: dbStatus, updated_at: new Date().toISOString() })
+      .eq("id", appId)
+
+    if (error) {
+      toast.error("Failed to update stage")
+      fetchApplications()
+      return
+    }
+    toast.success(`Moved ${target.studentName}'s application to "${newStatus}"`)
   }
 
   // Export CSV
@@ -145,12 +232,17 @@ export function ApplicationsClientView() {
   }
 
   // Delete application
-  const handleDeleteApplication = (id: string, code: string) => {
+  const handleDeleteApplication = async (id: string, code: string) => {
     if (!window.confirm(`Are you sure you want to delete application "${code}"?`)) {
       return;
     }
+    const supabase = createClient()
+    const { error } = await supabase.from("applications").delete().eq("id", id)
+    if (error) {
+      toast.error("Failed to delete application")
+      return
+    }
     setApplications((prev) => prev.filter((a) => a.id !== id));
-    persistDeletedAppId(id);
     toast.success(`Application "${code}" deleted`);
   };
 

@@ -1,0 +1,426 @@
+"use client";
+
+import * as React from "react";
+import { createClient } from "@/lib/supabase/client";
+import type {
+  FileSystemDirectoryHandleWithPerms,
+  PendingDocumentSync,
+  VaultManifestFile,
+  VaultStats,
+  VaultStatus,
+} from "./vault-types";
+import {
+  clearVaultHandle,
+  enqueuePendingSync,
+  listPendingSyncs,
+  loadVaultHandle,
+  removePendingSync,
+  saveVaultHandle,
+} from "./vault-idb";
+import {
+  buildVaultRelativePath,
+  checkVaultPermission,
+  computeFileSha256,
+  isLocalVaultSupported,
+  moveFileToTrash,
+  pickVaultDirectory,
+  readFileFromVault,
+  readOrInitVaultManifest,
+  scanVaultDirectoryStats,
+  writeFileToVault,
+} from "./vault-fs";
+
+interface SaveLocalDocInput {
+  docId?: string;
+  studentId: string;
+  documentType: string;
+  category: string;
+  file: File;
+  expiryDate?: string | null;
+  notes?: string | null;
+  uploadedBy?: string | null;
+}
+
+interface SaveLocalDocResult {
+  success: boolean;
+  queuedOffline?: boolean;
+  docId: string;
+  relativePath: string;
+  sha256: string;
+  error?: string;
+}
+
+interface LocalVaultContextValue {
+  status: VaultStatus;
+  vaultMeta: VaultManifestFile | null;
+  stats: VaultStats | null;
+  pendingSyncCount: number;
+  linkVault: (preferredLabel?: string) => Promise<VaultManifestFile | null>;
+  unlockVault: () => Promise<boolean>;
+  disconnectVault: () => Promise<void>;
+  refreshStats: () => Promise<VaultStats | null>;
+  saveDocumentToVault: (input: SaveLocalDocInput) => Promise<SaveLocalDocResult>;
+  readDocumentFromVault: (relativePath: string) => Promise<File | null>;
+  deleteDocumentFromVault: (docId: string, relativePath?: string | null) => Promise<boolean>;
+  reconcileVault: () => Promise<{ trashedCount: number; syncedOfflineCount: number }>;
+}
+
+const LocalVaultContext = React.createContext<LocalVaultContextValue | null>(null);
+
+export function LocalVaultProvider({ children }: { children: React.ReactNode }) {
+  const [status, setStatus] = React.useState<VaultStatus>("unlinked");
+  const [handle, setHandle] = React.useState<FileSystemDirectoryHandleWithPerms | null>(null);
+  const [vaultMeta, setVaultMeta] = React.useState<VaultManifestFile | null>(null);
+  const [stats, setStats] = React.useState<VaultStats | null>(null);
+  const [pendingSyncCount, setPendingSyncCount] = React.useState(0);
+
+  const registerVaultDevice = React.useCallback(
+    async (manifest: VaultManifestFile, vaultStats?: VaultStats | null) => {
+      try {
+        const supabase = createClient();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+
+        await supabase.from("vault_devices").upsert(
+          {
+            vault_id: manifest.vaultId,
+            label: manifest.label,
+            owner_id: user?.id ?? null,
+            last_connected_at: new Date().toISOString(),
+            total_files: vaultStats?.totalFiles ?? 0,
+            total_size_kb: vaultStats ? Math.round(vaultStats.totalBytes / 1024) : 0,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "vault_id" }
+        );
+      } catch {
+        // Non-fatal if offline or vault_devices not yet migrated
+      }
+    },
+    []
+  );
+
+  const flushOfflineQueue = React.useCallback(async (): Promise<number> => {
+    let flushed = 0;
+    try {
+      const queued = await listPendingSyncs();
+      setPendingSyncCount(queued.length);
+      if (queued.length === 0) return 0;
+
+      const supabase = createClient();
+      for (const item of queued) {
+        const { error } = await supabase.from("documents").upsert(item.payload, {
+          onConflict: "id",
+        });
+        if (!error) {
+          await removePendingSync(item.id);
+          flushed += 1;
+        }
+      }
+      const remaining = await listPendingSyncs();
+      setPendingSyncCount(remaining.length);
+    } catch {
+      // Ignore while offline
+    }
+    return flushed;
+  }, []);
+
+  const refreshStatsWithHandle = React.useCallback(
+    async (dirHandle: FileSystemDirectoryHandleWithPerms, manifest?: VaultManifestFile | null) => {
+      const nextStats = await scanVaultDirectoryStats(dirHandle);
+      setStats(nextStats);
+      if (manifest) {
+        await registerVaultDevice(manifest, nextStats);
+      }
+      return nextStats;
+    },
+    [registerVaultDevice]
+  );
+
+  const reconcileWithHandle = React.useCallback(
+    async (dirHandle: FileSystemDirectoryHandleWithPerms, manifest: VaultManifestFile) => {
+      const syncedOfflineCount = await flushOfflineQueue();
+      let trashedCount = 0;
+
+      try {
+        const supabase = createClient();
+        const { data: toDelete } = await supabase
+          .from("documents")
+          .select("id, local_relative_path")
+          .eq("vault_id", manifest.vaultId)
+          .eq("pending_local_delete", true);
+
+        if (toDelete && toDelete.length > 0) {
+          for (const row of toDelete) {
+            if (row.local_relative_path) {
+              await moveFileToTrash(dirHandle, row.local_relative_path);
+              trashedCount += 1;
+            }
+            await supabase.from("documents").delete().eq("id", row.id);
+          }
+        }
+      } catch {
+        // Non-fatal while offline
+      }
+
+      await refreshStatsWithHandle(dirHandle, manifest);
+      return { trashedCount, syncedOfflineCount };
+    },
+    [flushOfflineQueue, refreshStatsWithHandle]
+  );
+
+  // Boot: detect File System Access API & restore saved handle
+  React.useEffect(() => {
+    let cancelled = false;
+
+    async function init() {
+      if (!isLocalVaultSupported()) {
+        setStatus("unsupported");
+        return;
+      }
+
+      try {
+        const queued = await listPendingSyncs();
+        if (!cancelled) setPendingSyncCount(queued.length);
+      } catch {
+        // Ignore IDB init error
+      }
+
+      try {
+        const saved = await loadVaultHandle();
+        if (!saved || cancelled) {
+          if (!cancelled) setStatus("unlinked");
+          return;
+        }
+
+        setHandle(saved);
+        const granted = await checkVaultPermission(saved, false);
+        if (!granted) {
+          if (!cancelled) setStatus("locked");
+          return;
+        }
+
+        const manifest = await readOrInitVaultManifest(saved, saved.name || "Office Laptop Vault");
+        if (cancelled) return;
+        setVaultMeta(manifest);
+        setStatus("unlocked");
+        await reconcileWithHandle(saved, manifest);
+      } catch {
+        if (!cancelled) setStatus("unlinked");
+      }
+    }
+
+    init();
+    const handleOnline = () => {
+      flushOfflineQueue();
+    };
+    window.addEventListener("online", handleOnline);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [flushOfflineQueue, reconcileWithHandle]);
+
+  const linkVault = React.useCallback(
+    async (preferredLabel?: string): Promise<VaultManifestFile | null> => {
+      if (!isLocalVaultSupported()) {
+        setStatus("unsupported");
+        return null;
+      }
+
+      const picked = await pickVaultDirectory();
+      const granted = await checkVaultPermission(picked, true);
+      if (!granted) {
+        setStatus("locked");
+        return null;
+      }
+
+      const manifest = await readOrInitVaultManifest(
+        picked,
+        preferredLabel || picked.name || "Office Laptop Vault"
+      );
+      await saveVaultHandle(picked);
+      setHandle(picked);
+      setVaultMeta(manifest);
+      setStatus("unlocked");
+      await reconcileWithHandle(picked, manifest);
+      return manifest;
+    },
+    [reconcileWithHandle]
+  );
+
+  const unlockVault = React.useCallback(async (): Promise<boolean> => {
+    if (!handle) return false;
+    const granted = await checkVaultPermission(handle, true);
+    if (!granted) {
+      setStatus("locked");
+      return false;
+    }
+
+    const manifest = await readOrInitVaultManifest(handle, handle.name || "Office Laptop Vault");
+    setVaultMeta(manifest);
+    setStatus("unlocked");
+    await reconcileWithHandle(handle, manifest);
+    return true;
+  }, [handle, reconcileWithHandle]);
+
+  const disconnectVault = React.useCallback(async (): Promise<void> => {
+    await clearVaultHandle();
+    setHandle(null);
+    setVaultMeta(null);
+    setStats(null);
+    setStatus(isLocalVaultSupported() ? "unlinked" : "unsupported");
+  }, []);
+
+  const refreshStats = React.useCallback(async (): Promise<VaultStats | null> => {
+    if (!handle || status !== "unlocked") return null;
+    return refreshStatsWithHandle(handle, vaultMeta);
+  }, [handle, status, vaultMeta, refreshStatsWithHandle]);
+
+  const saveDocumentToVault = React.useCallback(
+    async (input: SaveLocalDocInput): Promise<SaveLocalDocResult> => {
+      if (!handle || !vaultMeta || status !== "unlocked") {
+        return {
+          success: false,
+          docId: input.docId || "",
+          relativePath: "",
+          sha256: "",
+          error: "Local Vault is not unlocked on this device.",
+        };
+      }
+
+      const docId = input.docId || crypto.randomUUID();
+      const relativePath = buildVaultRelativePath(
+        input.studentId,
+        input.category,
+        docId,
+        input.file.name
+      );
+      const sha256 = await computeFileSha256(input.file);
+      const sizeKb = Math.max(1, Math.round(input.file.size / 1024));
+      const mimeType = input.file.type || "application/octet-stream";
+
+      // 1. Write file atomically to laptop disk first
+      await writeFileToVault(handle, relativePath, input.file);
+
+      const payload: PendingDocumentSync["payload"] = {
+        id: docId,
+        student_id: input.studentId,
+        document_type: input.documentType,
+        category: input.category,
+        file_name: input.file.name,
+        file_url: null,
+        file_size_kb: sizeKb,
+        mime_type: mimeType,
+        storage_mode: "local_vault",
+        vault_id: vaultMeta.vaultId,
+        vault_label: vaultMeta.label,
+        local_relative_path: relativePath,
+        file_hash_sha256: sha256,
+        pending_local_delete: false,
+        notes: input.notes || null,
+        expiry_date: input.expiryDate || null,
+        is_verified: false,
+        status: "under_review",
+      };
+
+      // 2. Sync lightweight metadata row to Supabase (or queue offline if network fails)
+      try {
+        const supabase = createClient();
+        const { error } = await supabase.from("documents").upsert(
+          {
+            ...payload,
+            uploaded_by: input.uploadedBy || null,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "id" }
+        );
+
+        if (error) throw error;
+
+        await refreshStatsWithHandle(handle, vaultMeta);
+        return { success: true, docId, relativePath, sha256 };
+      } catch {
+        await enqueuePendingSync({
+          id: docId,
+          payload,
+          createdAt: new Date().toISOString(),
+        });
+        const queued = await listPendingSyncs();
+        setPendingSyncCount(queued.length);
+        await refreshStatsWithHandle(handle, vaultMeta);
+        return {
+          success: true,
+          queuedOffline: true,
+          docId,
+          relativePath,
+          sha256,
+        };
+      }
+    },
+    [handle, vaultMeta, status, refreshStatsWithHandle]
+  );
+
+  const readDocumentFromVault = React.useCallback(
+    async (relativePath: string): Promise<File | null> => {
+      if (!handle || status !== "unlocked") return null;
+      return readFileFromVault(handle, relativePath);
+    },
+    [handle, status]
+  );
+
+  const deleteDocumentFromVault = React.useCallback(
+    async (docId: string, relativePath?: string | null): Promise<boolean> => {
+      const supabase = createClient();
+
+      if (handle && status === "unlocked" && relativePath) {
+        await moveFileToTrash(handle, relativePath);
+        await supabase.from("documents").delete().eq("id", docId);
+        await refreshStatsWithHandle(handle, vaultMeta);
+        return true;
+      }
+
+      // From mobile or when vault isn't attached: soft-flag for laptop cleanup
+      await supabase
+        .from("documents")
+        .update({ pending_local_delete: true, updated_at: new Date().toISOString() })
+        .eq("id", docId);
+      return true;
+    },
+    [handle, status, vaultMeta, refreshStatsWithHandle]
+  );
+
+  const reconcileVault = React.useCallback(async () => {
+    if (!handle || !vaultMeta || status !== "unlocked") {
+      const syncedOfflineCount = await flushOfflineQueue();
+      return { trashedCount: 0, syncedOfflineCount };
+    }
+    return reconcileWithHandle(handle, vaultMeta);
+  }, [handle, vaultMeta, status, flushOfflineQueue, reconcileWithHandle]);
+
+  const value: LocalVaultContextValue = {
+    status,
+    vaultMeta,
+    stats,
+    pendingSyncCount,
+    linkVault,
+    unlockVault,
+    disconnectVault,
+    refreshStats,
+    saveDocumentToVault,
+    readDocumentFromVault,
+    deleteDocumentFromVault,
+    reconcileVault,
+  };
+
+  return <LocalVaultContext.Provider value={value}>{children}</LocalVaultContext.Provider>;
+}
+
+export function useLocalVault(): LocalVaultContextValue {
+  const ctx = React.useContext(LocalVaultContext);
+  if (!ctx) {
+    throw new Error("useLocalVault must be used within a LocalVaultProvider");
+  }
+  return ctx;
+}

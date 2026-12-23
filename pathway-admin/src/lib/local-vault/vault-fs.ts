@@ -1,0 +1,204 @@
+import type {
+  FileSystemDirectoryHandleWithPerms,
+  VaultManifestFile,
+  VaultStats,
+} from "./vault-types";
+
+const MANIFEST_FILENAME = ".pathway-vault.json";
+
+export function isLocalVaultSupported(): boolean {
+  if (typeof window === "undefined") return false;
+  return "showDirectoryPicker" in window;
+}
+
+export async function pickVaultDirectory(): Promise<FileSystemDirectoryHandleWithPerms> {
+  if (!isLocalVaultSupported()) {
+    throw new Error("Local Vault requires Chrome, Edge, or Brave on a desktop/laptop.");
+  }
+  const picker = (window as unknown as {
+    showDirectoryPicker: (opts?: {
+      id?: string;
+      mode?: "read" | "readwrite";
+      startIn?: string;
+    }) => Promise<FileSystemDirectoryHandleWithPerms>;
+  }).showDirectoryPicker;
+
+  return picker({
+    id: "pathway-vault",
+    mode: "readwrite",
+    startIn: "documents",
+  });
+}
+
+export async function checkVaultPermission(
+  handle: FileSystemDirectoryHandleWithPerms,
+  requestIfPrompt: boolean
+): Promise<boolean> {
+  if (!handle.queryPermission) return true;
+  const current = await handle.queryPermission({ mode: "readwrite" });
+  if (current === "granted") return true;
+  if (!requestIfPrompt || !handle.requestPermission) return false;
+  const requested = await handle.requestPermission({ mode: "readwrite" });
+  return requested === "granted";
+}
+
+export async function readOrInitVaultManifest(
+  handle: FileSystemDirectoryHandleWithPerms,
+  preferredLabel: string
+): Promise<VaultManifestFile> {
+  try {
+    const existingHandle = await handle.getFileHandle(MANIFEST_FILENAME, { create: false });
+    const file = await existingHandle.getFile();
+    const parsed = JSON.parse(await file.text()) as VaultManifestFile;
+    if (parsed && parsed.vaultId) {
+      return parsed;
+    }
+  } catch {
+    // Manifest does not exist yet; create it below.
+  }
+
+  const manifest: VaultManifestFile = {
+    vaultId: crypto.randomUUID(),
+    label: preferredLabel.trim() || handle.name || "Office Laptop Vault",
+    version: 1,
+    createdAt: new Date().toISOString(),
+  };
+
+  const fileHandle = await handle.getFileHandle(MANIFEST_FILENAME, { create: true });
+  const writable = await fileHandle.createWritable();
+  await writable.write(JSON.stringify(manifest, null, 2));
+  await writable.close();
+  return manifest;
+}
+
+export async function computeFileSha256(file: File): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  const digest = await crypto.subtle.digest("SHA-256", buffer);
+  const bytes = Array.from(new Uint8Array(digest));
+  return bytes.map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export function sanitizeFileName(name: string): string {
+  return name.replace(/[^a-zA-Z0-9._-]/g, "_");
+}
+
+export function buildVaultRelativePath(
+  studentId: string,
+  category: string,
+  docId: string,
+  fileName: string
+): string {
+  const safeStudent = sanitizeFileName(studentId || "general");
+  const safeCategory = sanitizeFileName(category || "other");
+  const safeName = sanitizeFileName(fileName || "document");
+  return `students/${safeStudent}/${safeCategory}/${docId}_${safeName}`;
+}
+
+async function resolveDirectoryPath(
+  root: FileSystemDirectoryHandleWithPerms,
+  segments: string[],
+  create: boolean
+): Promise<FileSystemDirectoryHandleWithPerms> {
+  let dir = root;
+  for (const segment of segments) {
+    dir = (await dir.getDirectoryHandle(segment, { create })) as FileSystemDirectoryHandleWithPerms;
+  }
+  return dir;
+}
+
+export async function writeFileToVault(
+  root: FileSystemDirectoryHandleWithPerms,
+  relativePath: string,
+  file: File
+): Promise<void> {
+  const parts = relativePath.split("/").filter(Boolean);
+  if (parts.length === 0) throw new Error("Invalid relative vault path");
+  const fileName = parts[parts.length - 1];
+  const dirSegments = parts.slice(0, -1);
+
+  const targetDir = await resolveDirectoryPath(root, dirSegments, true);
+  const fileHandle = await targetDir.getFileHandle(fileName, { create: true });
+  const writable = await fileHandle.createWritable();
+  try {
+    await writable.write(file);
+    await writable.close();
+  } catch (err) {
+    await writable.abort().catch(() => {});
+    throw err;
+  }
+}
+
+export async function readFileFromVault(
+  root: FileSystemDirectoryHandleWithPerms,
+  relativePath: string
+): Promise<File | null> {
+  try {
+    const parts = relativePath.split("/").filter(Boolean);
+    if (parts.length === 0) return null;
+    const fileName = parts[parts.length - 1];
+    const dirSegments = parts.slice(0, -1);
+    const targetDir = await resolveDirectoryPath(root, dirSegments, false);
+    const fileHandle = await targetDir.getFileHandle(fileName, { create: false });
+    return await fileHandle.getFile();
+  } catch {
+    return null;
+  }
+}
+
+export async function moveFileToTrash(
+  root: FileSystemDirectoryHandleWithPerms,
+  relativePath: string
+): Promise<boolean> {
+  try {
+    const existing = await readFileFromVault(root, relativePath);
+    const parts = relativePath.split("/").filter(Boolean);
+    const fileName = parts[parts.length - 1];
+    const dirSegments = parts.slice(0, -1);
+
+    if (existing) {
+      const trashDir = await resolveDirectoryPath(root, ["_trash"], true);
+      const trashFile = await trashDir.getFileHandle(`${Date.now()}_${fileName}`, {
+        create: true,
+      });
+      const writable = await trashFile.createWritable();
+      await writable.write(existing);
+      await writable.close();
+    }
+
+    const parentDir = await resolveDirectoryPath(root, dirSegments, false);
+    await parentDir.removeEntry(fileName);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function scanVaultDirectoryStats(
+  root: FileSystemDirectoryHandleWithPerms
+): Promise<VaultStats> {
+  let totalFiles = 0;
+  let totalBytes = 0;
+
+  async function walk(dir: FileSystemDirectoryHandleWithPerms, skipTrash: boolean): Promise<void> {
+    if (!dir.entries) return;
+    for await (const [name, entry] of dir.entries()) {
+      if (name === MANIFEST_FILENAME) continue;
+      if (skipTrash && name === "_trash") continue;
+      if (entry.kind === "file") {
+        const file = await (entry as FileSystemFileHandle).getFile();
+        totalFiles += 1;
+        totalBytes += file.size;
+      } else if (entry.kind === "directory") {
+        await walk(entry as FileSystemDirectoryHandleWithPerms, false);
+      }
+    }
+  }
+
+  await walk(root, true);
+
+  return {
+    totalFiles,
+    totalBytes,
+    lastScannedAt: new Date().toISOString(),
+  };
+}

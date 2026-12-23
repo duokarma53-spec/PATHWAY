@@ -21,7 +21,8 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PriorityBadge } from "@/components/ui/status-badge"
-import { INITIAL_TASKS, CRMTask } from "@/lib/mock-data"
+import type { CRMTask } from "@/lib/crm-types"
+import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import {
   Dialog,
@@ -33,8 +34,67 @@ import {
 } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 
+const CATEGORY_UI_TO_DB: Record<string, string> = {
+  "Follow-up Call": "follow_up",
+  "Call follow-up": "follow_up",
+  "Document Request": "document_collection",
+  "Application Submission": "application_submission",
+  "Interview Prep": "interview_prep",
+  "Visa Filing": "visa_filing",
+  "Fee Reminder": "fee_reminder",
+}
+
+const CATEGORY_DB_TO_UI: Record<string, CRMTask["category"]> = {
+  follow_up: "Follow-up Call",
+  document_collection: "Document Request",
+  application_submission: "Application Submission",
+  interview_prep: "Interview Prep",
+  visa_filing: "Visa Filing",
+  fee_reminder: "Fee Reminder",
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapDbTask(row: any): CRMTask {
+  const due = row.due_date ? new Date(row.due_date) : new Date()
+  const isOverdue = row.status !== "completed" && due.getTime() < Date.now()
+  const studentName = row.students
+    ? `${row.students.first_name || ""} ${row.students.last_name || ""}`.trim()
+    : ""
+  const entityName = studentName || row.leads?.full_name || "General"
+
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description || "",
+    assignedStaff: row.profiles?.full_name || "Owner",
+    entityType: row.student_id ? "Student" : "Lead",
+    entityId: row.student_id || row.lead_id || "",
+    entityName,
+    dueDate: row.due_date || new Date().toISOString(),
+    dueTime: due.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    priority:
+      row.priority === "urgent"
+        ? "Urgent"
+        : row.priority === "high"
+        ? "High"
+        : row.priority === "low"
+        ? "Low"
+        : "Medium",
+    status:
+      row.status === "completed"
+        ? "Completed"
+        : isOverdue
+        ? "Overdue"
+        : row.status === "in_progress"
+        ? "In Progress"
+        : "Pending",
+    category: CATEGORY_DB_TO_UI[row.category] || "Follow-up Call",
+    notes: row.description || undefined,
+  }
+}
+
 export function TasksClientView({ defaultCategory }: { defaultCategory?: string }) {
-  const [tasks, setTasks] = React.useState<CRMTask[]>(INITIAL_TASKS)
+  const [tasks, setTasks] = React.useState<CRMTask[]>([])
   const [search, setSearch] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState("ALL")
   const [priorityFilter, setPriorityFilter] = React.useState("ALL")
@@ -42,6 +102,29 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
   const [categoryFilter, setCategoryFilter] = React.useState(defaultCategory || "ALL")
   const [showAddModal, setShowAddModal] = React.useState(false)
   const [newTask, setNewTask] = React.useState<Partial<CRMTask>>({})
+
+  const fetchTasks = React.useCallback(async () => {
+    const supabase = createClient()
+    const { data, error } = await supabase
+      .from("tasks")
+      .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
+      .order("due_date", { ascending: true })
+    if (!error && data) {
+      setTasks(data.map(mapDbTask))
+    }
+  }, [])
+
+  React.useEffect(() => {
+    fetchTasks()
+    const supabase = createClient()
+    const channel = supabase
+      .channel("tasks-live-sync")
+      .on("postgres_changes", { event: "*", schema: "public", table: "tasks" }, () => fetchTasks())
+      .subscribe()
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [fetchTasks])
 
   const filteredTasks = React.useMemo(() => {
     return tasks.filter((t) => {
@@ -63,44 +146,70 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
   const pendingCount = tasks.filter((t) => t.status === "Pending" || t.status === "In Progress").length
   const completedCount = tasks.filter((t) => t.status === "Completed").length
 
-  const handleToggleTask = (taskId: string) => {
-    setTasks((prev) =>
-      prev.map((t) => {
-        if (t.id !== taskId) return t
-        const newStatus = t.status === "Completed" ? "Pending" : "Completed"
-        toast.success(`Task marked as ${newStatus}`)
-        return { ...t, status: newStatus }
-      })
-    )
+  const handleToggleTask = async (taskId: string) => {
+    const target = tasks.find((t) => t.id === taskId)
+    if (!target) return
+    const nextStatus = target.status === "Completed" ? "Pending" : "Completed"
+    const supabase = createClient()
+    const { error } = await supabase
+      .from("tasks")
+      .update({ status: nextStatus === "Completed" ? "completed" : "pending" })
+      .eq("id", taskId)
+    if (error) {
+      toast.error("Failed to update task")
+      return
+    }
+    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: nextStatus } : t)))
+    toast.success(`Task marked as ${nextStatus}`)
   }
 
-  const handleDeleteTask = (id: string, title: string) => {
+  const handleDeleteTask = async (id: string, title: string) => {
     if (!window.confirm(`Are you sure you want to delete task "${title}"?`)) {
+      return
+    }
+    const supabase = createClient()
+    const { error } = await supabase.from("tasks").delete().eq("id", id)
+    if (error) {
+      toast.error("Failed to delete task")
       return
     }
     setTasks((prev) => prev.filter((t) => t.id !== id))
     toast.success(`Task "${title}" deleted`)
   }
 
-  const handleAddTaskSubmit = (e: React.FormEvent) => {
+  const handleAddTaskSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newTask.title) return
-    const task: CRMTask = {
-      id: "task-" + Date.now(),
-      title: newTask.title,
-      category: (newTask.category as any) || "Call follow-up",
-      entityName: newTask.entityName || "Prospective Student",
-      entityType: "Lead",
-      assignedStaff: newTask.assignedStaff || "Rohan Varma",
-      dueDate: newTask.dueDate || new Date(Date.now() + 86400000).toISOString(),
-      priority: (newTask.priority as any) || "Medium",
-      status: "Pending",
-      notes: newTask.notes || ""
+    const supabase = createClient()
+    const categoryDb = CATEGORY_UI_TO_DB[String(newTask.category || "Follow-up Call")] || "follow_up"
+    const priorityDb = String(newTask.priority || "Medium").toLowerCase()
+    const dueIso = newTask.dueDate
+      ? new Date(newTask.dueDate).toISOString()
+      : new Date(Date.now() + 86400000).toISOString()
+
+    const { data, error } = await supabase
+      .from("tasks")
+      .insert([
+        {
+          title: newTask.title,
+          description: newTask.description || (newTask.entityName ? `Related to ${newTask.entityName}` : ""),
+          category: categoryDb,
+          priority: priorityDb,
+          due_date: dueIso,
+          status: "pending",
+        },
+      ])
+      .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
+      .single()
+
+    if (error || !data) {
+      toast.error(error?.message || "Failed to create task")
+      return
     }
-    setTasks([task, ...tasks])
+    setTasks([mapDbTask(data), ...tasks])
     setShowAddModal(false)
     setNewTask({})
-    toast.success("Task scheduled successfully")
+    toast.success("Task scheduled in Supabase")
   }
 
   return (

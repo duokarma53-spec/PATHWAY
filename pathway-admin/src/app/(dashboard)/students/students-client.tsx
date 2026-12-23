@@ -21,39 +21,97 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { StatusBadge, StudentStatus } from "@/components/ui/status-badge"
-import { INITIAL_STUDENTS, Student } from "@/lib/mock-data"
+import type { Student } from "@/lib/crm-types"
+import { createClient } from "@/lib/supabase/client"
 import Link from "next/link"
 import { toast } from "sonner"
 import { CRMQuickActions } from "@/components/actions/crm-quick-actions"
 
-const DELETED_STUDENTS_KEY = "pathway_deleted_students"
-
-function getDeletedStudentIds(): Set<string> {
-  try {
-    const raw = localStorage.getItem(DELETED_STUDENTS_KEY)
-    if (raw) return new Set(JSON.parse(raw) as string[])
-  } catch {}
-  return new Set()
+const DB_STATUS_TO_UI: Record<string, Student["status"]> = {
+  active: "Application",
+  enrolled: "Enrolled",
+  visa_approved: "Visa Approved",
+  pre_departure: "Visa Processing",
+  alumni: "Completed",
+  inactive: "Lost",
 }
 
-function persistDeletedStudentId(id: string) {
-  try {
-    const existing = getDeletedStudentIds()
-    existing.add(id)
-    localStorage.setItem(DELETED_STUDENTS_KEY, JSON.stringify(Array.from(existing)))
-  } catch {}
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapDbStudent(row: any): Student {
+  const name = `${row.first_name || ""} ${row.last_name || ""}`.trim() || "Student"
+  const totalBilled = Number(row.total_billed || 0)
+  const totalPaid = Number(row.total_paid || 0)
+  return {
+    id: row.id,
+    studentCode: `STU-${String(row.id || "").replace(/-/g, "").slice(0, 4).toUpperCase()}`,
+    name,
+    avatar: name
+      .split(" ")
+      .map((p: string) => p[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase(),
+    email: row.email || "",
+    phone: row.phone || "",
+    dob: row.dob || "",
+    passportNumber: row.passport_number || "",
+    city: row.city || "",
+    country: row.country || "India",
+    highestQualification: row.grade_level || "",
+    institution: row.current_institution || "",
+    gpaOrPercentage: row.academic_score || "",
+    englishTest: "English",
+    englishScore: row.english_test_score || "",
+    destination: row.target_country || "Study Abroad",
+    course: row.career_goals || "Higher Education",
+    intake: row.target_intake || "Upcoming",
+    counsellor: row.profiles?.full_name || "Owner",
+    status: DB_STATUS_TO_UI[row.status] || "Application",
+    visaStatus: row.status === "visa_approved" ? "Approved" : "Not Applied",
+    enrollmentStatus: row.status === "enrolled" ? "Enrolled" : "Pending",
+    documentProgress: Number(row.document_progress || 0),
+    totalPaid,
+    balanceDue: Math.max(0, totalBilled - totalPaid),
+    createdAt: row.created_at ? new Date(row.created_at).toISOString().slice(0, 10) : "",
+    applicationsCount: Array.isArray(row.applications) ? row.applications.length : 0,
+  }
 }
 
 export function StudentsClientView() {
-  const [students, setStudents] = React.useState<Student[]>(() => {
-    if (typeof window === "undefined") return INITIAL_STUDENTS
-    const deleted = getDeletedStudentIds()
-    return INITIAL_STUDENTS.filter((s) => !deleted.has(s.id))
-  })
+  const [students, setStudents] = React.useState<Student[]>([])
+  const [loading, setLoading] = React.useState(true)
   const [search, setSearch] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState("ALL")
   const [destFilter, setDestFilter] = React.useState("ALL")
   const [counsellorFilter, setCounsellorFilter] = React.useState("ALL")
+
+  const fetchStudents = React.useCallback(async () => {
+    try {
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from("students")
+        .select("*, profiles(full_name), applications(id)")
+        .order("created_at", { ascending: false })
+      if (!error && data) {
+        setStudents(data.map(mapDbStudent))
+      }
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  React.useEffect(() => {
+    fetchStudents()
+    const supabase = createClient()
+    const channel = supabase
+      .channel("students-live-sync")
+      .on("postgres_changes", { event: "*", schema: "public", table: "students" }, () => fetchStudents())
+      .on("postgres_changes", { event: "*", schema: "public", table: "documents" }, () => fetchStudents())
+      .subscribe()
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [fetchStudents])
 
   const filteredStudents = React.useMemo(() => {
     return students.filter((s) => {
@@ -100,12 +158,17 @@ export function StudentsClientView() {
   }
 
   // Delete student
-  const handleDeleteStudent = (id: string, name: string) => {
+  const handleDeleteStudent = async (id: string, name: string) => {
     if (!window.confirm(`Are you sure you want to delete student "${name}"?`)) {
       return;
     }
+    const supabase = createClient()
+    const { error } = await supabase.from("students").delete().eq("id", id)
+    if (error) {
+      toast.error("Failed to delete student: " + error.message)
+      return
+    }
     setStudents((prev) => prev.filter((s) => s.id !== id));
-    persistDeletedStudentId(id);
     toast.success(`Student "${name}" deleted`);
   };
 
@@ -264,7 +327,13 @@ export function StudentsClientView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.06]">
-              {filteredStudents.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="py-12 text-center text-[#897B70]">
+                    Loading enrolled students from Supabase...
+                  </td>
+                </tr>
+              ) : filteredStudents.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-12 text-center text-[#897B70]">
                     No student records found matching the criteria.

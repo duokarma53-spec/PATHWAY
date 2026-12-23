@@ -4,6 +4,7 @@ import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav"
 import { MobileInstallGate } from "@/components/pwa/install-prompt"
 import { LeadNotificationListener } from "@/components/realtime/lead-notification-listener"
 import { SidebarProvider } from "@/contexts/sidebar-context"
+import { LocalVaultProvider } from "@/lib/local-vault/vault-context"
 
 export default function DashboardLayout({
   children,
@@ -12,6 +13,7 @@ export default function DashboardLayout({
 }>) {
   return (
     <SidebarProvider>
+      <LocalVaultProvider>
       {/* ── Ambient Liquid Mesh Background ──────────────── */}
       <div className="liquid-mesh-bg" aria-hidden="true">
         <div className="liquid-orb-3" />
@@ -46,6 +48,7 @@ export default function DashboardLayout({
 
       {/* Real-time Lead Listener with Audio & Toast Alerts */}
       <LeadNotificationListener />
+      </LocalVaultProvider>
     </SidebarProvider>
   )
 }

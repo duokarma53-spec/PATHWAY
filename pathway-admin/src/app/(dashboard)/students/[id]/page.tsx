@@ -1,9 +1,6 @@
 import { StudentDetailClient } from "./student-detail-client"
-import { INITIAL_STUDENTS } from "@/lib/mock-data"
 
-export function generateStaticParams() {
-  return INITIAL_STUDENTS.map(s => ({ id: s.id }))
-}
+export const dynamic = "force-dynamic"
 
 export const metadata = {
   title: "Student Profile | Pathway CRM",

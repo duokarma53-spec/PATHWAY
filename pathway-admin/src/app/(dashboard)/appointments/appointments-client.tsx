@@ -16,7 +16,8 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { StatusBadge } from "@/components/ui/status-badge"
-import { Appointment } from "@/lib/mock-data"
+import type { Appointment } from "@/lib/crm-types"
+import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import {
   Dialog,
@@ -29,22 +30,33 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
-const STORAGE_KEY = "pathway_appointments"
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapDbAppointment(row: any): Appointment {
+  const dt = row.scheduled_at ? new Date(row.scheduled_at) : new Date()
+  const studentName = row.students
+    ? `${row.students.first_name || ""} ${row.students.last_name || ""}`.trim()
+    : row.leads?.full_name || "Prospective Student"
 
-function loadAppointments(): Appointment[] {
-  if (typeof window === "undefined") return []
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) return JSON.parse(raw) as Appointment[]
-  } catch {}
-  return []
-}
-
-function saveAppointments(apts: Appointment[]) {
-  if (typeof window === "undefined") return
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(apts))
-  } catch {}
+  return {
+    id: row.id,
+    studentId: row.student_id || row.lead_id || "",
+    studentName,
+    counsellor: row.profiles?.full_name || "Owner",
+    type: (row.appointment_type as Appointment["type"]) || "Initial Counselling",
+    date: dt.toISOString().slice(0, 10),
+    time: dt.toTimeString().slice(0, 5),
+    duration: `${row.duration_minutes || 45} mins`,
+    mode: (row.mode as Appointment["mode"]) || "Office In-Person",
+    status:
+      row.status === "completed"
+        ? "Completed"
+        : row.status === "cancelled"
+        ? "Cancelled"
+        : row.status === "no_show"
+        ? "No-Show"
+        : "Scheduled",
+    notes: row.notes || "",
+  }
 }
 
 export function AppointmentsClientView() {
@@ -55,18 +67,32 @@ export function AppointmentsClientView() {
   const [showAddModal, setShowAddModal] = React.useState(false)
   const [newApt, setNewApt] = React.useState<Partial<Appointment>>({})
 
-  // Load from localStorage on mount
-  React.useEffect(() => {
-    const stored = loadAppointments()
-    setAppointments(stored)
-    setHydrated(true)
+  const fetchAppointments = React.useCallback(async () => {
+    try {
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from("appointments")
+        .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
+        .order("scheduled_at", { ascending: true })
+      if (!error && data) {
+        setAppointments(data.map(mapDbAppointment))
+      }
+    } finally {
+      setHydrated(true)
+    }
   }, [])
 
-  // Save to localStorage whenever appointments change (after hydration)
   React.useEffect(() => {
-    if (!hydrated) return
-    saveAppointments(appointments)
-  }, [appointments, hydrated])
+    fetchAppointments()
+    const supabase = createClient()
+    const channel = supabase
+      .channel("appointments-live-sync")
+      .on("postgres_changes", { event: "*", schema: "public", table: "appointments" }, () => fetchAppointments())
+      .subscribe()
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [fetchAppointments])
 
   const filteredAppts = React.useMemo(() => {
     return appointments.filter((apt) => {
@@ -74,20 +100,38 @@ export function AppointmentsClientView() {
     })
   }, [appointments, typeFilter])
 
-  const handleStatusChange = (id: string, newStatus: Appointment["status"]) => {
-    setAppointments((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, status: newStatus } : a))
-    )
+  const handleStatusChange = async (id: string, newStatus: Appointment["status"]) => {
+    const dbStatus =
+      newStatus === "Completed"
+        ? "completed"
+        : newStatus === "Cancelled"
+        ? "cancelled"
+        : newStatus === "No-Show"
+        ? "no_show"
+        : "scheduled"
+    const supabase = createClient()
+    const { error } = await supabase.from("appointments").update({ status: dbStatus }).eq("id", id)
+    if (error) {
+      toast.error("Failed to update status")
+      return
+    }
+    setAppointments((prev) => prev.map((a) => (a.id === id ? { ...a, status: newStatus } : a)))
     toast.success(`Appointment status updated to ${newStatus}`)
   }
 
-  const handleDeleteAppointment = (id: string, name: string) => {
+  const handleDeleteAppointment = async (id: string, name: string) => {
     if (!window.confirm(`Are you sure you want to delete this appointment for "${name}"?`)) return
+    const supabase = createClient()
+    const { error } = await supabase.from("appointments").delete().eq("id", id)
+    if (error) {
+      toast.error("Failed to delete appointment")
+      return
+    }
     setAppointments((prev) => prev.filter((a) => a.id !== id))
-    toast.success(`Appointment deleted`)
+    toast.success("Appointment deleted")
   }
 
-  const handleAddSubmit = (e: React.FormEvent) => {
+  const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newApt.studentName) return
 
@@ -99,21 +143,32 @@ export function AppointmentsClientView() {
       return
     }
 
-    const apt: Appointment = {
-      id: "apt-" + Date.now(),
-      studentName: newApt.studentName,
-      counsellor: newApt.counsellor || "Owner",
-      date: dateRaw,
-      time: timeRaw,
-      type: (newApt.type as any) || "Initial counselling",
-      status: "Scheduled",
-      mode: (newApt.mode as any) || "Office In-Person",
-      notes: newApt.notes || "",
+    const scheduledAt = new Date(`${dateRaw}T${timeRaw}:00`).toISOString()
+    const supabase = createClient()
+    const { data, error } = await supabase
+      .from("appointments")
+      .insert([
+        {
+          appointment_type: newApt.type || "Initial Counselling",
+          scheduled_at: scheduledAt,
+          mode: newApt.mode || "Office In-Person",
+          status: "scheduled",
+          notes: newApt.notes ? `${newApt.studentName} — ${newApt.notes}` : newApt.studentName,
+        },
+      ])
+      .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
+      .single()
+
+    if (error || !data) {
+      toast.error(error?.message || "Failed to book appointment")
+      return
     }
-    setAppointments((prev) => [apt, ...prev])
+    const created = mapDbAppointment(data)
+    created.studentName = newApt.studentName
+    setAppointments((prev) => [created, ...prev])
     setShowAddModal(false)
     setNewApt({})
-    toast.success(`Appointment booked for ${apt.studentName} on ${apt.date} at ${apt.time}`)
+    toast.success(`Appointment booked for ${newApt.studentName} on ${dateRaw} at ${timeRaw}`)
   }
 
   if (!hydrated) {

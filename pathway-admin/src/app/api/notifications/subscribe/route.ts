@@ -1,14 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { subscriptionsStore } from "@/lib/notifications/subscriptions-store";
+import { requireCrmOwner } from "@/lib/auth/verify-owner";
+
+const subscriptionSchema = z.object({
+  endpoint: z.string().url(),
+  expirationTime: z.number().nullable().optional(),
+  keys: z
+    .object({
+      p256dh: z.string().min(1),
+      auth: z.string().min(1),
+    })
+    .optional(),
+});
 
 export async function POST(req: NextRequest) {
+  const auth = await requireCrmOwner();
+  if (!auth.ok) return auth.response;
+
   try {
-    const subscription = await req.json();
-    if (!subscription || !subscription.endpoint) {
+    const body = await req.json();
+    const parsed = subscriptionSchema.safeParse(body);
+    if (!parsed.success) {
       return NextResponse.json({ error: "Invalid subscription data" }, { status: 400 });
     }
 
-    subscriptionsStore.set(subscription.endpoint, subscription);
+    subscriptionsStore.set(parsed.data.endpoint, parsed.data);
     return NextResponse.json({ success: true, total: subscriptionsStore.size });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to save subscription";
@@ -17,8 +34,16 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET() {
+  const auth = await requireCrmOwner();
+  if (!auth.ok) return auth.response;
+
+  const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  if (!vapidPublicKey) {
+    return NextResponse.json({ error: "VAPID public key is not configured" }, { status: 500 });
+  }
+
   return NextResponse.json({
     total: subscriptionsStore.size,
-    vapidPublicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "BHB9KrgJlCV5QwlIK6ZSEu3FEaF3XiPXBr1vCYIJbrL37HheTWPLIxSBFZGJB-IR7RKEtUAp_qVNpefmdN0k9M0",
+    vapidPublicKey,
   });
 }

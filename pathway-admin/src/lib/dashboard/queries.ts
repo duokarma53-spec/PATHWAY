@@ -1,25 +1,45 @@
+import { createClient } from "@/lib/supabase/server";
+
 export async function getDashboardData() {
-  // Since you mentioned we can connect Supabase later, returning mock data 
-  // so the dashboard loads instantly without hanging on database connections.
+  const supabase = await createClient();
+
+  const [leadsRes, consultationsRes, appsRes, offersRes, recentLeadsRes, recentAuditRes, overdueTasksRes] =
+    await Promise.all([
+      supabase.from("leads").select("*", { count: "exact", head: true }),
+      supabase
+        .from("consultations")
+        .select("*")
+        .in("status", ["pending", "confirmed"])
+        .order("preferred_date", { ascending: true })
+        .limit(5),
+      supabase.from("applications").select("*", { count: "exact", head: true }),
+      supabase
+        .from("applications")
+        .select("*", { count: "exact", head: true })
+        .in("offer_status", ["conditional", "unconditional"]),
+      supabase.from("leads").select("*").order("created_at", { ascending: false }).limit(5),
+      supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(5),
+      supabase
+        .from("tasks")
+        .select("*")
+        .neq("status", "completed")
+        .lt("due_date", new Date().toISOString())
+        .order("due_date", { ascending: true })
+        .limit(5),
+    ]);
 
   return {
     kpis: {
-      newLeads: 14,
-      upcomingConsultations: 3,
-      activeApplications: 28,
-      offers: 5
+      newLeads: leadsRes.count || 0,
+      upcomingConsultations: consultationsRes.data?.length || 0,
+      activeApplications: appsRes.count || 0,
+      offers: offersRes.count || 0,
     },
-    recentLeads: [],
-    upcomingConsultations: [
-      { id: 1, name: "Rahul Sharma", email: "rahul.s@example.com", phone: "+91 98765 43210", preferred_date: new Date().toISOString(), preferred_time: "10:00", status: "pending" },
-      { id: 2, name: "Priya Patel", email: "priya.p@example.com", phone: "+91 98765 43211", preferred_date: new Date().toISOString(), preferred_time: "14:30", status: "confirmed" }
-    ],
-    recentActivity: [],
+    recentLeads: recentLeadsRes.data || [],
+    upcomingConsultations: consultationsRes.data || [],
+    recentActivity: recentAuditRes.data || [],
     priorities: {
-      overdueTasks: [
-        { id: 1, title: "Review Stanford essay for Aman", due_date: new Date(Date.now() - 86400000).toISOString(), status: "pending" },
-        { id: 2, title: "Follow up with visa team", due_date: new Date(Date.now() - 172800000).toISOString(), status: "pending" }
-      ]
-    }
-  }
+      overdueTasks: overdueTasksRes.data || [],
+    },
+  };
 }
