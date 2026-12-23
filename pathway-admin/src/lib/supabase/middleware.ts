@@ -37,6 +37,11 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl
   const isLoginPage = pathname === '/login'
+  const isPublicAuthPage =
+    isLoginPage ||
+    pathname === '/forgot-password' ||
+    pathname === '/auth/callback'
+  const isResetPasswordPage = pathname === '/reset-password'
   const isApiPath = pathname.startsWith('/api')
   const isStaticAsset =
     pathname.startsWith('/_next') ||
@@ -45,7 +50,7 @@ export async function updateSession(request: NextRequest) {
     pathname === '/manifest.webmanifest' ||
     Boolean(pathname.match(/\.(svg|png|jpg|jpeg|gif|webp|ico|woff|woff2)$/))
 
-  if (isStaticAsset) {
+  if (isStaticAsset || pathname === '/auth/callback') {
     return supabaseResponse
   }
 
@@ -57,7 +62,7 @@ export async function updateSession(request: NextRequest) {
     if (isApiPath) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
-    if (!isLoginPage) {
+    if (!isPublicAuthPage && !isResetPasswordPage) {
       const loginUrl = request.nextUrl.clone()
       loginUrl.pathname = '/login'
       return NextResponse.redirect(loginUrl)
@@ -78,7 +83,7 @@ export async function updateSession(request: NextRequest) {
     if (isApiPath) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
-    if (!isLoginPage) {
+    if (!isPublicAuthPage && !isResetPasswordPage) {
       const loginUrl = request.nextUrl.clone()
       loginUrl.pathname = '/login'
       loginUrl.searchParams.set('message', 'Access restricted to authorized owners')
@@ -87,7 +92,7 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse
   }
 
-  if (isLoginPage) {
+  if (isLoginPage || pathname === '/forgot-password') {
     const dashboardUrl = request.nextUrl.clone()
     dashboardUrl.pathname = '/'
     return NextResponse.redirect(dashboardUrl)

@@ -452,3 +452,129 @@
   padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 1.25rem));
 }
 
+/* ─────────────────────────────────────────────────────────────
+   AUTH SCREENS (/login, /forgot-password, /reset-password)
+   Static dark obsidian canvas with soft top-left orange-to-cream arc
+───────────────────────────────────────────────────────────── */
+.auth-canvas {
+  position: relative;
+  min-height: 100dvh;
+  width: 100%;
+  background-color: #0B0A0C;
+  overflow-x: hidden;
+  overflow-y: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+.auth-arc-glow {
+  position: fixed;
+  top: -230px;
+  left: -250px;
+  width: 760px;
+  height: 760px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(11, 10, 12, 0.96) 0%,
+    rgba(11, 10, 12, 0.92) 38%,
+    rgba(220, 106, 44, 0.62) 52%,
+    rgba(245, 198, 148, 0.85) 61%,
+    rgba(249, 232, 206, 0.78) 67%,
+    rgba(216, 102, 36, 0.36) 75%,
+    rgba(11, 10, 12, 0) 86%
+  );
+  filter: blur(44px);
+}
+
+.auth-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 400px;
+  padding: 40px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background:
+    radial-gradient(115% 65% at 0% 0%, rgba(255, 212, 172, 0.17) 0%, rgba(212, 118, 56, 0.06) 34%, transparent 66%),
+    linear-gradient(160deg, rgba(24, 20, 22, 0.86) 0%, rgba(15, 13, 16, 0.94) 55%, rgba(11, 10, 12, 0.98) 100%);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 235, 214, 0.14),
+    0 24px 64px rgba(0, 0, 0, 0.72);
+}
+
+.auth-input {
+  width: 100%;
+  height: 44px;
+  border-radius: 8px;
+  font-size: 16px;
+  line-height: 1.4;
+  color: #F4F4F5;
+  background-color: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.auth-input::placeholder {
+  color: #8E8E98;
+}
+
+.auth-input:focus {
+  outline: none;
+  background-color: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 126, 56, 0.75);
+  box-shadow: 0 0 0 3px rgba(255, 126, 56, 0.16);
+}
+
+.auth-input:-webkit-autofill,
+.auth-input:-webkit-autofill:hover,
+.auth-input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 100px #1D1918 inset !important;
+  -webkit-text-fill-color: #F4F4F5 !important;
+  caret-color: #F4F4F5;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.auth-password-input::-ms-reveal,
+.auth-password-input::-ms-clear {
+  display: none;
+}
+
+.auth-submit-btn {
+  width: 100%;
+  height: 44px;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #FFFFFF;
+  background: linear-gradient(180deg, #FF7F3F 0%, #EC5A12 100%);
+  border: 1px solid rgba(255, 185, 140, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 14px rgba(236, 90, 18, 0.28);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: filter 0.15s ease, opacity 0.15s ease;
+}
+
+.auth-submit-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.auth-submit-btn:focus-visible {
+  outline: 2px solid #FFA366;
+  outline-offset: 2px;
+}
+
+.auth-submit-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+

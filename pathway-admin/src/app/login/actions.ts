@@ -1,18 +1,31 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 
 const ALLOWED_OWNER_ROLES = ['Super Admin', 'Admin']
 
-export async function login(formData: FormData) {
+export type LoginResult =
+  | { ok: true }
+  | { ok: false; error: string }
+
+export async function loginOwner(formData: FormData): Promise<LoginResult> {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    return {
+      ok: false,
+      error: 'Server configuration error: missing Supabase credentials.',
+    }
+  }
+
   const email = ((formData.get('email') as string) || '').trim().toLowerCase()
   const password = (formData.get('password') as string) || ''
 
   if (!email || !password) {
-    return redirect('/login?message=Please%20enter%20email%20and%20password')
+    return {
+      ok: false,
+      error: 'Please enter both your email address and password.',
+    }
   }
 
   const cookieStore = await cookies()
@@ -27,12 +40,11 @@ export async function login(formData: FormData) {
 
   if (failData.lockUntil && Date.now() < failData.lockUntil) {
     const minutesRemaining = Math.max(1, Math.ceil((failData.lockUntil - Date.now()) / 60000))
-    return redirect(
-      `/login?message=Security%20cooldown%20active.%20Please%20wait%20${minutesRemaining}%20minute(s)%20before%20retrying.`
-    )
+    return {
+      ok: false,
+      error: `Too many failed attempts. Wait ${minutesRemaining} minute(s) before retrying.`,
+    }
   }
-
-  let authErrorMessage: string | null = null
 
   try {
     const supabase = await createClient()
@@ -44,6 +56,7 @@ export async function login(formData: FormData) {
     if (error || !data.user) {
       const newCount = (failData.count || 0) + 1
       const lockUntil = newCount >= 5 ? Date.now() + 10 * 60 * 1000 : undefined
+
       cookieStore.set('sec_login_tracker', JSON.stringify({ count: newCount, lockUntil }), {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
@@ -52,33 +65,55 @@ export async function login(formData: FormData) {
       })
 
       if (lockUntil) {
-        authErrorMessage =
-          'Too many failed attempts. Security cooldown engaged for 10 minutes.'
-      } else {
-        authErrorMessage = error?.message || 'Invalid email or password'
+        return {
+          ok: false,
+          error: 'Too many failed attempts. Wait 10 minutes before retrying.',
+        }
       }
-    } else {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role')
-        .or(`auth_user_id.eq.${data.user.id},id.eq.${data.user.id}`)
-        .maybeSingle()
 
-      if (!profile || !ALLOWED_OWNER_ROLES.includes(profile.role)) {
-        await supabase.auth.signOut()
-        authErrorMessage = 'Access restricted to authorized owners.'
-      } else {
-        cookieStore.delete('sec_login_tracker')
+      const raw = (error?.message || '').toLowerCase()
+      if (raw.includes('invalid login credentials') || raw.includes('invalid')) {
+        return {
+          ok: false,
+          error: 'Incorrect email address or password.',
+        }
+      }
+
+      return {
+        ok: false,
+        error: error?.message || 'Unable to sign in. Please check your details.',
       }
     }
+
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('role')
+      .or(`auth_user_id.eq.${data.user.id},id.eq.${data.user.id}`)
+      .maybeSingle()
+
+    if (profileError) {
+      await supabase.auth.signOut()
+      return {
+        ok: false,
+        error: 'Server error while verifying owner account.',
+      }
+    }
+
+    if (!profile || !ALLOWED_OWNER_ROLES.includes(profile.role)) {
+      await supabase.auth.signOut()
+      return {
+        ok: false,
+        error: 'Access is restricted to authorized owners.',
+      }
+    }
+
+    cookieStore.delete('sec_login_tracker')
+    revalidatePath('/', 'layout')
+    return { ok: true }
   } catch {
-    authErrorMessage = 'Unable to connect to authentication service.'
+    return {
+      ok: false,
+      error: 'Unable to reach the authentication server. Please try again.',
+    }
   }
-
-  if (authErrorMessage) {
-    return redirect(`/login?message=${encodeURIComponent(authErrorMessage)}`)
-  }
-
-  revalidatePath('/', 'layout')
-  redirect('/')
 }

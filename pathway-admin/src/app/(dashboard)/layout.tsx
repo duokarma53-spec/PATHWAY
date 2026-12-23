@@ -2,6 +2,7 @@ import { Sidebar } from "@/components/layout/sidebar"
 import { Topbar } from "@/components/layout/topbar"
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav"
 import { MobileInstallGate } from "@/components/pwa/install-prompt"
+import { PwaRegister } from "@/components/pwa/pwa-register"
 import { LeadNotificationListener } from "@/components/realtime/lead-notification-listener"
 import { SidebarProvider } from "@/contexts/sidebar-context"
 import { LocalVaultProvider } from "@/lib/local-vault/vault-context"
@@ -43,7 +44,8 @@ export default function DashboardLayout({
       {/* Mobile Bottom Navigation */}
       <MobileBottomNav />
 
-      {/* Compulsory / Smart App Install Gate on Phone */}
+      {/* Service worker & PWA install prompts (dashboard only) */}
+      <PwaRegister />
       <MobileInstallGate />
 
       {/* Real-time Lead Listener with Audio & Toast Alerts */}

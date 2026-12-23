@@ -49,6 +49,9 @@ self.addEventListener('fetch', (event) => {
     event.request.mode === 'navigate' ||
     url.pathname.startsWith('/api/') ||
     url.pathname === '/login' ||
+    url.pathname === '/forgot-password' ||
+    url.pathname === '/reset-password' ||
+    url.pathname.startsWith('/auth/') ||
     url.searchParams.has('_rsc') ||
     event.request.headers.get('RSC') === '1'
   ) {
