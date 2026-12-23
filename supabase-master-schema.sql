@@ -93,6 +93,19 @@ ALTER TABLE leads ALTER COLUMN email DROP NOT NULL;
 ALTER TABLE leads DROP CONSTRAINT IF EXISTS leads_lead_source_check;
 ALTER TABLE leads DROP CONSTRAINT IF EXISTS leads_status_check;
 
+-- ── 5B. LEAD TIMELINE MILESTONES ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS lead_timeline (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  lead_id UUID NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+  stage TEXT NOT NULL DEFAULT 'Staff Update',
+  title TEXT NOT NULL,
+  description TEXT,
+  actor_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
+  actor_name TEXT NOT NULL DEFAULT 'Owner',
+  completed BOOLEAN DEFAULT true,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- ── 6. STUDENTS (Enrolled Clients) ────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS students (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -152,6 +165,7 @@ CREATE TABLE IF NOT EXISTS applications (
     'under_university_review',
     'conditional_offer_received',
     'unconditional_offer_received',
+    'deposit_pending',
     'fee_deposit_paid',
     'cas_i20_issued',
     'visa_applied',
@@ -230,7 +244,17 @@ CREATE TABLE IF NOT EXISTS tasks (
   lead_id UUID REFERENCES leads(id) ON DELETE CASCADE,
   due_date TIMESTAMPTZ NOT NULL,
   priority TEXT DEFAULT 'medium' CHECK (priority IN ('low', 'medium', 'high', 'urgent')),
-  category TEXT DEFAULT 'follow_up' CHECK (category IN ('follow_up', 'document_collection', 'application_submission', 'interview_prep', 'visa_filing', 'fee_reminder')),
+  category TEXT DEFAULT 'follow_up' CHECK (category IN (
+    'follow_up',
+    'whatsapp_follow_up',
+    'email_follow_up',
+    'document_collection',
+    'application_submission',
+    'interview_prep',
+    'visa_filing',
+    'fee_reminder',
+    'custom'
+  )),
   status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'in_progress', 'completed', 'cancelled')),
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -388,6 +412,7 @@ ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE destinations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE universities ENABLE ROW LEVEL SECURITY;
 ALTER TABLE leads ENABLE ROW LEVEL SECURITY;
+ALTER TABLE lead_timeline ENABLE ROW LEVEL SECURITY;
 ALTER TABLE students ENABLE ROW LEVEL SECURITY;
 ALTER TABLE parents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE applications ENABLE ROW LEVEL SECURITY;
@@ -524,6 +549,9 @@ CREATE POLICY "Owner full access universities" ON universities FOR ALL USING (pu
 
 DROP POLICY IF EXISTS "Authenticated full access leads" ON leads;
 CREATE POLICY "Owner full access leads" ON leads FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
+
+DROP POLICY IF EXISTS "Owner full access lead_timeline" ON lead_timeline;
+CREATE POLICY "Owner full access lead_timeline" ON lead_timeline FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());
 
 DROP POLICY IF EXISTS "Authenticated full access students" ON students;
 CREATE POLICY "Owner full access students" ON students FOR ALL USING (public.is_crm_owner()) WITH CHECK (public.is_crm_owner());

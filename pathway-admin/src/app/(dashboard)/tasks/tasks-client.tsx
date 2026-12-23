@@ -4,19 +4,11 @@ import * as React from "react"
 import {
   CheckSquare,
   Search,
-  Filter,
   Plus,
   Clock,
-  AlertCircle,
   CheckCircle2,
-  Calendar,
-  Phone,
-  MessageCircle,
-  Mail,
-  User,
   AlertTriangle,
   Trash2,
-  Sparkles
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -34,23 +26,48 @@ import {
 } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 
+const TASK_CATEGORIES = [
+  "Call follow-up",
+  "WhatsApp follow-up",
+  "Email follow-up",
+  "Document reminder",
+  "Application reminder",
+  "Visa reminder",
+  "Custom task",
+] as const
+
+const FOLLOWUP_CATEGORIES = new Set<string>([
+  "Call follow-up",
+  "WhatsApp follow-up",
+  "Email follow-up",
+])
+
 const CATEGORY_UI_TO_DB: Record<string, string> = {
-  "Follow-up Call": "follow_up",
   "Call follow-up": "follow_up",
+  "Follow-up Call": "follow_up",
+  "WhatsApp follow-up": "whatsapp_follow_up",
+  "Email follow-up": "email_follow_up",
+  "Document reminder": "document_collection",
   "Document Request": "document_collection",
+  "Application reminder": "application_submission",
   "Application Submission": "application_submission",
   "Interview Prep": "interview_prep",
+  "Visa reminder": "visa_filing",
   "Visa Filing": "visa_filing",
   "Fee Reminder": "fee_reminder",
+  "Custom task": "custom",
 }
 
-const CATEGORY_DB_TO_UI: Record<string, CRMTask["category"]> = {
-  follow_up: "Follow-up Call",
-  document_collection: "Document Request",
-  application_submission: "Application Submission",
-  interview_prep: "Interview Prep",
-  visa_filing: "Visa Filing",
-  fee_reminder: "Fee Reminder",
+const CATEGORY_DB_TO_UI: Record<string, string> = {
+  follow_up: "Call follow-up",
+  whatsapp_follow_up: "WhatsApp follow-up",
+  email_follow_up: "Email follow-up",
+  document_collection: "Document reminder",
+  application_submission: "Application reminder",
+  interview_prep: "Call follow-up",
+  visa_filing: "Visa reminder",
+  fee_reminder: "Custom task",
+  custom: "Custom task",
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -88,9 +105,22 @@ function mapDbTask(row: any): CRMTask {
         : row.status === "in_progress"
         ? "In Progress"
         : "Pending",
-    category: CATEGORY_DB_TO_UI[row.category] || "Follow-up Call",
+    category: (CATEGORY_DB_TO_UI[row.category] || "Call follow-up") as CRMTask["category"],
     notes: row.description || undefined,
   }
+}
+
+interface PersonOption {
+  value: string
+  label: string
+  kind: "student" | "lead"
+  id: string
+  name: string
+}
+
+interface OwnerOption {
+  id: string
+  name: string
 }
 
 export function TasksClientView({ defaultCategory }: { defaultCategory?: string }) {
@@ -101,7 +131,9 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
   const [staffFilter, setStaffFilter] = React.useState("ALL")
   const [categoryFilter, setCategoryFilter] = React.useState(defaultCategory || "ALL")
   const [showAddModal, setShowAddModal] = React.useState(false)
-  const [newTask, setNewTask] = React.useState<Partial<CRMTask>>({})
+  const [newTask, setNewTask] = React.useState<Partial<CRMTask> & { assignedToId?: string; linkedPerson?: string }>({})
+  const [people, setPeople] = React.useState<PersonOption[]>([])
+  const [owners, setOwners] = React.useState<OwnerOption[]>([])
 
   const fetchTasks = React.useCallback(async () => {
     const supabase = createClient()
@@ -109,13 +141,46 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
       .from("tasks")
       .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
       .order("due_date", { ascending: true })
-    if (!error && data) {
+    if (error) {
+      toast.error("Failed to load tasks: " + error.message)
+      return
+    }
+    if (data) {
       setTasks(data.map(mapDbTask))
+    }
+  }, [])
+
+  const fetchLinkOptions = React.useCallback(async () => {
+    const supabase = createClient()
+    const [studentsRes, leadsRes, profilesRes] = await Promise.all([
+      supabase.from("students").select("id, first_name, last_name").order("created_at", { ascending: false }),
+      supabase.from("leads").select("id, full_name").order("created_at", { ascending: false }),
+      supabase.from("profiles").select("id, full_name, role").in("role", ["Super Admin", "Admin"]).order("full_name", { ascending: true }),
+    ])
+
+    const opts: PersonOption[] = []
+    if (studentsRes.data) {
+      for (const s of studentsRes.data) {
+        const name = `${s.first_name || ""} ${s.last_name || ""}`.trim() || "Student"
+        opts.push({ value: `student:${s.id}`, label: `Student: ${name}`, kind: "student", id: s.id, name })
+      }
+    }
+    if (leadsRes.data) {
+      for (const l of leadsRes.data) {
+        const name = l.full_name || "Lead"
+        opts.push({ value: `lead:${l.id}`, label: `Lead: ${name}`, kind: "lead", id: l.id, name })
+      }
+    }
+    setPeople(opts)
+
+    if (profilesRes.data) {
+      setOwners(profilesRes.data.map((p) => ({ id: p.id, name: p.full_name || "Owner" })))
     }
   }, [])
 
   React.useEffect(() => {
     fetchTasks()
+    fetchLinkOptions()
     const supabase = createClient()
     const channel = supabase
       .channel("tasks-live-sync")
@@ -124,7 +189,7 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [fetchTasks])
+  }, [fetchTasks, fetchLinkOptions])
 
   const filteredTasks = React.useMemo(() => {
     return tasks.filter((t) => {
@@ -136,7 +201,11 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
       const matchStatus = statusFilter === "ALL" || t.status === statusFilter
       const matchPriority = priorityFilter === "ALL" || t.priority === priorityFilter
       const matchStaff = staffFilter === "ALL" || t.assignedStaff === staffFilter
-      const matchCategory = categoryFilter === "ALL" || t.category === categoryFilter
+      const matchCategory =
+        categoryFilter === "ALL" ||
+        (categoryFilter === "ALL_FOLLOWUPS"
+          ? FOLLOWUP_CATEGORIES.has(t.category)
+          : t.category === categoryFilter)
 
       return matchSearch && matchStatus && matchPriority && matchStaff && matchCategory
     })
@@ -179,26 +248,43 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
 
   const handleAddTaskSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newTask.title) return
-    const supabase = createClient()
-    const categoryDb = CATEGORY_UI_TO_DB[String(newTask.category || "Follow-up Call")] || "follow_up"
-    const priorityDb = String(newTask.priority || "Medium").toLowerCase()
-    const dueIso = newTask.dueDate
-      ? new Date(newTask.dueDate).toISOString()
-      : new Date(Date.now() + 86400000).toISOString()
+    if (!newTask.title?.trim()) {
+      toast.error("Task title is required")
+      return
+    }
+    if (!newTask.dueDate) {
+      toast.error("Please select a due date and time")
+      return
+    }
 
+    const parsedDue = new Date(newTask.dueDate)
+    if (Number.isNaN(parsedDue.getTime())) {
+      toast.error("Invalid due date selected")
+      return
+    }
+
+    const selectedPerson = people.find((p) => p.value === newTask.linkedPerson)
+    const assignedToId = newTask.assignedToId || owners[0]?.id || null
+    const categoryDb = CATEGORY_UI_TO_DB[String(newTask.category || "Call follow-up")] || "follow_up"
+    const priorityDb = String(newTask.priority || "Medium").toLowerCase()
+
+    const payload: Record<string, unknown> = {
+      title: newTask.title.trim(),
+      description: newTask.description?.trim() || (selectedPerson ? `Related to ${selectedPerson.name}` : ""),
+      category: categoryDb,
+      priority: priorityDb,
+      due_date: parsedDue.toISOString(),
+      status: "pending",
+    }
+
+    if (assignedToId) payload.assigned_to = assignedToId
+    if (selectedPerson?.kind === "student") payload.student_id = selectedPerson.id
+    if (selectedPerson?.kind === "lead") payload.lead_id = selectedPerson.id
+
+    const supabase = createClient()
     const { data, error } = await supabase
       .from("tasks")
-      .insert([
-        {
-          title: newTask.title,
-          description: newTask.description || (newTask.entityName ? `Related to ${newTask.entityName}` : ""),
-          category: categoryDb,
-          priority: priorityDb,
-          due_date: dueIso,
-          status: "pending",
-        },
-      ])
+      .insert([payload])
       .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
       .single()
 
@@ -206,7 +292,7 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
       toast.error(error?.message || "Failed to create task")
       return
     }
-    setTasks([mapDbTask(data), ...tasks])
+    setTasks((prev) => [mapDbTask(data), ...prev])
     setShowAddModal(false)
     setNewTask({})
     toast.success("Task scheduled in Supabase")
@@ -333,17 +419,29 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
             </select>
 
             <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="h-9 w-full sm:w-auto truncate rounded-xl border border-white/[0.08] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] font-medium outline-none cursor-pointer"
+            >
+              <option value="ALL" className="bg-[#1D1510]">All Categories</option>
+              <option value="ALL_FOLLOWUPS" className="bg-[#1D1510]">All Follow-ups</option>
+              {TASK_CATEGORIES.map((c) => (
+                <option key={c} value={c} className="bg-[#1D1510]">{c}</option>
+              ))}
+            </select>
+
+            <select
               value={staffFilter}
               onChange={(e) => setStaffFilter(e.target.value)}
               className="h-9 w-full sm:w-auto truncate rounded-xl border border-white/[0.08] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] font-medium outline-none cursor-pointer"
             >
-              <option value="ALL" className="bg-[#1D1510]">All Staff</option>
-              <option value="Rohan Varma" className="bg-[#1D1510]">Rohan Varma</option>
-              <option value="Neha Sharma" className="bg-[#1D1510]">Neha Sharma</option>
-              <option value="Dev Patel" className="bg-[#1D1510]">Dev Patel</option>
+              <option value="ALL" className="bg-[#1D1510]">All Owners</option>
+              {owners.map((o) => (
+                <option key={o.id} value={o.name} className="bg-[#1D1510]">{o.name}</option>
+              ))}
             </select>
 
-            {(search || statusFilter !== "ALL" || priorityFilter !== "ALL" || staffFilter !== "ALL") && (
+            {(search || statusFilter !== "ALL" || priorityFilter !== "ALL" || staffFilter !== "ALL" || categoryFilter !== (defaultCategory || "ALL")) && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -352,6 +450,7 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
                   setStatusFilter("ALL")
                   setPriorityFilter("ALL")
                   setStaffFilter("ALL")
+                  setCategoryFilter(defaultCategory || "ALL")
                 }}
                 className="col-span-2 sm:col-span-1 h-9 text-xs text-[#897B70] hover:text-[#F8F5F1] rounded-xl hover:bg-white/[0.06]"
               >
@@ -501,6 +600,18 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
                 />
               </div>
 
+              <div className="space-y-1.5">
+                <Label htmlFor="tDueDate" className="text-xs font-semibold text-[#BDB0A4]">Due Date &amp; Time *</Label>
+                <Input
+                  id="tDueDate"
+                  type="datetime-local"
+                  required
+                  value={newTask.dueDate || ""}
+                  onChange={(e) => setNewTask({ ...newTask, dueDate: e.target.value })}
+                  className="font-mono bg-[#1D1510] border-white/[0.1] text-xs text-[#F8F5F1] rounded-xl h-9"
+                />
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="tCat" className="text-xs font-semibold text-[#BDB0A4]">Category</Label>
@@ -508,42 +619,52 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
                     id="tCat"
                     className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] outline-none cursor-pointer"
                     value={newTask.category || "Call follow-up"}
-                    onChange={(e) => setNewTask({ ...newTask, category: e.target.value as any })}
+                    onChange={(e) => setNewTask({ ...newTask, category: e.target.value as CRMTask["category"] })}
                   >
-                    <option value="Call follow-up" className="bg-[#1D1510]">Call follow-up</option>
-                    <option value="WhatsApp follow-up" className="bg-[#1D1510]">WhatsApp follow-up</option>
-                    <option value="Email follow-up" className="bg-[#1D1510]">Email follow-up</option>
-                    <option value="Document reminder" className="bg-[#1D1510]">Document reminder</option>
-                    <option value="Application reminder" className="bg-[#1D1510]">Application reminder</option>
-                    <option value="Visa reminder" className="bg-[#1D1510]">Visa reminder</option>
-                    <option value="Custom task" className="bg-[#1D1510]">Custom task</option>
+                    {TASK_CATEGORIES.map((c) => (
+                      <option key={c} value={c} className="bg-[#1D1510]">
+                        {c}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="tStaff" className="text-xs font-semibold text-[#BDB0A4]">Assigned Staff</Label>
+                  <Label htmlFor="tStaff" className="text-xs font-semibold text-[#BDB0A4]">Assigned To</Label>
                   <select
                     id="tStaff"
                     className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] outline-none cursor-pointer"
-                    value={newTask.assignedStaff || "Rohan Varma"}
-                    onChange={(e) => setNewTask({ ...newTask, assignedStaff: e.target.value })}
+                    value={newTask.assignedToId || owners[0]?.id || ""}
+                    onChange={(e) => setNewTask({ ...newTask, assignedToId: e.target.value })}
                   >
-                    <option value="Rohan Varma" className="bg-[#1D1510]">Rohan Varma</option>
-                    <option value="Neha Sharma" className="bg-[#1D1510]">Neha Sharma</option>
-                    <option value="Dev Patel" className="bg-[#1D1510]">Dev Patel</option>
+                    {owners.length === 0 ? (
+                      <option value="" className="bg-[#1D1510]">Owner</option>
+                    ) : (
+                      owners.map((o) => (
+                        <option key={o.id} value={o.id} className="bg-[#1D1510]">
+                          {o.name}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="tEntity" className="text-xs font-semibold text-[#BDB0A4]">Student / Lead Name</Label>
-                  <Input
+                  <Label htmlFor="tEntity" className="text-xs font-semibold text-[#BDB0A4]">Linked Student / Lead</Label>
+                  <select
                     id="tEntity"
-                    placeholder="Aarav Mehta"
-                    value={newTask.entityName || ""}
-                    onChange={(e) => setNewTask({ ...newTask, entityName: e.target.value })}
-                    className="bg-[#1D1510] border-white/[0.1] text-xs text-[#F8F5F1] rounded-xl h-9"
-                  />
+                    className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] outline-none cursor-pointer"
+                    value={newTask.linkedPerson || ""}
+                    onChange={(e) => setNewTask({ ...newTask, linkedPerson: e.target.value })}
+                  >
+                    <option value="" className="bg-[#1D1510]">None (General task)</option>
+                    {people.map((p) => (
+                      <option key={p.value} value={p.value} className="bg-[#1D1510]">
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="tPriority" className="text-xs font-semibold text-[#BDB0A4]">Priority</Label>
@@ -551,7 +672,7 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
                     id="tPriority"
                     className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] outline-none cursor-pointer"
                     value={newTask.priority || "Medium"}
-                    onChange={(e) => setNewTask({ ...newTask, priority: e.target.value as any })}
+                    onChange={(e) => setNewTask({ ...newTask, priority: e.target.value as CRMTask["priority"] })}
                   >
                     <option value="High" className="bg-[#1D1510]">High</option>
                     <option value="Urgent" className="bg-[#1D1510]">Urgent</option>

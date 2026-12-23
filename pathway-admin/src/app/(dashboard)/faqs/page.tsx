@@ -94,7 +94,11 @@ export default function FAQsPage() {
   const handleDelete = async (id: string) => {
     if (!window.confirm("Delete this FAQ?")) return;
     const supabase = createClient();
-    await supabase.from("faqs").delete().eq("id", id);
+    const { error } = await supabase.from("faqs").delete().eq("id", id);
+    if (error) {
+      toast.error(error.message || "Failed to delete FAQ");
+      return;
+    }
     setFaqs((prev) => prev.filter((f) => f.id !== id));
     toast.success("FAQ deleted");
   };

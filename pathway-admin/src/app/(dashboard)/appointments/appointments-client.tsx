@@ -3,7 +3,6 @@
 import * as React from "react"
 import {
   Calendar as CalendarIcon,
-  Clock,
   Video,
   Phone,
   Building2,
@@ -11,8 +10,6 @@ import {
   User,
   Trash2,
   Loader2,
-  CheckCircle2,
-  Sparkles
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { StatusBadge } from "@/components/ui/status-badge"
@@ -30,21 +27,43 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
+const APPOINTMENT_TYPES = [
+  "Initial counselling",
+  "Follow-up",
+  "University counselling",
+  "Visa counselling",
+  "Document review",
+  "Parent meeting",
+] as const
+
+function normalizeAppointmentType(raw?: string | null): Appointment["type"] {
+  const value = (raw || "").trim().toLowerCase()
+  if (value.includes("follow")) return "Follow-up"
+  if (value.includes("university") || value.includes("shortlist")) return "University counselling"
+  if (value.includes("visa")) return "Visa counselling"
+  if (value.includes("document")) return "Document review"
+  if (value.includes("parent")) return "Parent meeting"
+  return "Initial counselling"
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapDbAppointment(row: any): Appointment {
   const dt = row.scheduled_at ? new Date(row.scheduled_at) : new Date()
   const studentName = row.students
     ? `${row.students.first_name || ""} ${row.students.last_name || ""}`.trim()
-    : row.leads?.full_name || "Prospective Student"
+    : row.leads?.full_name || row.notes?.split(" — ")[0] || "Prospective Student"
+
+  const localDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`
+  const localTime = `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`
 
   return {
     id: row.id,
     studentId: row.student_id || row.lead_id || "",
     studentName,
     counsellor: row.profiles?.full_name || "Owner",
-    type: (row.appointment_type as Appointment["type"]) || "Initial Counselling",
-    date: dt.toISOString().slice(0, 10),
-    time: dt.toTimeString().slice(0, 5),
+    type: normalizeAppointmentType(row.appointment_type),
+    date: localDate,
+    time: localTime,
     duration: `${row.duration_minutes || 45} mins`,
     mode: (row.mode as Appointment["mode"]) || "Office In-Person",
     status:
@@ -59,13 +78,28 @@ function mapDbAppointment(row: any): Appointment {
   }
 }
 
+interface PersonOption {
+  value: string
+  label: string
+  kind: "student" | "lead"
+  id: string
+  name: string
+}
+
+interface OwnerOption {
+  id: string
+  name: string
+}
+
 export function AppointmentsClientView() {
   const [appointments, setAppointments] = React.useState<Appointment[]>([])
   const [hydrated, setHydrated] = React.useState(false)
   const [viewMode, setViewMode] = React.useState<"list" | "month" | "week" | "day">("list")
   const [typeFilter, setTypeFilter] = React.useState("ALL")
   const [showAddModal, setShowAddModal] = React.useState(false)
-  const [newApt, setNewApt] = React.useState<Partial<Appointment>>({})
+  const [newApt, setNewApt] = React.useState<Partial<Appointment> & { linkedPerson?: string; counsellorId?: string }>({})
+  const [people, setPeople] = React.useState<PersonOption[]>([])
+  const [owners, setOwners] = React.useState<OwnerOption[]>([])
 
   const fetchAppointments = React.useCallback(async () => {
     try {
@@ -74,7 +108,11 @@ export function AppointmentsClientView() {
         .from("appointments")
         .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
         .order("scheduled_at", { ascending: true })
-      if (!error && data) {
+      if (error) {
+        toast.error("Failed to load appointments: " + error.message)
+        return
+      }
+      if (data) {
         setAppointments(data.map(mapDbAppointment))
       }
     } finally {
@@ -82,8 +120,41 @@ export function AppointmentsClientView() {
     }
   }, [])
 
+  const fetchLinkOptions = React.useCallback(async () => {
+    const supabase = createClient()
+    const [studentsRes, leadsRes, profilesRes] = await Promise.all([
+      supabase.from("students").select("id, first_name, last_name").order("created_at", { ascending: false }),
+      supabase.from("leads").select("id, full_name").order("created_at", { ascending: false }),
+      supabase.from("profiles").select("id, full_name, role").in("role", ["Super Admin", "Admin"]).order("full_name", { ascending: true }),
+    ])
+
+    const opts: PersonOption[] = []
+    if (studentsRes.data) {
+      for (const s of studentsRes.data) {
+        const name = `${s.first_name || ""} ${s.last_name || ""}`.trim() || "Student"
+        opts.push({ value: `student:${s.id}`, label: `Student: ${name}`, kind: "student", id: s.id, name })
+      }
+    }
+    if (leadsRes.data) {
+      for (const l of leadsRes.data) {
+        const name = l.full_name || "Lead"
+        opts.push({ value: `lead:${l.id}`, label: `Lead: ${name}`, kind: "lead", id: l.id, name })
+      }
+    }
+    setPeople(opts)
+
+    if (profilesRes.data) {
+      const ownerList = profilesRes.data.map((p) => ({
+        id: p.id,
+        name: p.full_name || "Owner",
+      }))
+      setOwners(ownerList)
+    }
+  }, [])
+
   React.useEffect(() => {
     fetchAppointments()
+    fetchLinkOptions()
     const supabase = createClient()
     const channel = supabase
       .channel("appointments-live-sync")
@@ -92,11 +163,11 @@ export function AppointmentsClientView() {
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [fetchAppointments])
+  }, [fetchAppointments, fetchLinkOptions])
 
   const filteredAppts = React.useMemo(() => {
     return appointments.filter((apt) => {
-      return typeFilter === "ALL" || apt.type === typeFilter
+      return typeFilter === "ALL" || apt.type.toLowerCase() === typeFilter.toLowerCase()
     })
   }, [appointments, typeFilter])
 
@@ -133,29 +204,56 @@ export function AppointmentsClientView() {
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newApt.studentName) return
 
-    const dateRaw = newApt.date || ""
-    const timeRaw = newApt.time || ""
-
-    if (!dateRaw || !timeRaw) {
-      toast.error("Please enter both date and time")
+    const selectedPerson = people.find((p) => p.value === newApt.linkedPerson)
+    const displayName = selectedPerson?.name || newApt.studentName?.trim() || ""
+    if (!displayName) {
+      toast.error("Please select a student/lead or enter a name")
       return
     }
 
-    const scheduledAt = new Date(`${dateRaw}T${timeRaw}:00`).toISOString()
+    const dateRaw = newApt.date || ""
+    const timeRaw = newApt.time || ""
+    if (!dateRaw || !timeRaw) {
+      toast.error("Please select both a date and time")
+      return
+    }
+
+    const parsedDate = new Date(`${dateRaw}T${timeRaw}`)
+    if (Number.isNaN(parsedDate.getTime())) {
+      toast.error("Invalid date or time selected")
+      return
+    }
+
+    const payload: Record<string, unknown> = {
+      appointment_type: newApt.type || "Initial counselling",
+      scheduled_at: parsedDate.toISOString(),
+      mode: newApt.mode || "Office In-Person",
+      status: "scheduled",
+      notes: newApt.notes?.trim()
+        ? selectedPerson
+          ? newApt.notes.trim()
+          : `${displayName} — ${newApt.notes.trim()}`
+        : selectedPerson
+        ? ""
+        : displayName,
+    }
+
+    if (selectedPerson?.kind === "student") {
+      payload.student_id = selectedPerson.id
+    } else if (selectedPerson?.kind === "lead") {
+      payload.lead_id = selectedPerson.id
+    }
+
+    const chosenCounsellorId = newApt.counsellorId || owners[0]?.id || null
+    if (chosenCounsellorId) {
+      payload.counsellor_id = chosenCounsellorId
+    }
+
     const supabase = createClient()
     const { data, error } = await supabase
       .from("appointments")
-      .insert([
-        {
-          appointment_type: newApt.type || "Initial Counselling",
-          scheduled_at: scheduledAt,
-          mode: newApt.mode || "Office In-Person",
-          status: "scheduled",
-          notes: newApt.notes ? `${newApt.studentName} — ${newApt.notes}` : newApt.studentName,
-        },
-      ])
+      .insert([payload])
       .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
       .single()
 
@@ -164,11 +262,10 @@ export function AppointmentsClientView() {
       return
     }
     const created = mapDbAppointment(data)
-    created.studentName = newApt.studentName
     setAppointments((prev) => [created, ...prev])
     setShowAddModal(false)
     setNewApt({})
-    toast.success(`Appointment booked for ${newApt.studentName} on ${dateRaw} at ${timeRaw}`)
+    toast.success(`Appointment booked for ${created.studentName} on ${dateRaw} at ${timeRaw}`)
   }
 
   if (!hydrated) {
@@ -333,13 +430,13 @@ export function AppointmentsClientView() {
               <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2">
                 <select
                   value={apt.status}
-                  onChange={(e) => handleStatusChange(apt.id, e.target.value as any)}
+                  onChange={(e) => handleStatusChange(apt.id, e.target.value as Appointment["status"])}
                   className="h-7 rounded-lg border border-white/[0.1] bg-[#1D1510] px-2 text-[11px] text-[#F8F5F1] font-medium outline-none cursor-pointer"
                 >
                   <option value="Scheduled" className="bg-[#1D1510]">Scheduled</option>
                   <option value="Completed" className="bg-[#1D1510]">Completed</option>
                   <option value="Cancelled" className="bg-[#1D1510]">Cancelled</option>
-                  <option value="No Show" className="bg-[#1D1510]">No Show</option>
+                  <option value="No-Show" className="bg-[#1D1510]">No Show</option>
                 </select>
 
                 <Button
@@ -381,15 +478,37 @@ export function AppointmentsClientView() {
 
             <div className="grid gap-4 py-4 text-xs">
               <div className="space-y-1.5">
-                <Label htmlFor="aStudent" className="text-xs font-semibold text-[#BDB0A4]">Student / Lead Name *</Label>
-                <Input
-                  id="aStudent"
-                  required
-                  placeholder="e.g. Aarav Mehta"
-                  value={newApt.studentName || ""}
-                  onChange={(e) => setNewApt({ ...newApt, studentName: e.target.value })}
-                  className="bg-[#1D1510] border-white/[0.1] text-xs text-[#F8F5F1] rounded-xl h-9"
-                />
+                <Label htmlFor="aPerson" className="text-xs font-semibold text-[#BDB0A4]">Link Student / Lead *</Label>
+                <select
+                  id="aPerson"
+                  className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] outline-none cursor-pointer"
+                  value={newApt.linkedPerson || ""}
+                  onChange={(e) => {
+                    const selected = people.find((p) => p.value === e.target.value)
+                    setNewApt({
+                      ...newApt,
+                      linkedPerson: e.target.value,
+                      studentName: selected ? selected.name : newApt.studentName,
+                    })
+                  }}
+                >
+                  <option value="" className="bg-[#1D1510]">Select a Student or Lead (or type below)...</option>
+                  {people.map((p) => (
+                    <option key={p.value} value={p.value} className="bg-[#1D1510]">
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+                {!newApt.linkedPerson && (
+                  <Input
+                    id="aStudent"
+                    required={!newApt.linkedPerson}
+                    placeholder="Or enter guest / inquiry name"
+                    value={newApt.studentName || ""}
+                    onChange={(e) => setNewApt({ ...newApt, studentName: e.target.value })}
+                    className="bg-[#1D1510] border-white/[0.1] text-xs text-[#F8F5F1] rounded-xl h-9 mt-1.5"
+                  />
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -397,27 +516,23 @@ export function AppointmentsClientView() {
                   <Label htmlFor="aDate" className="text-xs font-semibold text-[#BDB0A4]">Date *</Label>
                   <Input
                     id="aDate"
-                    type="text"
+                    type="date"
                     required
-                    placeholder="e.g. 05 Oct 2026"
                     value={newApt.date || ""}
                     onChange={(e) => setNewApt({ ...newApt, date: e.target.value })}
                     className="font-mono bg-[#1D1510] border-white/[0.1] text-xs text-[#F8F5F1] rounded-xl h-9"
                   />
-                  <p className="text-[10px] text-[#897B70]">e.g. 05 Oct 2026 or 2026-10-05</p>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="aTime" className="text-xs font-semibold text-[#BDB0A4]">Time *</Label>
                   <Input
                     id="aTime"
-                    type="text"
+                    type="time"
                     required
-                    placeholder="e.g. 11:30 AM"
                     value={newApt.time || ""}
                     onChange={(e) => setNewApt({ ...newApt, time: e.target.value })}
                     className="font-mono bg-[#1D1510] border-white/[0.1] text-xs text-[#F8F5F1] rounded-xl h-9"
                   />
-                  <p className="text-[10px] text-[#897B70]">e.g. 11:30 AM or 14:00</p>
                 </div>
               </div>
 
@@ -426,25 +541,24 @@ export function AppointmentsClientView() {
                   <Label htmlFor="aType" className="text-xs font-semibold text-[#BDB0A4]">Meeting Type</Label>
                   <select
                     id="aType"
-                    className="w-full rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 py-2 text-xs text-[#F8F5F1] outline-none cursor-pointer"
+                    className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] outline-none cursor-pointer"
                     value={newApt.type || "Initial counselling"}
-                    onChange={(e) => setNewApt({ ...newApt, type: e.target.value as any })}
+                    onChange={(e) => setNewApt({ ...newApt, type: e.target.value as Appointment["type"] })}
                   >
-                    <option value="Initial counselling" className="bg-[#1D1510]">Initial counselling</option>
-                    <option value="Follow-up" className="bg-[#1D1510]">Follow-up</option>
-                    <option value="University counselling" className="bg-[#1D1510]">University counselling</option>
-                    <option value="Visa counselling" className="bg-[#1D1510]">Visa counselling</option>
-                    <option value="Document review" className="bg-[#1D1510]">Document review</option>
-                    <option value="Parent meeting" className="bg-[#1D1510]">Parent meeting</option>
+                    {APPOINTMENT_TYPES.map((t) => (
+                      <option key={t} value={t} className="bg-[#1D1510]">
+                        {t}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="aMode" className="text-xs font-semibold text-[#BDB0A4]">Format / Mode</Label>
                   <select
                     id="aMode"
-                    className="w-full rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 py-2 text-xs text-[#F8F5F1] outline-none cursor-pointer"
+                    className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] outline-none cursor-pointer"
                     value={newApt.mode || "Office In-Person"}
-                    onChange={(e) => setNewApt({ ...newApt, mode: e.target.value as any })}
+                    onChange={(e) => setNewApt({ ...newApt, mode: e.target.value as Appointment["mode"] })}
                   >
                     <option value="Office In-Person" className="bg-[#1D1510]">Office In-Person</option>
                     <option value="Zoom Video" className="bg-[#1D1510]">Zoom Video</option>
@@ -455,13 +569,22 @@ export function AppointmentsClientView() {
 
               <div className="space-y-1.5">
                 <Label htmlFor="aCounsellor" className="text-xs font-semibold text-[#BDB0A4]">Assigned Counsellor</Label>
-                <Input
+                <select
                   id="aCounsellor"
-                  placeholder="e.g. Owner"
-                  value={newApt.counsellor || ""}
-                  onChange={(e) => setNewApt({ ...newApt, counsellor: e.target.value })}
-                  className="bg-[#1D1510] border-white/[0.1] text-xs text-[#F8F5F1] rounded-xl h-9"
-                />
+                  className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] outline-none cursor-pointer"
+                  value={newApt.counsellorId || owners[0]?.id || ""}
+                  onChange={(e) => setNewApt({ ...newApt, counsellorId: e.target.value })}
+                >
+                  {owners.length === 0 ? (
+                    <option value="" className="bg-[#1D1510]">Owner</option>
+                  ) : (
+                    owners.map((o) => (
+                      <option key={o.id} value={o.id} className="bg-[#1D1510]">
+                        {o.name}
+                      </option>
+                    ))
+                  )}
+                </select>
               </div>
 
               <div className="space-y-1.5">

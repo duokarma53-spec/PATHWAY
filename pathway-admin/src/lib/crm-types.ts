@@ -227,6 +227,13 @@ export interface CRMTask {
   priority: "Low" | "Medium" | "High" | "Urgent";
   status: "Pending" | "In Progress" | "Completed" | "Overdue";
   category:
+    | "Call follow-up"
+    | "WhatsApp follow-up"
+    | "Email follow-up"
+    | "Document reminder"
+    | "Application reminder"
+    | "Visa reminder"
+    | "Custom task"
     | "Follow-up Call"
     | "Document Request"
     | "Application Submission"
@@ -242,6 +249,12 @@ export interface Appointment {
   studentName: string;
   counsellor: string;
   type:
+    | "Initial counselling"
+    | "Follow-up"
+    | "University counselling"
+    | "Visa counselling"
+    | "Document review"
+    | "Parent meeting"
     | "Initial Counselling"
     | "University Shortlisting"
     | "SOP Review"

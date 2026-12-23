@@ -6,5 +6,5 @@ export const metadata = {
 }
 
 export default function FollowUpsPage() {
-  return <TasksClientView defaultCategory="Call follow-up" />
+  return <TasksClientView defaultCategory="ALL_FOLLOWUPS" />
 }

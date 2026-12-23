@@ -7,6 +7,23 @@ import Link from "next/link"
 
 export const dynamic = "force-dynamic"
 
+const DB_STAGE_TO_UI: Record<string, string> = {
+  university_shortlisted: "Shortlisted",
+  documents_pending: "Documents Pending",
+  ready_to_apply: "Ready to Apply",
+  application_submitted: "Application Submitted",
+  under_university_review: "Under Review",
+  conditional_offer_received: "Conditional Offer",
+  unconditional_offer_received: "Unconditional Offer",
+  deposit_pending: "Deposit Pending",
+  fee_deposit_paid: "Deposit Paid",
+  cas_i20_issued: "Visa Processing",
+  visa_applied: "Visa Processing",
+  visa_approved_enrolled: "Completed",
+  rejected: "Rejected",
+  withdrawn: "Rejected",
+}
+
 export default async function ApplicationDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = await params
   const supabase = await createClient()
@@ -56,7 +73,7 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
           <div>
             <div className="flex items-center gap-2.5">
               <h1 className="text-2xl font-bold text-foreground">{universityName}</h1>
-              <StatusBadge status={app.status} />
+              <StatusBadge status={DB_STAGE_TO_UI[app.status] || app.status} />
             </div>
             <p className="text-xs text-muted-foreground mt-1">
               {app.course_name} • {countryName} • Intake: <strong className="text-primary">{app.intake_term || "Upcoming"}</strong>

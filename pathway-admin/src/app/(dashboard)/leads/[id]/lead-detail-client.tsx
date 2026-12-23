@@ -6,120 +6,32 @@ import {
   Mail,
   Phone,
   MessageCircle,
-  Calendar,
   CheckCircle2,
   Clock,
   UserPlus,
   Pin,
   Plus,
-  MapPin,
   GraduationCap,
   Briefcase,
   Globe,
   FileText,
-  DollarSign,
-  Award,
   ChevronRight,
   Send,
   Trash2,
   Sparkles,
-  ExternalLink,
-  ShieldCheck,
-  UserCheck
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { StatusBadge, PriorityBadge, LeadStatus } from "@/components/ui/status-badge"
 import type { Lead } from "@/lib/crm-types"
 import Link from "next/link"
 import { toast } from "sonner"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
-
-// Helper to map DB row to Lead interface
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function mapDbLeadToLead(row: any): Lead {
-  const codeNum = row.id ? row.id.replace(/-/g, "").substring(0, 4).toUpperCase() : (row.phone ? row.phone.slice(-4) : "1001");
-  const nameParts = (row.full_name || "Prospective Student").trim().split(" ");
-  const firstName = nameParts[0] || "Prospective";
-  const lastName = nameParts.slice(1).join(" ") || "Student";
-
-  // Parse structured notes/metadata if available
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let meta: Record<string, any> = {};
-  if (row.notes) {
-    try {
-      if (typeof row.notes === "string" && row.notes.trim().startsWith("{")) {
-        meta = JSON.parse(row.notes);
-      }
-    } catch (e) {
-      // not JSON
-    }
-  }
-
-  let sourceUI: Lead["leadSource"] = "Website";
-  const rawSource = (row.lead_source || "").toLowerCase();
-  if (rawSource.includes("whatsapp")) sourceUI = "WhatsApp";
-  else if (rawSource.includes("instagram") || rawSource.includes("social")) sourceUI = "Instagram";
-  else if (rawSource.includes("referral")) sourceUI = "Referral";
-  else if (rawSource.includes("walk")) sourceUI = "Walk-in";
-  else if (rawSource.includes("phone")) sourceUI = "Phone";
-  else if (rawSource.includes("website") || rawSource.includes("google") || rawSource.includes("fair")) sourceUI = "Website";
-  else sourceUI = "Other";
-
-  let statusUI: Lead["status"] = "New";
-  const rawStatus = (row.status || "").toLowerCase();
-  if (rawStatus === "contacted") statusUI = "Contacted";
-  else if (rawStatus === "lost") statusUI = "Lost";
-  else if (rawStatus === "enrolled" || rawStatus === "converted") statusUI = "Converted to Student";
-  else if (rawStatus === "interested") statusUI = "Interested";
-  else statusUI = "New";
-
-  const destMap: Record<string, string> = {
-    "UK": "United Kingdom",
-    "USA": "United States",
-    "Canada": "Canada",
-    "Australia": "Australia",
-    "Germany": "Germany",
-    "Ireland": "Ireland",
-    "New Zealand": "New Zealand",
-    "Dubai/UAE": "Dubai / UAE",
-  };
-  const destination = destMap[row.destination] || row.destination || "Not specified";
-
-  return {
-    id: row.id || `lead-live-${row.phone || "demo"}`,
-    leadCode: `LD-${codeNum}`,
-    firstName,
-    lastName,
-    name: row.full_name || `${firstName} ${lastName}`,
-    email: row.email || "Not specified",
-    phone: row.phone || "Not specified",
-    dob: meta.dob || row.dob || "",
-    city: row.city || meta.city || "",
-    country: row.country || "India",
-    preferredDestination: destination,
-    course: row.course || meta.course || "General Counselling",
-    intake: row.intake || meta.intake || "Upcoming Intake",
-    qualification: row.qualification || meta.qualification || "Not specified",
-    institution: meta.institution || "",
-    gpaOrScore: row.grade || meta.grade || "",
-    englishTest: meta.english_test || "",
-    englishScore: meta.english_score || "",
-    studyLevel: meta.study_level || "",
-    budget: meta.budget || "",
-    status: statusUI,
-    priority: "High",
-    leadSource: sourceUI,
-    assignedCounsellor: "Owner",
-    createdDate: row.created_at ? new Date(row.created_at).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
-    lastContacted: row.last_contacted_at ? new Date(row.last_contacted_at).toISOString().split("T")[0] : "Pending first contact",
-    nextFollowUp: row.next_followup_at ? new Date(row.next_followup_at).toISOString().split("T")[0] : "To be scheduled",
-    notesCount: row.message ? 1 : 0,
-    message: row.message || "",
-    notes: row.notes || row.message || "",
-  };
-}
+import {
+  LEAD_STATUS_UI_TO_DB,
+  convertLeadToStudentRecord,
+  mapDbLeadToLead,
+} from "@/lib/leads/lead-mapper"
 
 const FALLBACK_EMPTY_LEAD: Lead = {
   id: "",
@@ -146,80 +58,15 @@ const FALLBACK_EMPTY_LEAD: Lead = {
 export function LeadDetailClient({ leadId }: { leadId: string }) {
   const router = useRouter()
   const [lead, setLead] = React.useState<Lead>(FALLBACK_EMPTY_LEAD)
-
-  // Fetch live lead if opened from Supabase or localStorage
-  React.useEffect(() => {
-    const supabase = createClient();
-
-    async function loadLiveLead() {
-      try {
-        const { data, error } = await supabase
-          .from("leads")
-          .select("*")
-          .eq("id", leadId)
-          .maybeSingle();
-
-        if (data && !error) {
-          const mapped = mapDbLeadToLead(data);
-          setLead(mapped);
-          if (data.message) {
-            setNotes((prev) => [
-              {
-                id: "note-inquiry-msg",
-                author: "Website Lead Form",
-                role: "Inquiry Message",
-                content: data.message,
-                timestamp: mapped.createdDate,
-                isPinned: true,
-              },
-              ...prev.filter((n) => n.id !== "note-inquiry-msg"),
-            ]);
-          }
-          return;
-        }
-
-        // Check local storage fallback
-        if (typeof window !== "undefined") {
-          const local = JSON.parse(localStorage.getItem("pathway_local_leads") || "[]");
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const foundLocal = local.find((l: any) => l.id === leadId);
-          if (foundLocal) {
-            setLead(mapDbLeadToLead(foundLocal));
-          }
-        }
-      } catch (err) {
-        console.debug("Lead fetch error:", err);
-      }
-    }
-
-    loadLiveLead();
-  }, [leadId]);
-
-  // Timeline events
-  const [timeline, setTimeline] = React.useState(
-    lead.timeline || [
-      {
-        id: "tl-init",
-        stage: "Inquiry received",
-        title: "Inquiry Submitted via Website Form",
-        description: `Student expressed interest in ${lead.course} for ${lead.preferredDestination}.`,
-        timestamp: lead.createdDate ? new Date(lead.createdDate).toLocaleDateString() : "Recently",
-        actor: "System",
-        completed: true
-      },
-      {
-        id: "tl-2",
-        stage: "Counsellor contacted",
-        title: "Assigned & Initial Outreach",
-        description: `Routed to senior counsellor ${lead.assignedCounsellor}.`,
-        timestamp: "Yesterday, 2:30 PM",
-        actor: lead.assignedCounsellor,
-        completed: true
-      }
-    ]
-  )
-
-  // Notes — start empty; only real data from Supabase or user input
+  const [timeline, setTimeline] = React.useState<{
+    id: string;
+    stage: string;
+    title: string;
+    description: string;
+    timestamp: string;
+    actor: string;
+    completed: boolean;
+  }[]>([])
   const [notes, setNotes] = React.useState<{
     id: string;
     author: string;
@@ -231,37 +78,209 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
   const [newNote, setNewNote] = React.useState("")
   const [newTimelineTitle, setNewTimelineTitle] = React.useState("")
   const [showAddTimelineModal, setShowAddTimelineModal] = React.useState(false)
+  const [, setIsSaving] = React.useState(false)
 
-  // Quick Status change
-  const handleStatusChange = (newStatus: LeadStatus) => {
-    setLead((prev) => ({ ...prev, status: newStatus }))
-    toast.success(`Lead status updated to ${newStatus}`)
-  }
+  const loadLeadWorkspace = React.useCallback(async () => {
+    const supabase = createClient()
+    try {
+      const [leadRes, notesRes, timelineRes] = await Promise.all([
+        supabase.from("leads").select("*, profiles(full_name)").eq("id", leadId).maybeSingle(),
+        supabase
+          .from("notes")
+          .select("*, profiles(full_name, role)")
+          .eq("lead_id", leadId)
+          .order("is_pinned", { ascending: false })
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("lead_timeline")
+          .select("*")
+          .eq("lead_id", leadId)
+          .order("created_at", { ascending: false }),
+      ])
 
-  // Convert to student
-  const handleConvertToStudent = () => {
-    setLead((prev) => ({ ...prev, status: "Converted to Student" }))
-    toast.success(`${lead.name} successfully converted to official Student record!`)
-    setTimeout(() => {
-      router.push("/students")
-    }, 1000)
-  }
+      if (leadRes.error) {
+        toast.error("Failed to load lead: " + leadRes.error.message)
+        return
+      }
+      if (leadRes.data) {
+        const mapped = mapDbLeadToLead(leadRes.data, "LD")
+        setLead(mapped)
 
-  // Add Note
-  const handleAddNote = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newNote.trim()) return
-    const noteObj = {
-      id: "note-" + Date.now(),
-      author: "Admin (You)",
-      role: "Admin",
-      content: newNote.trim(),
-      timestamp: "Just now",
-      isPinned: false
+        if (timelineRes.data && timelineRes.data.length > 0) {
+          setTimeline(
+            timelineRes.data.map((t) => ({
+              id: t.id,
+              stage: t.stage || "Update",
+              title: t.title,
+              description: t.description || "",
+              timestamp: t.created_at ? new Date(t.created_at).toLocaleString() : "",
+              actor: t.actor_name || "Owner",
+              completed: Boolean(t.completed ?? true),
+            }))
+          )
+        } else {
+          setTimeline([
+            {
+              id: "tl-init",
+              stage: "Inquiry received",
+              title: "Inquiry Submitted",
+              description: `Interested in ${mapped.course} for ${mapped.preferredDestination}.`,
+              timestamp: mapped.createdDate,
+              actor: "Website / CRM",
+              completed: true,
+            },
+          ])
+        }
+      }
+
+      if (notesRes.error) {
+        toast.error("Failed to load notes: " + notesRes.error.message)
+      } else if (notesRes.data) {
+        setNotes(
+          notesRes.data.map((n) => ({
+            id: n.id,
+            author: n.profiles?.full_name || "Owner",
+            role: n.profiles?.role || "Owner",
+            content: n.content,
+            timestamp: n.created_at ? new Date(n.created_at).toLocaleString() : "",
+            isPinned: Boolean(n.is_pinned),
+          }))
+        )
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to load lead profile")
     }
-    setNotes([noteObj, ...notes])
-    setNewNote("")
-    toast.success("Internal note added to lead profile")
+  }, [leadId])
+
+  React.useEffect(() => {
+    loadLeadWorkspace()
+  }, [loadLeadWorkspace])
+
+  // Persist status change to Supabase + record timeline milestone
+  const handleStatusChange = async (newStatus: LeadStatus) => {
+    const previousStatus = lead.status
+    setLead((prev) => ({ ...prev, status: newStatus }))
+    setIsSaving(true)
+
+    try {
+      const supabase = createClient()
+      if (newStatus === "Converted to Student") {
+        let emailToUse = lead.email
+        if (!emailToUse || emailToUse === "Not specified" || !emailToUse.includes("@")) {
+          const prompted = window.prompt(
+            `Enter a valid email address to convert ${lead.name} into a Student record:`
+          )
+          if (!prompted) {
+            setLead((prev) => ({ ...prev, status: previousStatus }))
+            return
+          }
+          emailToUse = prompted.trim()
+        }
+        const res = await convertLeadToStudentRecord(supabase, lead, emailToUse)
+        toast.success(
+          res.alreadyExisted
+            ? `${lead.name} linked to existing student profile`
+            : `${lead.name} converted and saved to Students!`
+        )
+      } else {
+        const { error } = await supabase
+          .from("leads")
+          .update({
+            status: LEAD_STATUS_UI_TO_DB[newStatus] || "new",
+            last_contacted_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", lead.id)
+        if (error) throw error
+
+        await supabase.from("lead_timeline").insert([
+          {
+            lead_id: lead.id,
+            stage: newStatus,
+            title: `Status updated to ${newStatus}`,
+            description: `Lead stage changed from ${previousStatus} to ${newStatus}.`,
+            actor_name: "Owner",
+            completed: true,
+          },
+        ])
+        toast.success(`Lead status saved as ${newStatus}`)
+      }
+      await loadLeadWorkspace()
+    } catch (err: unknown) {
+      setLead((prev) => ({ ...prev, status: previousStatus }))
+      toast.error(err instanceof Error ? err.message : "Failed to save lead status")
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  // Convert to student and save to Supabase
+  const handleConvertToStudent = async () => {
+    setIsSaving(true)
+    try {
+      const supabase = createClient()
+      let emailToUse = lead.email
+      if (!emailToUse || emailToUse === "Not specified" || !emailToUse.includes("@")) {
+        const prompted = window.prompt(
+          `Enter a valid email address to create a Student record for ${lead.name}:`
+        )
+        if (!prompted) return
+        emailToUse = prompted.trim()
+      }
+
+      const res = await convertLeadToStudentRecord(supabase, lead, emailToUse)
+      setLead((prev) => ({ ...prev, status: "Converted to Student", email: emailToUse }))
+      toast.success(
+        res.alreadyExisted
+          ? `${lead.name} linked to existing Student record!`
+          : `${lead.name} converted and saved to Students!`
+      )
+      router.push(`/students/${res.studentId}`)
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to convert lead to student")
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  // Add Note to Supabase
+  const handleAddNote = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newNote.trim() || !lead.id) return
+    setIsSaving(true)
+
+    try {
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from("notes")
+        .insert([
+          {
+            lead_id: lead.id,
+            content: newNote.trim(),
+            is_pinned: false,
+          },
+        ])
+        .select("*, profiles(full_name, role)")
+        .single()
+
+      if (error || !data) throw new Error(error?.message || "Failed to save note")
+
+      const created = {
+        id: data.id,
+        author: data.profiles?.full_name || "Owner",
+        role: data.profiles?.role || "Owner",
+        content: data.content,
+        timestamp: data.created_at ? new Date(data.created_at).toLocaleString() : "Just now",
+        isPinned: Boolean(data.is_pinned),
+      }
+      setNotes((prev) => [created, ...prev])
+      setNewNote("")
+      toast.success("Note saved to Supabase")
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to save note")
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   const handleDeleteLead = async () => {
@@ -269,60 +288,96 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
       return
     }
 
-    // Always clean localStorage first to prevent stale data from re-appearing
-    try {
-      const local = JSON.parse(localStorage.getItem("pathway_local_leads") || "[]")
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const filtered = local.filter((l: any) => l.id !== lead.id)
-      localStorage.setItem("pathway_local_leads", JSON.stringify(filtered))
-    } catch (e) {}
-
     try {
       const supabase = createClient()
       const { error } = await supabase.from("leads").delete().eq("id", lead.id)
       if (error) {
-        console.error("Supabase delete error:", error)
         toast.error(`Failed to delete lead: ${error.message}`)
         return
       }
       toast.success(`Lead "${lead.name}" deleted`)
       router.push("/leads")
-    } catch (err) {
-      console.error(err)
-      toast.error("Failed to delete lead")
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete lead")
     }
   }
 
-  // Pin / Unpin Note
-  const handleTogglePin = (noteId: string) => {
-    setNotes((prev) =>
-      prev.map((n) => (n.id === noteId ? { ...n, isPinned: !n.isPinned } : n))
-    )
+  // Pin / Unpin Note in Supabase
+  const handleTogglePin = async (noteId: string) => {
+    const target = notes.find((n) => n.id === noteId)
+    if (!target) return
+    const nextPinned = !target.isPinned
+    setNotes((prev) => prev.map((n) => (n.id === noteId ? { ...n, isPinned: nextPinned } : n)))
+
+    const supabase = createClient()
+    const { error } = await supabase
+      .from("notes")
+      .update({ is_pinned: nextPinned, updated_at: new Date().toISOString() })
+      .eq("id", noteId)
+
+    if (error) {
+      setNotes((prev) => prev.map((n) => (n.id === noteId ? { ...n, isPinned: target.isPinned } : n)))
+      toast.error("Failed to update pin state: " + error.message)
+    }
   }
 
-  // Delete Note
-  const handleDeleteNote = (noteId: string) => {
+  // Delete Note in Supabase
+  const handleDeleteNote = async (noteId: string) => {
+    const previous = notes
     setNotes((prev) => prev.filter((n) => n.id !== noteId))
+    const supabase = createClient()
+    const { error } = await supabase.from("notes").delete().eq("id", noteId)
+    if (error) {
+      setNotes(previous)
+      toast.error("Failed to delete note: " + error.message)
+      return
+    }
     toast.success("Note deleted")
   }
 
-  // Add Timeline Event
-  const handleAddTimeline = (e: React.FormEvent) => {
+  // Add Timeline Event to Supabase
+  const handleAddTimeline = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newTimelineTitle.trim()) return
-    const event = {
-      id: "tl-" + Date.now(),
-      stage: "Staff Update",
-      title: newTimelineTitle.trim(),
-      description: "Milestone logged manually by counselor.",
-      timestamp: "Just now",
-      actor: "Admin",
-      completed: true
+    if (!newTimelineTitle.trim() || !lead.id) return
+    setIsSaving(true)
+
+    try {
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from("lead_timeline")
+        .insert([
+          {
+            lead_id: lead.id,
+            stage: "Owner Update",
+            title: newTimelineTitle.trim(),
+            description: "Milestone logged on lead timeline.",
+            actor_name: "Owner",
+            completed: true,
+          },
+        ])
+        .select("*")
+        .single()
+
+      if (error || !data) throw new Error(error?.message || "Failed to save timeline milestone")
+
+      const event = {
+        id: data.id,
+        stage: data.stage,
+        title: data.title,
+        description: data.description || "",
+        timestamp: data.created_at ? new Date(data.created_at).toLocaleString() : "Just now",
+        actor: data.actor_name || "Owner",
+        completed: Boolean(data.completed ?? true),
+      }
+      setTimeline((prev) => [event, ...prev.filter((t) => t.id !== "tl-init")])
+      setNewTimelineTitle("")
+      setShowAddTimelineModal(false)
+      toast.success("Timeline milestone saved")
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to save timeline milestone")
+    } finally {
+      setIsSaving(false)
     }
-    setTimeline([event, ...timeline])
-    setNewTimelineTitle("")
-    setShowAddTimelineModal(false)
-    toast.success("Timeline milestone added")
   }
 
   const standardStages = [

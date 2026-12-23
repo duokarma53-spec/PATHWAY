@@ -105,7 +105,11 @@ export default function SuccessStoriesPage() {
   const handleDelete = async (id: string) => {
     if (!window.confirm("Delete this success story?")) return;
     const supabase = createClient();
-    await supabase.from("success_stories").delete().eq("id", id);
+    const { error } = await supabase.from("success_stories").delete().eq("id", id);
+    if (error) {
+      toast.error(error.message || "Failed to delete success story");
+      return;
+    }
     setStories((prev) => prev.filter((s) => s.id !== id));
     toast.success("Success story deleted");
   };

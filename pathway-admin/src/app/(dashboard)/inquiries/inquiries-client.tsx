@@ -6,113 +6,20 @@ import {
   Sparkles,
   Phone,
   MessageCircle,
-  Mail,
-  UserCheck,
   CheckCircle2,
-  AlertTriangle,
   Clock,
-  ArrowRight,
   Trash2,
   Search,
-  Filter,
   Globe,
-  GraduationCap,
-  Calendar,
-  ExternalLink,
   RefreshCw
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { StatusBadge, PriorityBadge } from "@/components/ui/status-badge"
 import type { Lead } from "@/lib/crm-types"
 import Link from "next/link"
 import { toast } from "sonner"
 import { createClient } from "@/lib/supabase/client"
-
-// Helper to map DB row to Lead interface
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function mapDbLeadToLead(row: any): Lead {
-  const codeNum = row.id ? row.id.replace(/-/g, "").substring(0, 4).toUpperCase() : (row.phone ? row.phone.slice(-4) : "1001");
-  const nameParts = (row.full_name || "Prospective Student").trim().split(" ");
-  const firstName = nameParts[0] || "Prospective";
-  const lastName = nameParts.slice(1).join(" ") || "Student";
-
-  // Parse structured notes/metadata if available
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let meta: Record<string, any> = {};
-  if (row.notes) {
-    try {
-      if (typeof row.notes === "string" && row.notes.trim().startsWith("{")) {
-        meta = JSON.parse(row.notes);
-      }
-    } catch (e) {
-      // not JSON
-    }
-  }
-
-  // Normalize source for UI badge / filter
-  let sourceUI: Lead["leadSource"] = "Website";
-  const rawSource = (row.lead_source || "").toLowerCase();
-  if (rawSource.includes("whatsapp")) sourceUI = "WhatsApp";
-  else if (rawSource.includes("instagram") || rawSource.includes("social")) sourceUI = "Instagram";
-  else if (rawSource.includes("referral")) sourceUI = "Referral";
-  else if (rawSource.includes("walk")) sourceUI = "Walk-in";
-  else if (rawSource.includes("phone")) sourceUI = "Phone";
-  else if (rawSource.includes("website") || rawSource.includes("google") || rawSource.includes("fair")) sourceUI = "Website";
-  else sourceUI = "Other";
-
-  // Normalize status for UI
-  let statusUI: Lead["status"] = "New";
-  const rawStatus = (row.status || "").toLowerCase();
-  if (rawStatus === "contacted") statusUI = "Contacted";
-  else if (rawStatus === "lost") statusUI = "Lost";
-  else if (rawStatus === "enrolled" || rawStatus === "converted") statusUI = "Converted to Student";
-  else if (rawStatus === "interested") statusUI = "Interested";
-  else statusUI = "New";
-
-  const destMap: Record<string, string> = {
-    "UK": "United Kingdom",
-    "USA": "United States",
-    "Canada": "Canada",
-    "Australia": "Australia",
-    "Germany": "Germany",
-    "Ireland": "Ireland",
-    "New Zealand": "New Zealand",
-    "Dubai/UAE": "Dubai / UAE",
-  };
-  const destination = destMap[row.destination] || row.destination || "United Kingdom";
-
-  return {
-    id: row.id || `lead-web-${row.phone || "demo"}`,
-    leadCode: `WEB-${codeNum}`,
-    firstName,
-    lastName,
-    name: row.full_name || `${firstName} ${lastName}`,
-    email: row.email || "",
-    phone: row.phone || "",
-    city: row.city || meta.city || "",
-    country: row.country || "India",
-    preferredDestination: destination,
-    course: row.course || meta.course || "Higher Education",
-    intake: row.intake || meta.intake || "Upcoming Intake",
-    qualification: row.qualification || meta.qualification || "Graduate",
-    institution: meta.institution || "",
-    gpaOrScore: row.grade || meta.grade || "",
-    englishTest: meta.english_test || "",
-    studyLevel: meta.study_level || "",
-    budget: meta.budget || "",
-    status: statusUI,
-    priority: "High",
-    leadSource: sourceUI,
-    assignedCounsellor: "Owner",
-    createdDate: row.created_at ? new Date(row.created_at).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
-    lastContacted: row.last_contacted_at ? new Date(row.last_contacted_at).toISOString().split("T")[0] : "Pending first contact",
-    nextFollowUp: row.next_followup_at ? new Date(row.next_followup_at).toISOString().split("T")[0] : "To be scheduled",
-    notesCount: row.message ? 1 : 0,
-    message: row.message || "",
-    notes: row.notes || row.message || "Submitted via website consultation form",
-  };
-}
+import { mapDbLeadToLead } from "@/lib/leads/lead-mapper"
 
 export function InquiriesClientView() {
   const [inquiries, setInquiries] = React.useState<Lead[]>([])
@@ -127,26 +34,18 @@ export function InquiriesClientView() {
     try {
       const { data, error } = await supabase
         .from("leads")
-        .select("*")
+        .select("*, profiles(full_name)")
         .order("created_at", { ascending: false });
 
-      if (!error && data !== null) {
-        const liveLeads = data.map(mapDbLeadToLead);
-        // Check local storage submissions too
-        let localMapped: Lead[] = [];
-        try {
-          const local = JSON.parse(localStorage.getItem("pathway_local_leads") || "[]");
-          if (local.length > 0) {
-            localMapped = local.map(mapDbLeadToLead);
-          }
-        } catch (e) {}
-
-        const liveIds = new Set(liveLeads.map((l) => l.id));
-        const uniqueLocal = localMapped.filter((l) => !liveIds.has(l.id));
-        setInquiries([...liveLeads, ...uniqueLocal]);
+      if (error) {
+        toast.error("Failed to load inquiries: " + error.message);
+        return;
       }
-    } catch (err) {
-      console.debug("Live inquiry fetch error:", err);
+      if (data !== null) {
+        setInquiries(data.map((row) => mapDbLeadToLead(row, "WEB")));
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to load inquiries");
     } finally {
       setIsLoading(false);
     }
@@ -159,7 +58,7 @@ export function InquiriesClientView() {
     const handleNewLeadEvent = (e: Event) => {
       const customEvent = e as CustomEvent;
       if (customEvent.detail) {
-        const newLeadItem = mapDbLeadToLead(customEvent.detail);
+        const newLeadItem = mapDbLeadToLead(customEvent.detail, "WEB");
         setInquiries((prev) => [newLeadItem, ...prev.filter((p) => p.id !== newLeadItem.id)]);
       }
     };
@@ -179,29 +78,43 @@ export function InquiriesClientView() {
     try {
       const supabase = createClient();
       const { error } = await supabase.from("leads").delete().eq("id", id);
-      if (error) console.warn("Supabase delete failed (may be local only or RLS blocked):", error);
-      
-      try {
-        const local = JSON.parse(localStorage.getItem("pathway_local_leads") || "[]");
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const filtered = local.filter((l: any) => {
-          const generatedWebId = `lead-web-${l.phone || "demo"}`;
-          const generatedLiveId = `lead-live-${l.phone || "demo"}`;
-          return l.id !== id && generatedWebId !== id && generatedLiveId !== id;
-        });
-        localStorage.setItem("pathway_local_leads", JSON.stringify(filtered));
-      } catch (e) {}
-
-      setInquiries(prev => prev.filter(l => l.id !== id));
+      if (error) {
+        toast.error(`Failed to delete inquiry: ${error.message}`);
+        return;
+      }
+      setInquiries((prev) => prev.filter((l) => l.id !== id));
       toast.success(`Inquiry for ${name} deleted`);
-    } catch (err) {
-      console.error(err);
-      toast.error("Failed to delete inquiry");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete inquiry");
     }
   };
 
-  const handleCreateTask = (lead: Lead) => {
-    toast.success(`First follow-up call task created for ${lead.name}`)
+  const handleCreateTask = async (lead: Lead) => {
+    try {
+      const supabase = createClient();
+      const dueDate = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      const rawPriority = (lead.priority || "high").toLowerCase();
+
+      const { error } = await supabase.from("tasks").insert([
+        {
+          title: `Follow up with ${lead.name} (${lead.course})`,
+          description: `Follow up regarding ${lead.preferredDestination} inquiry (${lead.phone || lead.email || "No phone/email"})`,
+          lead_id: lead.id,
+          category: "follow_up",
+          priority: ["low", "medium", "high", "urgent"].includes(rawPriority) ? rawPriority : "high",
+          due_date: dueDate,
+          status: "pending",
+        },
+      ]);
+
+      if (error) {
+        toast.error(`Failed to create task: ${error.message}`);
+        return;
+      }
+      toast.success(`Follow-up task saved for ${lead.name}`);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to create task");
+    }
   }
 
   // Filtered inquiries

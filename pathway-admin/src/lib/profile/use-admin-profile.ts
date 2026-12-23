@@ -45,7 +45,7 @@ export function useAdminProfile() {
         const parsed = JSON.parse(local);
         setProfile((prev) => ({ ...prev, ...parsed }));
         loaded = true;
-      } catch (e) {
+      } catch {
         // ignore parse error
       }
     }
@@ -83,28 +83,35 @@ export function useAdminProfile() {
   }, []);
 
   const updateProfile = async (newProfile: Partial<AdminProfile>) => {
-    const { role: _ignoredRole, ...safeUpdates } = newProfile;
-    const updated: AdminProfile = { ...profile, ...safeUpdates, role: profile.role };
+    const previous = profile;
+    const updated: AdminProfile = {
+      name: newProfile.name ?? profile.name,
+      email: newProfile.email ?? profile.email,
+      phone: newProfile.phone ?? profile.phone,
+      company: newProfile.company ?? profile.company,
+      role: profile.role,
+    };
+
+    // Persist to Supabase auth user metadata first (fail loudly if save fails)
+    const supabase = createClient();
+    const { error } = await supabase.auth.updateUser({
+      email: updated.email !== previous.email ? updated.email : undefined,
+      data: {
+        full_name: updated.name,
+        phone: updated.phone,
+        company: updated.company,
+      },
+    });
+
+    if (error) {
+      throw new Error(error.message || "Failed to save profile changes to Supabase");
+    }
+
     setProfile(updated);
 
     if (typeof window !== "undefined") {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
       window.dispatchEvent(new CustomEvent("pathway_profile_updated", { detail: updated }));
-    }
-
-    // Persist to Supabase auth user metadata if logged in (role cannot be self-updated)
-    try {
-      const supabase = createClient();
-      await supabase.auth.updateUser({
-        email: updated.email !== profile.email ? updated.email : undefined,
-        data: {
-          full_name: updated.name,
-          phone: updated.phone,
-          company: updated.company,
-        },
-      });
-    } catch (e) {
-      // Quiet fail if offline/mock auth
     }
 
     return updated;

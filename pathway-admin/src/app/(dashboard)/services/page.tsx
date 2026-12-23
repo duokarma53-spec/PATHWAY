@@ -99,7 +99,11 @@ export default function ServicesPage() {
   const handleDelete = async (id: string) => {
     if (!window.confirm("Delete this service?")) return;
     const supabase = createClient();
-    await supabase.from("services").delete().eq("id", id);
+    const { error } = await supabase.from("services").delete().eq("id", id);
+    if (error) {
+      toast.error(error.message || "Failed to delete service");
+      return;
+    }
     setServices((prev) => prev.filter((s) => s.id !== id));
     toast.success("Service deleted");
   };

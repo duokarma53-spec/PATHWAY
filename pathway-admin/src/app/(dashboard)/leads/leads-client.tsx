@@ -3,118 +3,27 @@
 import * as React from "react"
 import {
   Search,
-  Filter,
   Download,
   Phone,
   MessageCircle,
-  MoreVertical,
-  UserCheck,
-  CheckCircle2,
   Calendar,
   Sparkles,
-  ArrowUpDown,
-  Plus,
-  RefreshCw,
-  ExternalLink,
   Trash2,
-  Users,
-  GraduationCap,
-  FileText
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent } from "@/components/ui/card"
-import { StatusBadge, PriorityBadge } from "@/components/ui/status-badge"
+import { PriorityBadge } from "@/components/ui/status-badge"
 import type { Lead } from "@/lib/crm-types"
 import Link from "next/link"
 import { toast } from "sonner"
 import { CRMQuickActions } from "@/components/actions/crm-quick-actions"
 import { createClient } from "@/lib/supabase/client"
-
-// Helper to map DB row to Lead interface
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function mapDbLeadToLead(row: any): Lead {
-  const codeNum = row.id ? row.id.replace(/-/g, "").substring(0, 4).toUpperCase() : (row.phone ? row.phone.slice(-4) : "1001");
-  const nameParts = (row.full_name || "Prospective Student").trim().split(" ");
-  const firstName = nameParts[0] || "Prospective";
-  const lastName = nameParts.slice(1).join(" ") || "Student";
-
-  // Parse structured notes/metadata if available
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let meta: Record<string, any> = {};
-  if (row.notes) {
-    try {
-      if (typeof row.notes === "string" && row.notes.trim().startsWith("{")) {
-        meta = JSON.parse(row.notes);
-      }
-    } catch (e) {
-      // not JSON
-    }
-  }
-
-  // Normalize source for UI badge / filter
-  let sourceUI: Lead["leadSource"] = "Website";
-  const rawSource = (row.lead_source || "").toLowerCase();
-  if (rawSource.includes("whatsapp")) sourceUI = "WhatsApp";
-  else if (rawSource.includes("instagram") || rawSource.includes("social")) sourceUI = "Instagram";
-  else if (rawSource.includes("referral")) sourceUI = "Referral";
-  else if (rawSource.includes("walk")) sourceUI = "Walk-in";
-  else if (rawSource.includes("phone")) sourceUI = "Phone";
-  else if (rawSource.includes("website") || rawSource.includes("google") || rawSource.includes("fair")) sourceUI = "Website";
-  else sourceUI = "Other";
-
-  // Normalize status for UI
-  let statusUI: Lead["status"] = "New";
-  const rawStatus = (row.status || "").toLowerCase();
-  if (rawStatus === "contacted") statusUI = "Contacted";
-  else if (rawStatus === "lost") statusUI = "Lost";
-  else if (rawStatus === "enrolled" || rawStatus === "converted") statusUI = "Converted to Student";
-  else if (rawStatus === "interested") statusUI = "Interested";
-  else statusUI = "New";
-
-  const destMap: Record<string, string> = {
-    "UK": "United Kingdom",
-    "USA": "United States",
-    "Canada": "Canada",
-    "Australia": "Australia",
-    "Germany": "Germany",
-    "Ireland": "Ireland",
-    "New Zealand": "New Zealand",
-    "Dubai/UAE": "Dubai / UAE",
-  };
-  const destination = destMap[row.destination] || row.destination || "United Kingdom";
-
-  return {
-    id: row.id || `lead-live-${row.phone || "demo"}`,
-    leadCode: `LD-${codeNum}`,
-    firstName,
-    lastName,
-    name: row.full_name || `${firstName} ${lastName}`,
-    email: row.email || "",
-    phone: row.phone || "",
-    city: row.city || meta.city || "",
-    country: row.country || "India",
-    preferredDestination: destination,
-    course: row.course || meta.course || "Higher Education",
-    intake: row.intake || meta.intake || "Upcoming Intake",
-    qualification: row.qualification || meta.qualification || "Graduate",
-    institution: meta.institution || "",
-    gpaOrScore: row.grade || meta.grade || "",
-    englishTest: meta.english_test || "",
-    studyLevel: meta.study_level || "",
-    budget: meta.budget || "",
-    status: statusUI,
-    priority: "High",
-    leadSource: sourceUI,
-    assignedCounsellor: "Owner",
-    createdDate: row.created_at ? new Date(row.created_at).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
-    lastContacted: row.last_contacted_at ? new Date(row.last_contacted_at).toISOString().split("T")[0] : "Pending first contact",
-    nextFollowUp: row.next_followup_at ? new Date(row.next_followup_at).toISOString().split("T")[0] : "To be scheduled",
-    notesCount: row.message ? 1 : 0,
-    message: row.message || "",
-    notes: row.notes || row.message || "Submitted via website consultation form",
-  };
-}
+import {
+  LEAD_STATUS_UI_TO_DB,
+  convertLeadToStudentRecord,
+  mapDbLeadToLead,
+} from "@/lib/leads/lead-mapper"
 
 export function LeadsClientView() {
   const [leads, setLeads] = React.useState<Lead[]>([])
@@ -124,8 +33,8 @@ export function LeadsClientView() {
   const [destFilter, setDestFilter] = React.useState("ALL")
   const [sourceFilter, setSourceFilter] = React.useState("ALL")
   const [selectedLeads, setSelectedLeads] = React.useState<string[]>([])
-  const [sortField, setSortField] = React.useState<"name" | "createdDate" | "priority">("createdDate")
-  const [sortOrder, setSortOrder] = React.useState<"asc" | "desc">("desc")
+  const [sortField] = React.useState<"name" | "createdDate" | "priority">("createdDate")
+  const [sortOrder] = React.useState<"asc" | "desc">("desc")
 
   // Live Supabase Leads Sync & Real-time Subscriptions (INSERT / UPDATE / DELETE)
   React.useEffect(() => {
@@ -135,15 +44,16 @@ export function LeadsClientView() {
       try {
         const { data, error } = await supabase
           .from("leads")
-          .select("*")
+          .select("*, profiles(full_name)")
           .order("created_at", { ascending: false });
 
         if (error) {
           console.error("Error fetching leads:", error);
+          toast.error("Failed to load leads: " + error.message);
           return;
         }
         if (data !== null) {
-          setLeads(data.map(mapDbLeadToLead));
+          setLeads(data.map((row) => mapDbLeadToLead(row, "LD")));
         }
       } catch (err) {
         console.error("Unexpected error fetching leads:", err);
@@ -236,21 +146,72 @@ export function LeadsClientView() {
     )
   }
 
-  // Quick inline status change
-  const handleStatusChange = (id: string, newStatus: Lead["status"]) => {
+  // Quick inline status change persisted to Supabase
+  const handleStatusChange = async (id: string, newStatus: Lead["status"]) => {
+    const previous = leads
+    const today = new Date().toISOString().split("T")[0]
     setLeads((prev) =>
-      prev.map((l) => (l.id === id ? { ...l, status: newStatus, lastContacted: "Just now" } : l))
+      prev.map((l) => (l.id === id ? { ...l, status: newStatus, lastContacted: today } : l))
     )
-    toast.success(`Lead status updated to ${newStatus}`)
+
+    try {
+      const supabase = createClient()
+      if (newStatus === "Converted to Student") {
+        const target = previous.find((l) => l.id === id)
+        if (!target) throw new Error("Lead not found")
+        await convertLeadToStudentRecord(supabase, target)
+      } else {
+        const { error } = await supabase
+          .from("leads")
+          .update({
+            status: LEAD_STATUS_UI_TO_DB[newStatus] || "new",
+            last_contacted_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", id)
+        if (error) throw error
+      }
+      toast.success(`Lead status updated to ${newStatus}`)
+    } catch (err: unknown) {
+      setLeads(previous)
+      toast.error(err instanceof Error ? err.message : "Failed to save lead status")
+    }
   }
 
-  // Bulk status update
-  const handleBulkStatus = (newStatus: Lead["status"]) => {
-    setLeads((prev) =>
-      prev.map((l) => (selectedLeads.includes(l.id) ? { ...l, status: newStatus } : l))
-    )
-    toast.success(`Updated ${selectedLeads.length} leads to ${newStatus}`)
-    setSelectedLeads([])
+  // Bulk status update persisted to Supabase
+  const handleBulkStatus = async (newStatus: Lead["status"]) => {
+    if (selectedLeads.length === 0) return
+    const targetIds = [...selectedLeads]
+    const previous = leads
+    const supabase = createClient()
+
+    try {
+      if (newStatus === "Converted to Student") {
+        const selectedRecords = previous.filter((l) => targetIds.includes(l.id))
+        for (const leadItem of selectedRecords) {
+          await convertLeadToStudentRecord(supabase, leadItem)
+        }
+      } else {
+        const { error } = await supabase
+          .from("leads")
+          .update({
+            status: LEAD_STATUS_UI_TO_DB[newStatus] || "new",
+            last_contacted_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .in("id", targetIds)
+        if (error) throw error
+      }
+
+      setLeads((prev) =>
+        prev.map((l) => (targetIds.includes(l.id) ? { ...l, status: newStatus } : l))
+      )
+      setSelectedLeads([])
+      toast.success(`Updated ${targetIds.length} lead(s) to ${newStatus}`)
+    } catch (err: unknown) {
+      setLeads(previous)
+      toast.error(err instanceof Error ? err.message : "Failed to update selected leads")
+    }
   }
 
   // Delete single lead
@@ -697,9 +658,24 @@ export function LeadsClientView() {
                         </div>
                       </td>
 
-                      {/* Status */}
+                      {/* Status (inline save) */}
                       <td className="py-3.5 px-3 whitespace-nowrap">
-                        <StatusBadge status={lead.status} />
+                        <select
+                          aria-label={`Change status for ${lead.name}`}
+                          value={lead.status}
+                          onChange={(e) => handleStatusChange(lead.id, e.target.value as Lead["status"])}
+                          className="h-8 rounded-lg border border-white/10 bg-[#1B1512] px-2 text-xs text-[#F8F5F1] outline-none font-medium focus:border-orange-500/60"
+                        >
+                          <option value="New">New</option>
+                          <option value="Contacted">Contacted</option>
+                          <option value="Counselling Scheduled">Counselling Scheduled</option>
+                          <option value="Counselling Completed">Counselling Completed</option>
+                          <option value="Interested">Interested</option>
+                          <option value="Application Started">Application Started</option>
+                          <option value="Converted to Student">Converted to Student</option>
+                          <option value="Not Interested">Not Interested</option>
+                          <option value="Lost">Lost</option>
+                        </select>
                       </td>
 
                       {/* Priority */}

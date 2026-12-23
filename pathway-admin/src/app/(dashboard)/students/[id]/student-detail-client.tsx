@@ -541,10 +541,14 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
     if (!target) return
     const nextCompleted = target.status !== "Completed"
     const supabase = createClient()
-    await supabase
+    const { error } = await supabase
       .from("tasks")
       .update({ status: nextCompleted ? "completed" : "pending" })
       .eq("id", taskId)
+    if (error) {
+      toast.error(error.message || "Failed to update task")
+      return
+    }
     setTasks((prev) =>
       prev.map((t) =>
         t.id === taskId ? { ...t, status: nextCompleted ? "Completed" : "Pending" } : t

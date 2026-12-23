@@ -5,28 +5,14 @@ import {
   Kanban,
   Table as TableIcon,
   Search,
-  Filter,
-  Plus,
-  Landmark,
-  GraduationCap,
-  Calendar,
-  Clock,
   ArrowRight,
   ArrowLeft,
-  CheckCircle2,
-  AlertCircle,
   Download,
-  Building2,
-  DollarSign,
   Trash2,
   Layers,
-  ChevronRight,
-  ChevronLeft
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Card, CardContent } from "@/components/ui/card"
-import { StatusBadge, ApplicationStatus } from "@/components/ui/status-badge"
+import type { ApplicationStatus } from "@/components/ui/status-badge"
 import type { Application } from "@/lib/crm-types"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
@@ -40,10 +26,13 @@ const DB_STAGE_TO_UI: Record<string, ApplicationStatus> = {
   under_university_review: "Under Review",
   conditional_offer_received: "Conditional Offer",
   unconditional_offer_received: "Unconditional Offer",
+  deposit_pending: "Deposit Pending",
   fee_deposit_paid: "Deposit Paid",
   cas_i20_issued: "Visa Processing",
   visa_applied: "Visa Processing",
   visa_approved_enrolled: "Completed",
+  rejected: "Rejected",
+  withdrawn: "Rejected",
 }
 
 const UI_STAGE_TO_DB: Record<ApplicationStatus, string> = {
@@ -54,7 +43,7 @@ const UI_STAGE_TO_DB: Record<ApplicationStatus, string> = {
   "Under Review": "under_university_review",
   "Conditional Offer": "conditional_offer_received",
   "Unconditional Offer": "unconditional_offer_received",
-  "Deposit Pending": "unconditional_offer_received",
+  "Deposit Pending": "deposit_pending",
   "Deposit Paid": "fee_deposit_paid",
   "Visa Processing": "visa_applied",
   Completed: "visa_approved_enrolled",
@@ -116,14 +105,15 @@ const PIPELINE_COLUMNS: ApplicationStatus[] = [
   "Deposit Pending",
   "Deposit Paid",
   "Visa Processing",
-  "Completed"
+  "Completed",
+  "Rejected"
 ]
 
 const PIPELINE_PHASES = [
-  { id: "ALL", label: "All 11 Stages", stages: PIPELINE_COLUMNS },
+  { id: "ALL", label: "All 12 Stages", stages: PIPELINE_COLUMNS },
   { id: "PREP", label: "Preparation", stages: ["Shortlisted", "Documents Pending", "Ready to Apply"] as ApplicationStatus[] },
   { id: "REVIEW", label: "Review & Submission", stages: ["Application Submitted", "Under Review"] as ApplicationStatus[] },
-  { id: "OFFERS", label: "Offer Decisions", stages: ["Conditional Offer", "Unconditional Offer"] as ApplicationStatus[] },
+  { id: "OFFERS", label: "Offer Decisions", stages: ["Conditional Offer", "Unconditional Offer", "Rejected"] as ApplicationStatus[] },
   { id: "ENROLLMENT", label: "Deposit & Visa", stages: ["Deposit Pending", "Deposit Paid", "Visa Processing", "Completed"] as ApplicationStatus[] },
 ]
 
@@ -141,7 +131,11 @@ export function ApplicationsClientView() {
       .from("applications")
       .select("*, students(first_name, last_name), universities(name, country), profiles(full_name)")
       .order("created_at", { ascending: false })
-    if (!error && data) {
+    if (error) {
+      toast.error("Failed to load applications: " + error.message)
+      return
+    }
+    if (data) {
       setApplications(data.map(mapDbApp))
     }
   }, [])
@@ -174,17 +168,11 @@ export function ApplicationsClientView() {
     })
   }, [applications, search, countryFilter, counsellorFilter])
 
-  // Shift application stage forwards/backwards
-  const handleMoveStage = async (appId: string, direction: "next" | "prev") => {
+  // Shift application stage or update stage directly
+  const handleStageUpdate = async (appId: string, newStatus: ApplicationStatus) => {
     const target = applications.find((a) => a.id === appId)
-    if (!target) return
-    const currentIndex = PIPELINE_COLUMNS.indexOf(target.status)
-    if (currentIndex === -1) return
-    const newIndex = direction === "next" ? currentIndex + 1 : currentIndex - 1
-    if (newIndex < 0 || newIndex >= PIPELINE_COLUMNS.length) return
-
-    const newStatus = PIPELINE_COLUMNS[newIndex]
-    const dbStatus = UI_STAGE_TO_DB[newStatus] || "under_university_review"
+    if (!target || target.status === newStatus) return
+    const dbStatus = UI_STAGE_TO_DB[newStatus]
 
     setApplications((prev) =>
       prev.map((app) => (app.id === appId ? { ...app, status: newStatus } : app))
@@ -197,11 +185,23 @@ export function ApplicationsClientView() {
       .eq("id", appId)
 
     if (error) {
-      toast.error("Failed to update stage")
-      fetchApplications()
+      setApplications((prev) =>
+        prev.map((app) => (app.id === appId ? { ...app, status: target.status } : app))
+      )
+      toast.error("Failed to update application stage: " + error.message)
       return
     }
     toast.success(`Moved ${target.studentName}'s application to "${newStatus}"`)
+  }
+
+  const handleMoveStage = async (appId: string, direction: "next" | "prev") => {
+    const target = applications.find((a) => a.id === appId)
+    if (!target) return
+    const currentIndex = PIPELINE_COLUMNS.indexOf(target.status)
+    if (currentIndex === -1) return
+    const newIndex = direction === "next" ? currentIndex + 1 : currentIndex - 1
+    if (newIndex < 0 || newIndex >= PIPELINE_COLUMNS.length) return
+    await handleStageUpdate(appId, PIPELINE_COLUMNS[newIndex])
   }
 
   // Export CSV
@@ -369,7 +369,7 @@ export function ApplicationsClientView() {
             </div>
 
             <span className="text-[11px] text-[#897B70] hidden md:inline font-mono">
-              Showing {visibleColumns.length} of 11 Columns
+              Showing {visibleColumns.length} of {PIPELINE_COLUMNS.length} Columns
             </span>
           </div>
         )}
@@ -515,7 +515,18 @@ export function ApplicationsClientView() {
                         <p className="text-[11px] text-orange-400 font-semibold">{app.intake}</p>
                       </td>
                       <td className="py-3.5 px-3">
-                        <StatusBadge status={app.status} />
+                        <select
+                          aria-label={`Application status for ${app.studentName}`}
+                          value={app.status}
+                          onChange={(e) => handleStageUpdate(app.id, e.target.value as ApplicationStatus)}
+                          className="h-8 rounded-lg border border-white/[0.1] bg-[#1D1510] px-2 text-xs text-[#F8F5F1] outline-none"
+                        >
+                          {PIPELINE_COLUMNS.map((stageOpt) => (
+                            <option key={stageOpt} value={stageOpt} className="bg-[#1D1510]">
+                              {stageOpt}
+                            </option>
+                          ))}
+                        </select>
                       </td>
                       <td className="py-3.5 px-3">
                         <span className="px-2 py-0.5 rounded text-xs bg-[#1D1510] text-[#BDB0A4] font-medium border border-white/[0.08]">

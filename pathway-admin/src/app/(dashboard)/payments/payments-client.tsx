@@ -2,19 +2,12 @@
 
 import * as React from "react"
 import {
-  CreditCard,
-  DollarSign,
   Search,
   Plus,
   Download,
   AlertTriangle,
-  CheckCircle2,
-  Clock,
-  ArrowUpRight,
   Receipt,
-  FileText,
   Trash2,
-  Sparkles
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -38,7 +31,7 @@ function mapDbPayment(row: any): PaymentRecord {
   const paid = Number(row.paid_amount || 0)
   const studentName = row.students
     ? `${row.students.first_name || ""} ${row.students.last_name || ""}`.trim()
-    : "Student"
+    : "Unlinked (Legacy Row)"
   return {
     id: row.id,
     invoiceRef: row.invoice_ref || `INV-${String(row.id).slice(0, 6).toUpperCase()}`,
@@ -61,8 +54,14 @@ function mapDbPayment(row: any): PaymentRecord {
   }
 }
 
+interface StudentOption {
+  id: string
+  name: string
+}
+
 export function PaymentsClientView() {
   const [payments, setPayments] = React.useState<PaymentRecord[]>([])
+  const [students, setStudents] = React.useState<StudentOption[]>([])
   const [search, setSearch] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState("ALL")
   const [showAddModal, setShowAddModal] = React.useState(false)
@@ -70,12 +69,30 @@ export function PaymentsClientView() {
 
   const fetchPayments = React.useCallback(async () => {
     const supabase = createClient()
-    const { data, error } = await supabase
-      .from("payments")
-      .select("*, students(first_name, last_name)")
-      .order("created_at", { ascending: false })
-    if (!error && data) {
-      setPayments(data.map(mapDbPayment))
+    const [payRes, stuRes] = await Promise.all([
+      supabase
+        .from("payments")
+        .select("*, students(first_name, last_name)")
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("students")
+        .select("id, first_name, last_name")
+        .order("first_name", { ascending: true }),
+    ])
+
+    if (payRes.error) {
+      toast.error("Failed to load payments: " + payRes.error.message)
+    } else if (payRes.data) {
+      setPayments(payRes.data.map(mapDbPayment))
+    }
+
+    if (stuRes.data) {
+      setStudents(
+        stuRes.data.map((s) => ({
+          id: s.id,
+          name: `${s.first_name || ""} ${s.last_name || ""}`.trim() || "Student",
+        }))
+      )
     }
   }, [])
 
@@ -113,8 +130,16 @@ export function PaymentsClientView() {
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newPay.studentName || !newPay.amount) return
-    const amt = Number(newPay.amount) || 1000
+    if (!newPay.studentId) {
+      toast.error("Please select a student to link this invoice")
+      return
+    }
+    if (!newPay.amount || Number(newPay.amount) <= 0) {
+      toast.error("Please enter a valid invoice amount")
+      return
+    }
+
+    const amt = Number(newPay.amount)
     const paid = Number(newPay.amountPaid) || 0
     const invoiceRef = "INV-2026-" + Math.floor(1000 + Math.random() * 9000)
     const statusDb = paid >= amt ? "paid" : paid > 0 ? "partial" : "pending"
@@ -125,7 +150,8 @@ export function PaymentsClientView() {
       .insert([
         {
           invoice_ref: invoiceRef,
-          service_description: newPay.service ? `${newPay.studentName} — ${newPay.service}` : `${newPay.studentName} — Consultancy Advisory`,
+          student_id: newPay.studentId,
+          service_description: newPay.service?.trim() || "Consultancy Advisory",
           total_amount: amt,
           paid_amount: paid,
           payment_method: newPay.method || "Bank Transfer",
@@ -141,12 +167,35 @@ export function PaymentsClientView() {
       return
     }
     const created = mapDbPayment(data)
-    created.studentName = newPay.studentName
-    setPayments([created, ...payments])
+    setPayments((prev) => [created, ...prev])
     setShowAddModal(false)
     setNewPay({})
     toast.success(`Invoice ${invoiceRef} saved to Supabase`)
   }
+
+  const handleLinkStudent = async (paymentId: string, studentId: string) => {
+    if (!studentId) return
+    const supabase = createClient()
+    const { data, error } = await supabase
+      .from("payments")
+      .update({ student_id: studentId, updated_at: new Date().toISOString() })
+      .eq("id", paymentId)
+      .select("*, students(first_name, last_name)")
+      .single()
+
+    if (error || !data) {
+      toast.error(error?.message || "Failed to link invoice to student")
+      return
+    }
+    const updated = mapDbPayment(data)
+    setPayments((prev) => prev.map((p) => (p.id === paymentId ? updated : p)))
+    toast.success(`Linked ${updated.invoiceRef} to ${updated.studentName}`)
+  }
+
+  const unlinkedPayments = React.useMemo(
+    () => payments.filter((p) => !p.studentId),
+    [payments]
+  )
 
   const handleDeletePayment = async (id: string, ref: string) => {
     if (!window.confirm(`Are you sure you want to delete invoice "${ref}"?`)) {
@@ -253,6 +302,25 @@ export function PaymentsClientView() {
         </div>
       </div>
 
+      {/* Legacy unlinked payments alert */}
+      {unlinkedPayments.length > 0 && (
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3 text-xs">
+          <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+          <div className="space-y-1 text-amber-200/90">
+            <p className="font-bold text-amber-300">
+              {unlinkedPayments.length} Legacy Payment Row{unlinkedPayments.length > 1 ? "s" : ""} Need Manual Student Linking
+            </p>
+            <p>
+              Invoices missing <code className="font-mono text-amber-300">student_id</code>:{" "}
+              <span className="font-mono text-amber-200">
+                {unlinkedPayments.map((p) => p.invoiceRef).join(", ")}
+              </span>
+              . Select the matching student directly in the table below to link them cleanly.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Filter and Search Bar */}
       <div className="rounded-2xl border border-white/[0.08] bg-[#15100D]/85 p-3.5 sm:p-4 backdrop-blur-md shadow-xl">
         <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch sm:items-center justify-between">
@@ -315,7 +383,25 @@ export function PaymentsClientView() {
                     </td>
 
                     <td className="py-3.5 px-3 font-bold text-[#F8F5F1] whitespace-nowrap">
-                      {p.studentName}
+                      {p.studentId ? (
+                        p.studentName
+                      ) : (
+                        <div className="flex flex-col gap-1">
+                          <span className="text-xs text-amber-400 font-semibold">Unlinked Legacy Row</span>
+                          <select
+                            defaultValue=""
+                            onChange={(e) => handleLinkStudent(p.id, e.target.value)}
+                            className="h-7 rounded-lg border border-amber-500/30 bg-[#1D1510] px-2 text-[11px] text-[#F8F5F1] outline-none"
+                          >
+                            <option value="">Manually link student...</option>
+                            {students.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
                     </td>
 
                     <td className="py-3.5 px-3 text-[#BDB0A4]">
@@ -382,15 +468,26 @@ export function PaymentsClientView() {
 
             <div className="grid gap-3.5 py-4 text-xs">
               <div className="space-y-1.5">
-                <Label htmlFor="pStudent" className="text-xs font-semibold text-[#BDB0A4]">Student Name *</Label>
-                <Input
+                <Label htmlFor="pStudent" className="text-xs font-semibold text-[#BDB0A4]">Linked Student *</Label>
+                <select
                   id="pStudent"
                   required
-                  placeholder="e.g. Aarav Mehta"
-                  value={newPay.studentName || ""}
-                  onChange={(e) => setNewPay({ ...newPay, studentName: e.target.value })}
-                  className="bg-[#1D1510] border-white/[0.1] text-xs text-[#F8F5F1] rounded-xl h-9"
-                />
+                  value={newPay.studentId || ""}
+                  onChange={(e) => {
+                    const stu = students.find((s) => s.id === e.target.value)
+                    setNewPay({ ...newPay, studentId: e.target.value, studentName: stu?.name })
+                  }}
+                  className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] outline-none cursor-pointer"
+                >
+                  <option value="" className="bg-[#1D1510]">
+                    {students.length === 0 ? "No students in directory yet" : "Select enrolled student..."}
+                  </option>
+                  {students.map((s) => (
+                    <option key={s.id} value={s.id} className="bg-[#1D1510]">
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="space-y-1.5">
@@ -436,7 +533,7 @@ export function PaymentsClientView() {
                   id="pMethod"
                   className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] outline-none cursor-pointer"
                   value={newPay.method || "Bank Transfer"}
-                  onChange={(e) => setNewPay({ ...newPay, method: e.target.value as any })}
+                  onChange={(e) => setNewPay({ ...newPay, method: e.target.value as PaymentRecord["method"] })}
                 >
                   <option value="UPI / QR Code" className="bg-[#1D1510]">UPI / QR Code (GPay/PhonePe)</option>
                   <option value="Bank Transfer" className="bg-[#1D1510]">Bank Transfer (NEFT/RTGS/IMPS)</option>
