@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { NativeSelect } from "@/components/ui/select"
 import {
   Landmark,
   Search,
@@ -143,7 +144,7 @@ export function UniversitiesClientView() {
             <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">
               University Database
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 text-xs font-bold border border-amber-500/30">
+            <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-warning-subtle)] text-[var(--ds-warning)] text-xs font-bold border border-[var(--ds-border)]">
               {universities.length} Institutions
             </span>
           </div>
@@ -154,14 +155,14 @@ export function UniversitiesClientView() {
 
         <Button
           onClick={() => setShowAddModal(true)}
-          className="bg-primary text-primary-foreground font-semibold rounded-xl text-xs flex items-center gap-1.5 shadow-md shadow-primary/20"
+          className="bg-primary text-primary-foreground font-semibold rounded-[8px] text-xs flex items-center gap-1.5"
         >
           <Plus className="h-4 w-4" /> Add University Profile
         </Button>
       </div>
 
       {/* Filter Bar */}
-      <Card className="border-border/60 bg-card/75 backdrop-blur-xl shadow-sm">
+      <Card className="border-border/60 bg-card/75">
         <CardContent className="p-4">
           <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
             <div className="relative flex-1 w-full sm:min-w-[240px]">
@@ -170,34 +171,34 @@ export function UniversitiesClientView() {
                 placeholder="Search universities by name, course, or city..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-10 h-10 rounded-xl bg-muted/30 border-border/50 text-sm w-full"
+                className="pl-10 h-10 rounded-[8px] bg-muted/30 border-border/50 text-sm w-full"
               />
             </div>
 
             <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
-              <select
+              <NativeSelect
                 value={countryFilter}
                 onChange={(e) => setCountryFilter(e.target.value)}
-                className="h-9 w-full sm:w-auto truncate rounded-xl border border-border/60 bg-muted/40 px-3 text-xs text-foreground font-medium outline-none"
+                className="h-9 w-full sm:w-auto truncate rounded-[8px] border border-border/60 bg-muted/40 px-3 text-xs text-foreground font-medium outline-none"
               >
                 <option value="ALL">All Countries</option>
                 <option value="United Kingdom">United Kingdom</option>
                 <option value="United States">United States</option>
                 <option value="Canada">Canada</option>
                 <option value="Australia">Australia</option>
-              </select>
+              </NativeSelect>
 
-              <select
+              <NativeSelect
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value)}
-                className="h-9 w-full sm:w-auto truncate rounded-xl border border-border/60 bg-muted/40 px-3 text-xs text-foreground font-medium outline-none"
+                className="h-9 w-full sm:w-auto truncate rounded-[8px] border border-border/60 bg-muted/40 px-3 text-xs text-foreground font-medium outline-none"
               >
                 <option value="ALL">All Types</option>
                 <option value="Russell Group">Russell Group</option>
                 <option value="Ivy League / Tier 1">Ivy League / Tier 1</option>
                 <option value="Go8 Australia">Go8 Australia</option>
                 <option value="Public Research">Public Research</option>
-              </select>
+              </NativeSelect>
             </div>
           </div>
         </CardContent>
@@ -208,13 +209,13 @@ export function UniversitiesClientView() {
         {filteredUnis.map((uni) => (
           <Card
             key={uni.id}
-            className="border-border/60 bg-card/75 backdrop-blur-md shadow-md hover:border-primary/40 transition-all duration-300 flex flex-col justify-between"
+            className="border-border/60 bg-card/75 hover:border-primary/40 transition-all duration-300 flex flex-col justify-between"
           >
             <CardContent className="p-6 space-y-4">
               {/* Header: Logo, Name, Ranking */}
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-primary/25 to-primary/5 border border-primary/40 flex items-center justify-center shrink-0 shadow-sm overflow-hidden p-1">
+                  <div className="h-14 w-14 rounded-[8px] bg-gradient-to-br from-primary/25 to-primary/5 border border-primary/40 flex items-center justify-center shrink-0 overflow-hidden p-1">
                     <span className="text-[9px] font-black text-primary text-center leading-tight break-all w-full text-wrap">
                       {uni.logo}
                     </span>
@@ -228,7 +229,7 @@ export function UniversitiesClientView() {
                 </div>
 
                 <div className="text-right shrink-0">
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-primary/20 text-primary border border-primary/30">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-[4px] bg-primary/20 text-primary border border-primary/30">
                     <Award className="h-3 w-3" /> #{uni.ranking} Global
                   </span>
                   <p className="text-[10px] text-muted-foreground mt-1">{uni.type}</p>
@@ -237,12 +238,12 @@ export function UniversitiesClientView() {
 
               {/* Popular courses */}
               <div>
-                <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">
+                <p className="text-[11px] font-semibold text-muted-foreground mb-1.5">
                   Popular Courses
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {uni.popularCourses.map((c) => (
-                    <span key={c} className="text-xs px-2 py-0.5 rounded-md bg-muted/60 text-foreground border border-border/40">
+                    <span key={c} className="text-xs px-2 py-0.5 rounded-[4px] bg-muted/60 text-foreground border border-border/40">
                       {c}
                     </span>
                   ))}
@@ -265,13 +266,13 @@ export function UniversitiesClientView() {
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-[11px]">Application Deadline:</span>
-                  <span className="text-amber-400 font-medium">{uni.deadline}</span>
+                  <span className="text-[var(--ds-warning)] font-medium">{uni.deadline}</span>
                 </div>
               </div>
 
               {/* Scholarships note */}
               {uni.scholarships && (
-                <div className="p-3 rounded-xl bg-primary/10 border border-primary/20 text-xs flex items-start gap-2 text-primary">
+                <div className="p-3 rounded-[8px] bg-primary/10 border border-primary/20 text-xs flex items-start gap-2 text-primary">
                   <Award className="h-4 w-4 shrink-0 mt-0.5" />
                   <div>
                     <span className="font-semibold">Scholarship Highlight: </span>
@@ -294,7 +295,7 @@ export function UniversitiesClientView() {
                 </a>
                 <button
                   onClick={() => handleDeleteUniversity(uni.id, uni.name)}
-                  className="p-1 rounded text-muted-foreground/60 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                  className="p-1 rounded text-muted-foreground/60 hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] transition-colors"
                   title="Delete University"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -307,7 +308,7 @@ export function UniversitiesClientView() {
 
       {/* Add University Modal */}
       <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-        <DialogContent className="max-w-lg bg-card/95 backdrop-blur-2xl border-border/70 rounded-2xl">
+        <DialogContent className="max-w-lg bg-card/95 border-border/70 rounded-[8px]">
           <form onSubmit={handleAddSubmit}>
             <DialogHeader>
               <DialogTitle className="text-lg text-primary flex items-center gap-2">
@@ -332,16 +333,16 @@ export function UniversitiesClientView() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="uniCountry" className="text-xs">Country *</Label>
-                  <select
+                  <NativeSelect
                     id="uniCountry"
-                    className="w-full rounded-md border border-input bg-background/50 px-3 py-2 text-xs"
+                    className="w-full rounded-[4px] border border-input bg-background/50 px-3 py-2 text-xs"
                     onChange={(e) => setNewUni({ ...newUni, country: e.target.value })}
                   >
                     <option value="United Kingdom">United Kingdom</option>
                     <option value="United States">United States</option>
                     <option value="Canada">Canada</option>
                     <option value="Australia">Australia</option>
-                  </select>
+                  </NativeSelect>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="uniCity" className="text-xs">City *</Label>

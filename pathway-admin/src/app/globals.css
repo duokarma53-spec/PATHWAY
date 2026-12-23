@@ -1,328 +1,92 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import "../styles/tokens.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 /* ─────────────────────────────────────────────────────────────
-   PATHWAY ADMIN — PREMIUM DARK OBSIDIAN & ORANGE THEME
-   Visual Language: Warm Black-Brown Surfaces / Electric Orange / Crisp White
-   Reference: Sophisticated Dark Financial & Educational CRM
+   PATHWAY ADMIN — LIGHT DESIGN SYSTEM BASE
 ───────────────────────────────────────────────────────────── */
-
-@layer base {
-  :root,
-  .dark {
-    /* ── Backgrounds ────────────────────────────────────────── */
-    --background:          24 24% 4.1%;   /* #0D0A08  Main Canvas Background     */
-    --surface:             23 24% 6.7%;   /* #15100D  Secondary / Panels         */
-    --surface-raised:      23 29% 8.8%;   /* #1D1510  Card Surfaces              */
-    --surface-elevated:    23 37% 11.2%;  /* #271A12  Elevated / Popovers        */
-
-    /* ── Typography & Text ──────────────────────────────────── */
-    --foreground:          34 33% 96%;    /* #F8F5F1  Primary Crisp White        */
-    --foreground-muted:    29 16% 69%;    /* #BDB0A4  Secondary Warm Gray        */
-    --foreground-faint:    26 10% 49%;    /* #897B70  Muted / Placeholder Text   */
-
-    /* ── Cards & Popovers ───────────────────────────────────── */
-    --card:                23 29% 8.8%;   /* #1D1510                             */
-    --card-foreground:     34 33% 96%;    /* #F8F5F1                             */
-
-    --popover:             23 37% 11.2%;  /* #271A12                             */
-    --popover-foreground:  34 33% 96%;    /* #F8F5F1                             */
-
-    /* ── Primary: Electric Brand Orange ─────────────────────── */
-    --primary:             25 100% 50%;   /* #FF6B00  Primary Brand Accent       */
-    --primary-foreground:  0 0% 100%;     /* #FFFFFF                             */
-
-    /* ── Secondary: Dark Obsidian Button / Surface ──────────── */
-    --secondary:           23 29% 12%;    /* #231913                             */
-    --secondary-foreground:34 33% 96%;    /* #F8F5F1                             */
-
-    /* ── Muted Surfaces ─────────────────────────────────────── */
-    --muted:               23 24% 10%;    /* #1B1410                             */
-    --muted-foreground:    26 10% 49%;    /* #897B70                             */
-
-    /* ── Accent: Warm Secondary Orange ──────────────────────── */
-    --accent:              25 100% 60%;   /* #FF8A35  Secondary Orange           */
-    --accent-foreground:   0 0% 100%;
-
-    /* ── Destructive: Crisp Alert Red ───────────────────────── */
-    --destructive:         0 72% 51%;     /* #E53935                             */
-    --destructive-foreground: 0 0% 100%;
-
-    /* ── Borders, Inputs & Focus Rings ──────────────────────── */
-    --border:              24 16% 16%;    /* #28201A  Subtle Warm Hairline       */
-    --input:               23 25% 14%;    /* #241B15  Dark Input Surface         */
-    --ring:                25 100% 50%;   /* #FF6B00  Electric Orange Ring       */
-
-    /* ── Radius ─────────────────────────────────────────────── */
-    --radius:              1rem;
-
-    /* ── Data Visualization / Charts ────────────────────────── */
-    --chart-1:             25 100% 50%;   /* #FF6B00  Area Primary Curve         */
-    --chart-2:             156 72% 42%;   /* #1DB874  Growth / Converted Green   */
-    --chart-3:             25 100% 65%;   /* #FFA366  Light Amber Orange         */
-    --chart-4:             210 90% 62%;   /* #47A3F3  Subtle Blue / Applications */
-    --chart-5:             280 65% 62%;   /* #B258F5  Subtle Violet / Visa       */
-
-    /* ── Glass Layer Tokens ─────────────────────────────────── */
-    --glass-bg:            rgba(29, 21, 16, 0.78);
-    --glass-border:        rgba(255, 255, 255, 0.08);
-    --glass-border-orange: rgba(255, 107, 0, 0.25);
-    --glass-shadow:        0 8px 32px -4px rgba(0, 0, 0, 0.65);
-    --glass-blur:          16px;
-
-    /* ── Ambient Glows (Subtle, Restrained Depth) ───────────── */
-    --orb-1:               rgba(255, 107, 0, 0.05);  /* soft amber-orange       */
-    --orb-2:               rgba(195, 75, 15, 0.03);  /* warm terracotta         */
-    --orb-3:               rgba(39, 26, 18, 0.30);   /* deep espresso depth     */
-  }
-}
 
 @layer base {
   * {
-    @apply border-border;
+    border-color: var(--ds-border);
   }
 
   html {
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   body {
-    @apply bg-background text-foreground antialiased;
-    font-family: 'Inter', var(--font-geist-sans), system-ui, -apple-system, sans-serif;
-    selection-color: hsl(var(--primary-foreground));
-    -webkit-selection-background: hsl(var(--primary) / 0.35);
+    background-color: var(--ds-bg);
+    color: var(--ds-text);
+    font-family: var(--ds-font-sans);
+    font-size: var(--ds-text-sm);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--ds-font-sans);
+    color: var(--ds-text);
+    text-transform: none;
   }
 }
 
 /* ─────────────────────────────────────────────────────────────
-   AMBIENT BACKGROUND — subtle warm glow, no harsh neon
+   CENTRAL SURFACE & LAYOUT PRIMITIVES (NO GLASS/GRADIENT/GLOW)
 ───────────────────────────────────────────────────────────── */
-.liquid-mesh-bg {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  overflow: hidden;
-  background-color: #0D0A08;
-}
-
-.liquid-mesh-bg::before,
-.liquid-mesh-bg::after {
-  content: '';
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(100px);
-  animation: liquidFloat 24s ease-in-out infinite alternate;
-}
-
-.liquid-mesh-bg::before {
-  width: 50vw;
-  height: 50vw;
-  top: -15%;
-  right: -5%;
-  background: var(--orb-1);
-  animation-duration: 22s;
-}
-
-.liquid-mesh-bg::after {
-  width: 45vw;
-  height: 45vw;
-  bottom: -10%;
-  left: -8%;
-  background: var(--orb-2);
-  animation-duration: 28s;
-  animation-direction: alternate-reverse;
-}
-
+.liquid-mesh-bg,
 .liquid-orb-3 {
-  position: absolute;
-  width: 35vw;
-  height: 35vw;
-  top: 35%;
-  left: 25%;
-  border-radius: 50%;
-  background: var(--orb-3);
-  filter: blur(80px);
-  animation: liquidFloat 26s ease-in-out infinite alternate;
-  pointer-events: none;
+  display: none;
 }
 
-@keyframes liquidFloat {
-  0%   { transform: translate(0, 0) scale(1); }
-  33%  { transform: translate(3%, -4%) scale(1.04); }
-  66%  { transform: translate(-2%, 3%) scale(0.97); }
-  100% { transform: translate(4%, 2%) scale(1.03); }
-}
-
-/* ─────────────────────────────────────────────────────────────
-   LIQUID GLASS SYSTEM — MULTI-TIERED OBSIDIAN & BURNT ORANGE
-   Visual Language: Deep obsidian, subtle black-to-burnt-orange
-   gradient fades, fine low-contrast borders & inner highlights
-───────────────────────────────────────────────────────────── */
 .liquid-glass-card,
 .dark-glass-card,
-.glass-card {
-  background: linear-gradient(
-    145deg,
-    rgba(22, 15, 11, 0.92) 0%,
-    rgba(15, 10, 7, 0.96) 60%,
-    rgba(10, 7, 5, 0.98) 100%
-  );
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow:
-    0 16px 36px -8px rgba(0, 0, 0, 0.75),
-    0 4px 12px -2px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    inset 0 0 16px rgba(255, 107, 0, 0.02);
-  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
-}
-
-.liquid-glass-card:hover,
-.dark-glass-card:hover,
-.glass-card:hover {
-  border-color: rgba(255, 107, 0, 0.25);
-  box-shadow:
-    0 20px 42px -8px rgba(0, 0, 0, 0.82),
-    0 0 20px -4px rgba(255, 107, 0, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  transform: translateY(-1px);
-}
-
-/* Primary Hero Card with soft top-right burnt orange atmospheric fade */
-.liquid-glass-hero {
-  background: 
-    radial-gradient(circle at 85% 15%, rgba(255, 107, 0, 0.10) 0%, transparent 55%),
-    linear-gradient(150deg, rgba(22, 15, 11, 0.95) 0%, rgba(14, 9, 7, 0.98) 50%, rgba(9, 6, 4, 0.99) 100%);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow:
-    0 24px 48px -12px rgba(0, 0, 0, 0.85),
-    0 4px 16px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.10),
-    inset 0 0 24px rgba(255, 107, 0, 0.03);
-}
-
-/* Radiant Burnt-Orange Feature Banner */
-.liquid-glass-orange {
-  background: 
-    radial-gradient(circle at 90% 10%, rgba(255, 255, 255, 0.18) 0%, transparent 40%),
-    linear-gradient(135deg, #FF6B00 0%, #D84E00 40%, #7A2400 85%, #350F00 100%);
-  border: 1px solid rgba(255, 140, 50, 0.35);
-  box-shadow:
-    0 20px 40px -10px rgba(255, 107, 0, 0.32),
-    0 6px 16px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.3);
-}
-
-/* High-Density Item Pill / Capsule */
-.liquid-glass-pill {
-  background: rgba(18, 12, 9, 0.65);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  transition: all 0.2s ease;
-}
-
-.liquid-glass-pill:hover {
-  background: rgba(28, 18, 13, 0.85);
-  border-color: rgba(255, 107, 0, 0.25);
-  box-shadow:
-    0 4px 14px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
+.glass-card,
+.liquid-glass-hero,
+.liquid-glass-pill,
 .dark-glass-panel,
 .glass-panel {
-  background: rgba(18, 12, 9, 0.88);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow: 0 16px 40px -6px rgba(0, 0, 0, 0.7);
+  background-color: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-surface);
+  box-shadow: none;
+}
+
+.liquid-glass-orange {
+  background-color: var(--ds-accent-subtle);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-surface);
+  color: var(--ds-text);
 }
 
 .glass-sidebar {
-  background: rgba(14, 10, 7, 0.94);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  background-color: var(--ds-surface);
+  border-right: 1px solid var(--ds-border);
 }
 
 .glass-topbar {
-  background: rgba(16, 11, 8, 0.90);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow: 0 4px 24px -2px rgba(0, 0, 0, 0.55);
+  background-color: var(--ds-surface);
+  border-bottom: 1px solid var(--ds-border);
 }
 
-/* ─────────────────────────────────────────────────────────────
-   PRIMARY ORANGE CTA BUTTON
-───────────────────────────────────────────────────────────── */
 .btn-liquid {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(135deg, #FF6B00 0%, #E05E00 100%);
+  background-color: var(--ds-accent);
   color: #FFFFFF;
-  border: none;
-  border-radius: var(--radius);
+  border: 1px solid var(--ds-accent);
+  border-radius: var(--ds-radius-control);
   font-weight: 600;
-  letter-spacing: 0.015em;
-  box-shadow: 0 4px 16px -2px rgba(255, 107, 0, 0.35);
-  transition: transform 0.2s ease, box-shadow 0.25s ease;
-}
-
-.btn-liquid::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.20) 0%, transparent 60%);
-  opacity: 0;
-  transition: opacity 0.25s ease;
 }
 
 .btn-liquid:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 24px -2px rgba(255, 107, 0, 0.5);
+  background-color: var(--ds-accent-hover);
 }
 
-.btn-liquid:hover::before {
-  opacity: 1;
-}
-
-.btn-liquid:active {
-  transform: translateY(0);
-  box-shadow: 0 2px 10px rgba(255, 107, 0, 0.3);
-}
-
-/* ─────────────────────────────────────────────────────────────
-   ORANGE GLOW & HIGHLIGHT UTILITIES
-───────────────────────────────────────────────────────────── */
-.orange-glow {
-  box-shadow: 0 0 24px -2px rgba(255, 107, 0, 0.35);
-}
-
-.orange-glow-sm {
-  box-shadow: 0 0 12px -2px rgba(255, 107, 0, 0.22);
-}
-
-.warm-glow {
-  box-shadow: 0 0 30px -5px rgba(255, 107, 0, 0.22);
-}
-
-/* ─────────────────────────────────────────────────────────────
-   MINIMAL DARK SCROLLBAR
-───────────────────────────────────────────────────────────── */
 .custom-scrollbar::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-track {
@@ -330,105 +94,77 @@
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 9999px;
+  background: var(--ds-border);
+  border-radius: 4px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 107, 0, 0.45);
+  background: var(--ds-text-secondary);
 }
 
-/* ─────────────────────────────────────────────────────────────
-   ACTIVE NAV PILL INDICATOR
-───────────────────────────────────────────────────────────── */
 .nav-active-pill {
-  background: linear-gradient(
-    90deg,
-    rgba(255, 107, 0, 0.18) 0%,
-    rgba(255, 107, 0, 0.04) 100%
-  );
-  border-left: 2.5px solid #FF6B00;
-  color: #F8F5F1;
+  background-color: var(--ds-accent-subtle);
+  border-left: 3px solid var(--ds-accent);
+  color: var(--ds-accent);
+  font-weight: 600;
 }
 
-/* ─────────────────────────────────────────────────────────────
-   SHIMMER SKELETON (DARK)
-───────────────────────────────────────────────────────────── */
 @keyframes shimmer {
   0%   { background-position: -400px 0; }
   100% { background-position:  400px 0; }
 }
 
 .skeleton-shimmer {
-  background: linear-gradient(
-    90deg,
-    hsl(var(--muted)) 25%,
-    hsl(var(--surface-elevated)) 50%,
-    hsl(var(--muted)) 75%
-  );
-  background-size: 800px 100%;
-  animation: shimmer 1.6s ease-in-out infinite;
+  background: var(--ds-bg);
 }
 
-/* ─────────────────────────────────────────────────────────────
-   STAT CARD ACCENT STRIPES
-───────────────────────────────────────────────────────────── */
-.stat-accent-amber { border-top: 3px solid #FF6B00; }
-.stat-accent-sage  { border-top: 3px solid #1DB874; }
-.stat-accent-blue  { border-top: 3px solid #47A3F3; }
-.stat-accent-rose  { border-top: 3px solid #E53935; }
+.stat-accent-amber { border-top: 2px solid var(--ds-warning); }
+.stat-accent-sage  { border-top: 2px solid var(--ds-success); }
+.stat-accent-blue  { border-top: 2px solid var(--ds-accent); }
+.stat-accent-rose  { border-top: 2px solid var(--ds-danger); }
 
-/* ─────────────────────────────────────────────────────────────
-   TYPOGRAPHY & UTILITY HELPERS
-───────────────────────────────────────────────────────────── */
 .font-display {
-  font-family: 'Inter', var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--ds-font-sans);
 }
 
 .text-muted-warm {
-  color: hsl(var(--foreground-muted));
+  color: var(--ds-text-secondary);
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* ─────────────────────────────────────────────────────────────
-   BADGE & CHIP UTILITIES (HIGH-CONTRAST DARK SURFACES)
-───────────────────────────────────────────────────────────── */
 .badge-amber {
-  background: rgba(255, 107, 0, 0.14);
-  color: #FF8A35;
-  border: 1px solid rgba(255, 107, 0, 0.32);
+  background-color: var(--ds-warning-subtle);
+  color: var(--ds-warning);
+  border: 1px solid var(--ds-border);
 }
 
 .badge-sage {
-  background: rgba(29, 184, 116, 0.14);
-  color: #34D399;
-  border: 1px solid rgba(29, 184, 116, 0.32);
+  background-color: var(--ds-success-subtle);
+  color: var(--ds-success);
+  border: 1px solid var(--ds-border);
 }
 
 .badge-blue {
-  background: rgba(71, 163, 243, 0.14);
-  color: #60A5FA;
-  border: 1px solid rgba(71, 163, 243, 0.32);
+  background-color: var(--ds-accent-subtle);
+  color: var(--ds-accent);
+  border: 1px solid var(--ds-border);
 }
 
 .badge-rose {
-  background: rgba(229, 57, 53, 0.14);
-  color: #F87171;
-  border: 1px solid rgba(229, 57, 53, 0.32);
+  background-color: var(--ds-danger-subtle);
+  color: var(--ds-danger);
+  border: 1px solid var(--ds-border);
 }
 
 .badge-neutral {
-  background: rgba(255, 255, 255, 0.06);
-  color: #BDB0A4;
-  border: 1px solid rgba(255, 255, 255, 0.10);
+  background-color: var(--ds-bg);
+  color: var(--ds-text-secondary);
+  border: 1px solid var(--ds-border);
 }
 
-/* ─────────────────────────────────────────────────────────────
-   ACCESSIBILITY: RESPECT REDUCED MOTION PREFERENCES
-───────────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
@@ -437,11 +173,6 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-  .liquid-mesh-bg::before,
-  .liquid-mesh-bg::after,
-  .liquid-orb-3 {
-    animation: none !important;
   }
 }
 

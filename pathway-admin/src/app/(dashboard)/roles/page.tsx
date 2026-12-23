@@ -141,8 +141,8 @@ const ROLE_INFO = [
     role: "Admin",
     badge: "Operational",
     color: "amber",
-    badgeClass: "bg-amber-500/15 text-amber-400 border-amber-500/30",
-    borderClass: "border-amber-500/30",
+    badgeClass: "bg-[var(--ds-warning-subtle)] text-[var(--ds-warning)] border-[var(--ds-border)]",
+    borderClass: "border-[var(--ds-border)]",
     icon: Shield,
     description: "Operations director. Oversees applications, assigns counsellors, and verifies offer letters.",
     canEdit: true,
@@ -151,8 +151,8 @@ const ROLE_INFO = [
     role: "Counsellor",
     badge: "Student Facing",
     color: "sky",
-    badgeClass: "bg-sky-500/15 text-sky-400 border-sky-500/30",
-    borderClass: "border-sky-500/30",
+    badgeClass: "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border-[var(--ds-border)]",
+    borderClass: "border-[var(--ds-border)]",
     icon: Users,
     description: "Front-line advisor. Manages assigned leads, applications, communications, and document checklists.",
     canEdit: true,
@@ -161,8 +161,8 @@ const ROLE_INFO = [
     role: "Staff / Intake",
     badge: "Restricted",
     color: "purple",
-    badgeClass: "bg-purple-500/15 text-purple-400 border-purple-500/30",
-    borderClass: "border-purple-500/30",
+    badgeClass: "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border-[var(--ds-border)]",
+    borderClass: "border-[var(--ds-border)]",
     icon: KeyRound,
     description: "Front-desk intake. Records walk-ins, captures website phone inquiries, and schedules discovery meetings.",
     canEdit: true,
@@ -201,7 +201,7 @@ export default function RolesPermissionsPage() {
             <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">
               Roles & Permissions Governance
             </h1>
-            <span className="px-3 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold border border-primary/25 inline-flex items-center gap-1.5">
+            <span className="px-3 py-1 rounded-[4px] bg-primary/15 text-primary text-xs font-semibold border border-primary/25 inline-flex items-center gap-1.5">
               <ShieldCheck className="h-3.5 w-3.5" />
               RBAC v2.4 Enabled
             </span>
@@ -215,7 +215,7 @@ export default function RolesPermissionsPage() {
           variant="outline"
           size="sm"
           onClick={handleResetDefaults}
-          className="border-white/10 hover:border-white/20 text-xs text-muted-foreground hover:text-foreground rounded-xl self-start md:self-auto"
+          className="border-[var(--ds-border)] hover:border-[var(--ds-border)] text-xs text-muted-foreground hover:text-foreground rounded-[8px] self-start md:self-auto"
         >
           Reset to Factory Security Defaults
         </Button>
@@ -237,13 +237,13 @@ export default function RolesPermissionsPage() {
           return (
             <Card
               key={info.role}
-              className={`border bg-[#14100D]/85 backdrop-blur-xl p-5 space-y-3 relative overflow-hidden transition-all hover:border-primary/40 ${info.borderClass}`}
+              className={`border bg-[var(--ds-surface)] p-5 space-y-3 relative overflow-hidden transition-all hover:border-primary/40 ${info.borderClass}`}
             >
               <div className="flex items-center justify-between">
-                <div className="h-9 w-9 rounded-xl bg-black/40 border border-white/[0.08] flex items-center justify-center text-primary">
+                <div className="h-9 w-9 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] flex items-center justify-center text-primary">
                   <Icon className="h-4 w-4" />
                 </div>
-                <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${info.badgeClass}`}>
+                <span className={`px-2 py-0.5 rounded-[4px] text-[10px] font-semibold border ${info.badgeClass}`}>
                   {info.badge}
                 </span>
               </div>
@@ -255,9 +255,9 @@ export default function RolesPermissionsPage() {
                 </p>
               </div>
 
-              <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between text-xs">
+              <div className="pt-2 border-t border-[var(--ds-border)] flex items-center justify-between text-xs">
                 <span className="text-[11px] text-muted-foreground">Capabilities</span>
-                <span className="font-mono font-bold text-foreground">
+                <span className="tabular-nums font-bold text-foreground">
                   {count} / {matrix.length}
                 </span>
               </div>
@@ -267,8 +267,8 @@ export default function RolesPermissionsPage() {
       </div>
 
       {/* Granular Module Authorization Matrix */}
-      <Card className="border-white/[0.08] bg-[#14100D]/85 backdrop-blur-xl shadow-xl overflow-hidden">
-        <CardHeader className="pb-4 border-b border-white/[0.08] bg-black/30">
+      <Card className="border-[var(--ds-border)] bg-[var(--ds-surface)] overflow-hidden">
+        <CardHeader className="pb-4 border-b border-[var(--ds-border)] bg-[var(--ds-bg)]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
@@ -279,7 +279,7 @@ export default function RolesPermissionsPage() {
                 Toggle switches dynamically grant or revoke system authority across roles. Super Admin rights are permanently locked.
               </CardDescription>
             </div>
-            <div className="flex items-center gap-2 text-[11px] text-muted-foreground bg-white/[0.03] px-3 py-1.5 rounded-xl border border-white/[0.06]">
+            <div className="flex items-center gap-2 text-[11px] text-muted-foreground bg-[var(--ds-bg)] px-3 py-1.5 rounded-[8px] border border-[var(--ds-border)]">
               <Info className="h-3.5 w-3.5 text-primary shrink-0" />
               <span>Click any circle to toggle privilege</span>
             </div>
@@ -289,49 +289,49 @@ export default function RolesPermissionsPage() {
         <div className="overflow-x-auto custom-scrollbar">
           <table className="w-full text-left border-collapse text-xs md:text-sm">
             <thead>
-              <tr className="border-b border-white/[0.08] bg-black/50 text-muted-foreground uppercase text-[11px] tracking-wider font-semibold">
+              <tr className="border-b border-[var(--ds-border)] bg-[var(--ds-bg)] text-muted-foreground text-[11px] tracking-wider font-semibold">
                 <th className="py-3.5 px-5">System Capability & Scope</th>
                 <th className="py-3.5 px-4 text-center">
                   <div className="flex flex-col items-center">
                     <span className="text-primary font-bold">Super Admin</span>
-                    <span className="text-[10px] text-muted-foreground lowercase font-normal font-mono">
+                    <span className="text-[10px] text-muted-foreground lowercase font-normal tabular-nums">
                       {superAdminCount} granted
                     </span>
                   </div>
                 </th>
                 <th className="py-3.5 px-4 text-center">
                   <div className="flex flex-col items-center">
-                    <span className="text-amber-400 font-bold">Admin</span>
-                    <span className="text-[10px] text-muted-foreground lowercase font-normal font-mono">
+                    <span className="text-[var(--ds-warning)] font-bold">Admin</span>
+                    <span className="text-[10px] text-muted-foreground lowercase font-normal tabular-nums">
                       {adminCount} granted
                     </span>
                   </div>
                 </th>
                 <th className="py-3.5 px-4 text-center">
                   <div className="flex flex-col items-center">
-                    <span className="text-sky-400 font-bold">Counsellor</span>
-                    <span className="text-[10px] text-muted-foreground lowercase font-normal font-mono">
+                    <span className="text-[var(--ds-accent)] font-bold">Counsellor</span>
+                    <span className="text-[10px] text-muted-foreground lowercase font-normal tabular-nums">
                       {counsellorCount} granted
                     </span>
                   </div>
                 </th>
                 <th className="py-3.5 px-5 text-center">
                   <div className="flex flex-col items-center">
-                    <span className="text-purple-400 font-bold">Staff / Intake</span>
-                    <span className="text-[10px] text-muted-foreground lowercase font-normal font-mono">
+                    <span className="text-[var(--ds-accent)] font-bold">Staff / Intake</span>
+                    <span className="text-[10px] text-muted-foreground lowercase font-normal tabular-nums">
                       {staffCount} granted
                     </span>
                   </div>
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.06]">
+            <tbody className="divide-y divide-[var(--ds-border)]">
               {matrix.map((row, i) => (
-                <tr key={row.module} className="hover:bg-white/[0.02] transition-colors group">
+                <tr key={row.module} className="hover:bg-[var(--ds-bg)] transition-colors group">
                   <td className="py-3.5 px-5">
                     <div className="flex items-start gap-2.5">
                       <div className="mt-0.5">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-white/[0.05] border border-white/[0.08] text-muted-foreground">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--ds-bg)] border border-[var(--ds-border)] text-muted-foreground">
                           {row.category}
                         </span>
                       </div>
@@ -350,7 +350,7 @@ export default function RolesPermissionsPage() {
                   <td className="py-3.5 px-4 text-center">
                     <span
                       title="Super Admin access is system-enforced and cannot be revoked"
-                      className="inline-flex items-center justify-center h-7 w-7 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 cursor-not-allowed shadow-sm"
+                      className="inline-flex items-center justify-center h-7 w-7 rounded-[4px] bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)] cursor-not-allowed"
                     >
                       <Check className="h-3.5 w-3.5" />
                     </span>
@@ -360,10 +360,10 @@ export default function RolesPermissionsPage() {
                   <td className="py-3.5 px-4 text-center">
                     <button
                       onClick={() => handleToggle(i, "admin")}
-                      className={`inline-flex items-center justify-center h-7 w-7 rounded-full transition-all duration-200 ${
+                      className={`inline-flex items-center justify-center h-7 w-7 rounded-[4px] transition-all duration-200 ${
                         row.admin
-                          ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-sm shadow-emerald-500/10 hover:bg-emerald-500/25 hover:scale-105"
-                          : "bg-white/[0.03] text-zinc-600 border border-white/[0.06] hover:border-white/20 hover:text-zinc-400 hover:scale-105"
+                          ? "bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)] hover:bg-[var(--ds-success-subtle)]"
+                          : "bg-[var(--ds-bg)] text-zinc-600 border border-[var(--ds-border)] hover:border-[var(--ds-border)] hover:text-zinc-400"
                       }`}
                       title={row.admin ? "Revoke Admin permission" : "Grant Admin permission"}
                     >
@@ -375,10 +375,10 @@ export default function RolesPermissionsPage() {
                   <td className="py-3.5 px-4 text-center">
                     <button
                       onClick={() => handleToggle(i, "counsellor")}
-                      className={`inline-flex items-center justify-center h-7 w-7 rounded-full transition-all duration-200 ${
+                      className={`inline-flex items-center justify-center h-7 w-7 rounded-[4px] transition-all duration-200 ${
                         row.counsellor
-                          ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-sm shadow-emerald-500/10 hover:bg-emerald-500/25 hover:scale-105"
-                          : "bg-white/[0.03] text-zinc-600 border border-white/[0.06] hover:border-white/20 hover:text-zinc-400 hover:scale-105"
+                          ? "bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)] hover:bg-[var(--ds-success-subtle)]"
+                          : "bg-[var(--ds-bg)] text-zinc-600 border border-[var(--ds-border)] hover:border-[var(--ds-border)] hover:text-zinc-400"
                       }`}
                       title={row.counsellor ? "Revoke Counsellor permission" : "Grant Counsellor permission"}
                     >
@@ -390,10 +390,10 @@ export default function RolesPermissionsPage() {
                   <td className="py-3.5 px-5 text-center">
                     <button
                       onClick={() => handleToggle(i, "staff")}
-                      className={`inline-flex items-center justify-center h-7 w-7 rounded-full transition-all duration-200 ${
+                      className={`inline-flex items-center justify-center h-7 w-7 rounded-[4px] transition-all duration-200 ${
                         row.staff
-                          ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-sm shadow-emerald-500/10 hover:bg-emerald-500/25 hover:scale-105"
-                          : "bg-white/[0.03] text-zinc-600 border border-white/[0.06] hover:border-white/20 hover:text-zinc-400 hover:scale-105"
+                          ? "bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)] hover:bg-[var(--ds-success-subtle)]"
+                          : "bg-[var(--ds-bg)] text-zinc-600 border border-[var(--ds-border)] hover:border-[var(--ds-border)] hover:text-zinc-400"
                       }`}
                       title={row.staff ? "Grant Staff permission" : "Revoke Staff permission"}
                     >

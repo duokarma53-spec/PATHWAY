@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { NativeSelect } from "@/components/ui/select"
 import {
   BarChart3,
   TrendingUp,
@@ -182,45 +183,45 @@ export function ReportsClientView() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[#F8F5F1]">
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--ds-text)]">
               Executive Analytics &amp; Reports
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full bg-orange-500/15 text-[#FF8A35] text-xs font-bold border border-orange-500/30 flex items-center gap-1">
+            <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] text-xs font-bold border border-[var(--ds-accent)] flex items-center gap-1">
               <Sparkles className="h-3 w-3" /> Real-time Sync
             </span>
           </div>
-          <p className="text-xs md:text-sm text-[#BDB0A4] mt-1">
+          <p className="text-xs md:text-sm text-[var(--ds-text-secondary)] mt-1">
             Analyze counselor conversions, admission success rates, monthly consultancy billings, and visa outcomes.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           {/* Date range selector */}
-          <select
+          <NativeSelect
             value={dateRange}
             onChange={(e) => setDateRange(e.target.value)}
-            className="h-9 rounded-xl border border-white/[0.08] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] font-semibold outline-none cursor-pointer"
+            className="h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-semibold outline-none cursor-pointer"
           >
-            <option value="Today" className="bg-[#1D1510]">Today</option>
-            <option value="This Week" className="bg-[#1D1510]">This Week</option>
-            <option value="This Month" className="bg-[#1D1510]">This Month</option>
-            <option value="This Quarter" className="bg-[#1D1510]">This Quarter</option>
-            <option value="This Year" className="bg-[#1D1510]">This Year</option>
-          </select>
+            <option value="Today" className="bg-[var(--ds-bg)]">Today</option>
+            <option value="This Week" className="bg-[var(--ds-bg)]">This Week</option>
+            <option value="This Month" className="bg-[var(--ds-bg)]">This Month</option>
+            <option value="This Quarter" className="bg-[var(--ds-bg)]">This Quarter</option>
+            <option value="This Year" className="bg-[var(--ds-bg)]">This Year</option>
+          </NativeSelect>
 
           <Button
             size="sm"
             variant="outline"
             onClick={() => handleExport("csv")}
-            className="text-xs rounded-xl border-white/[0.08] bg-[#15100D] hover:bg-[#1D1510] text-[#F8F5F1] h-9 px-3"
+            className="text-xs rounded-[8px] border-[var(--ds-border)] bg-[var(--ds-surface)] hover:bg-[var(--ds-bg)] text-[var(--ds-text)] h-9 px-3"
           >
-            <Download className="h-3.5 w-3.5 mr-1 text-orange-400" /> CSV
+            <Download className="h-3.5 w-3.5 mr-1 text-[var(--ds-accent)]" /> CSV
           </Button>
 
           <Button
             size="sm"
             onClick={() => handleExport("pdf")}
-            className="text-xs rounded-xl bg-gradient-to-r from-[#FF6B00] to-[#FF8A35] text-white font-semibold shadow-md shadow-orange-950/40 h-9 px-3.5"
+            className="text-xs rounded-[8px] bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white font-semibold h-9 px-3.5"
           >
             Export PDF
           </Button>
@@ -229,44 +230,44 @@ export function ReportsClientView() {
 
       {/* Top 4 Performance Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <div className="rounded-2xl border border-white/[0.08] bg-[#15100D]/85 p-4 backdrop-blur-md shadow-xl space-y-1">
-          <p className="text-[11px] text-[#897B70] uppercase font-semibold">Consultancy Conversion</p>
-          <p className="text-2xl font-bold text-emerald-400 mt-1">{metrics.conversionRate.toFixed(1)}%</p>
-          <p className="text-[11px] text-[#897B70]">Based on all captured leads</p>
+        <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4 space-y-1">
+          <p className="text-[11px] text-[var(--ds-text-secondary)] font-semibold">Consultancy Conversion</p>
+          <p className="text-2xl font-bold text-[var(--ds-success)] mt-1">{metrics.conversionRate.toFixed(1)}%</p>
+          <p className="text-[11px] text-[var(--ds-text-secondary)]">Based on all captured leads</p>
         </div>
 
-        <div className="rounded-2xl border border-orange-500/25 bg-orange-500/[0.07] p-4 backdrop-blur-md shadow-xl space-y-1">
-          <p className="text-[11px] text-[#FF8A35] uppercase font-semibold">University Offer Ratio</p>
-          <p className="text-2xl font-bold text-[#FF8A35] mt-1">{metrics.offerRatio.toFixed(1)}%</p>
-          <p className="text-[11px] text-orange-400/80">From total submissions</p>
+        <div className="rounded-[8px] border border-[var(--ds-accent)] bg-[var(--ds-accent-subtle)] p-4 space-y-1">
+          <p className="text-[11px] text-[var(--ds-accent)] font-semibold">University Offer Ratio</p>
+          <p className="text-2xl font-bold text-[var(--ds-accent)] mt-1">{metrics.offerRatio.toFixed(1)}%</p>
+          <p className="text-[11px] text-[var(--ds-accent)]/80">From total submissions</p>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#15100D]/85 p-4 backdrop-blur-md shadow-xl space-y-1">
-          <p className="text-[11px] text-[#897B70] uppercase font-semibold">Visa Success Rate</p>
-          <p className="text-2xl font-bold text-sky-400 mt-1">{metrics.visaSuccessRate.toFixed(1)}%</p>
-          <p className="text-[11px] text-[#897B70]">From completed visa filing</p>
+        <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4 space-y-1">
+          <p className="text-[11px] text-[var(--ds-text-secondary)] font-semibold">Visa Success Rate</p>
+          <p className="text-2xl font-bold text-[var(--ds-accent)] mt-1">{metrics.visaSuccessRate.toFixed(1)}%</p>
+          <p className="text-[11px] text-[var(--ds-text-secondary)]">From completed visa filing</p>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#15100D]/85 p-4 backdrop-blur-md shadow-xl space-y-1">
-          <p className="text-[11px] text-[#897B70] uppercase font-semibold">Total Net Billed</p>
-          <p className="text-2xl font-bold text-[#F8F5F1] mt-1">${metrics.totalRevenue.toLocaleString()}</p>
-          <p className="text-[11px] text-emerald-400">Real-time synced</p>
+        <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4 space-y-1">
+          <p className="text-[11px] text-[var(--ds-text-secondary)] font-semibold">Total Net Billed</p>
+          <p className="text-2xl font-bold text-[var(--ds-text)] mt-1">${metrics.totalRevenue.toLocaleString()}</p>
+          <p className="text-[11px] text-[var(--ds-success)]">Real-time synced</p>
         </div>
       </div>
 
       {/* Revenue Trajectory Chart */}
-      <div className="rounded-2xl border border-white/[0.08] bg-[#15100D]/85 p-5 backdrop-blur-md shadow-xl space-y-3">
+      <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-5 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 className="text-base font-bold text-[#F8F5F1]">Consultancy Revenue vs Target ($)</h3>
-            <p className="text-xs text-[#897B70]">Cumulative advisory retainers, application fees, and service charges.</p>
+            <h3 className="text-base font-bold text-[var(--ds-text)]">Consultancy Revenue vs Target ($)</h3>
+            <p className="text-xs text-[var(--ds-text-secondary)]">Cumulative advisory retainers, application fees, and service charges.</p>
           </div>
           <div className="flex items-center gap-4 text-xs font-medium">
-            <span className="flex items-center gap-1.5 text-[#F8F5F1]">
-              <span className="h-3 w-3 rounded-sm bg-[#FF6B00]" /> Achieved Revenue
+            <span className="flex items-center gap-1.5 text-[var(--ds-text)]">
+              <span className="h-3 w-3 rounded-sm bg-[var(--ds-accent)]" /> Achieved Revenue
             </span>
-            <span className="flex items-center gap-1.5 text-[#897B70]">
-              <span className="h-3 w-3 rounded-sm bg-[#BDB0A4]/30" /> Monthly Target
+            <span className="flex items-center gap-1.5 text-[var(--ds-text-secondary)]">
+              <span className="h-3 w-3 rounded-sm bg-[var(--ds-border)]" /> Monthly Target
             </span>
           </div>
         </div>
@@ -275,37 +276,37 @@ export function ReportsClientView() {
           {mounted ? (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={metrics.monthlyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.06)" />
-                <XAxis dataKey="month" stroke="#897B70" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis stroke="#897B70" fontSize={11} tickLine={false} axisLine={false} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#D5DBE1" />
+                <XAxis dataKey="month" stroke="#4F5B66" fontSize={11} tickLine={false} axisLine={false} />
+                <YAxis stroke="#4F5B66" fontSize={11} tickLine={false} axisLine={false} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: "#15100D",
-                    border: "1px solid rgba(255,255,255,0.12)",
+                    backgroundColor: "#FFFFFF",
+                    border: "1px solid #D5DBE1",
                     borderRadius: "12px",
-                    color: "#F8F5F1",
+                    color: "#1A1F24",
                     fontSize: "12px",
                     boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.5)"
                   }}
                 />
-                <Bar dataKey="revenue" name="Achieved Revenue" fill="#FF6B00" radius={[4, 4, 0, 0]} barSize={26} />
-                <Bar dataKey="target" name="Monthly Target" fill="rgba(189, 176, 164, 0.25)" radius={[4, 4, 0, 0]} barSize={26} />
+                <Bar dataKey="revenue" name="Achieved Revenue" fill="#0F6B66" radius={[4, 4, 0, 0]} barSize={26} />
+                <Bar dataKey="target" name="Monthly Target" fill="#D5DBE1" radius={[4, 4, 0, 0]} barSize={26} />
               </BarChart>
             </ResponsiveContainer>
           ) : (
-            <div className="h-full w-full rounded-xl bg-white/[0.02] animate-pulse" />
+            <div className="h-full w-full rounded-[8px] bg-[var(--ds-bg)] animate-pulse" />
           )}
         </div>
       </div>
 
       {/* Counsellor Workload & Performance Table */}
-      <div className="rounded-2xl border border-white/[0.08] bg-[#15100D]/85 backdrop-blur-md shadow-xl overflow-hidden">
-        <div className="p-5 border-b border-white/[0.08] flex items-center justify-between">
+      <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] overflow-hidden">
+        <div className="p-5 border-b border-[var(--ds-border)] flex items-center justify-between">
           <div>
-            <h3 className="text-base font-bold text-[#F8F5F1] flex items-center gap-2">
-              <Award className="h-4 w-4 text-[#FF6B00]" /> Counsellor Scorecard &amp; Attribution
+            <h3 className="text-base font-bold text-[var(--ds-text)] flex items-center gap-2">
+              <Award className="h-4 w-4 text-[var(--ds-accent)]" /> Counsellor Scorecard &amp; Attribution
             </h3>
-            <p className="text-xs text-[#897B70] mt-0.5">
+            <p className="text-xs text-[var(--ds-text-secondary)] mt-0.5">
               Individual conversion productivity, student allocations, and generated revenue.
             </p>
           </div>
@@ -314,7 +315,7 @@ export function ReportsClientView() {
         <div className="overflow-x-auto custom-scrollbar">
           <table className="w-full text-left border-collapse text-xs md:text-sm">
             <thead>
-              <tr className="border-b border-white/[0.08] bg-[#18120D] text-[#897B70] uppercase text-[11px] tracking-wider font-semibold">
+              <tr className="border-b border-[var(--ds-border)] bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] text-[11px] tracking-wider font-semibold">
                 <th className="py-3.5 px-4">Counsellor Name</th>
                 <th className="py-3.5 px-3">Assigned Leads</th>
                 <th className="py-3.5 px-3">Converted Students</th>
@@ -322,22 +323,22 @@ export function ReportsClientView() {
                 <th className="py-3.5 px-4 text-right">Attributed Revenue</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.06]">
+            <tbody className="divide-y divide-[var(--ds-border)]">
               {metrics.counsellorPerf.map((c) => (
-                <tr key={c.name} className="hover:bg-white/[0.02] transition-colors">
-                  <td className="py-3.5 px-4 font-bold text-[#F8F5F1]">
+                <tr key={c.name} className="hover:bg-[var(--ds-bg)] transition-colors">
+                  <td className="py-3.5 px-4 font-bold text-[var(--ds-text)]">
                     {c.name}
                   </td>
-                  <td className="py-3.5 px-3 text-[#BDB0A4]">
+                  <td className="py-3.5 px-3 text-[var(--ds-text-secondary)]">
                     {c.leads} inquiries
                   </td>
-                  <td className="py-3.5 px-3 font-semibold text-emerald-400">
+                  <td className="py-3.5 px-3 font-semibold text-[var(--ds-success)]">
                     {c.converted} enrolled
                   </td>
-                  <td className="py-3.5 px-3 font-bold text-[#F8F5F1]">
+                  <td className="py-3.5 px-3 font-bold text-[var(--ds-text)]">
                     {c.conversionRate}
                   </td>
-                  <td className="py-3.5 px-4 text-right font-bold text-orange-400 font-mono">
+                  <td className="py-3.5 px-4 text-right font-bold text-[var(--ds-accent)] tabular-nums">
                     {c.revenue}
                   </td>
                 </tr>

@@ -59,9 +59,9 @@ function PasswordVerifyGate({ onUnlock }: { onUnlock: () => void }) {
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[65vh] px-3 sm:px-4 w-full">
-      <div className="w-full max-w-sm sm:max-w-md p-5 sm:p-8 rounded-3xl bg-[#14100D]/95 border border-white/[0.08] backdrop-blur-2xl shadow-2xl flex flex-col items-center gap-5 sm:gap-6 relative overflow-hidden box-border">
+      <div className="w-full max-w-sm sm:max-w-md p-5 sm:p-8 rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] flex flex-col items-center gap-5 sm:gap-6 relative overflow-hidden box-border">
         <div className="flex flex-col items-center gap-3 text-center w-full">
-          <div className="h-14 w-14 sm:h-16 sm:w-16 rounded-2xl bg-[#271A12] border border-primary/30 flex items-center justify-center shadow-lg shadow-primary/10">
+          <div className="h-14 w-14 sm:h-16 sm:w-16 rounded-[8px] bg-[var(--ds-accent-subtle)] border border-primary/30 flex items-center justify-center">
             <Lock className="h-7 w-7 sm:h-8 sm:w-8 text-primary" />
           </div>
           <div className="px-1">
@@ -93,7 +93,7 @@ function PasswordVerifyGate({ onUnlock }: { onUnlock: () => void }) {
                   if (error) setError(null);
                 }}
                 placeholder="Enter your password"
-                className="pl-9 pr-10 h-11 rounded-xl text-xs bg-black/50 border-white/[0.12] text-foreground focus:border-primary/70"
+                className="pl-9 pr-10 h-11 rounded-[8px] text-xs bg-[var(--ds-bg)] border-[var(--ds-border)] text-foreground focus:border-primary/70"
               />
               <button
                 type="button"
@@ -115,7 +115,7 @@ function PasswordVerifyGate({ onUnlock }: { onUnlock: () => void }) {
 
           <Button
             type="submit"
-            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl h-11 text-xs shadow-lg shadow-primary/20 transition-all mt-1"
+            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-[8px] h-11 text-xs transition-all mt-1"
             disabled={isVerifying || !password}
           >
             {isVerifying ? "Verifying Credentials..." : "Unlock Security Settings"}
@@ -229,8 +229,8 @@ export function SettingsClientView() {
             <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">
               Account &amp; System Settings
             </h1>
-            <span className="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-semibold border border-emerald-500/25 inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="px-3 py-1 rounded-[4px] bg-[var(--ds-success-subtle)] text-[var(--ds-success)] text-xs font-semibold border border-[var(--ds-border)] inline-flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-[4px] bg-emerald-400 animate-pulse" />
               Clearance Granted
             </span>
           </div>
@@ -244,22 +244,22 @@ export function SettingsClientView() {
             variant="outline"
             size="sm"
             onClick={() => setUnlocked(false)}
-            className="rounded-xl border-white/10 hover:border-white/20 text-xs flex items-center gap-1.5 h-9 text-muted-foreground hover:text-foreground"
+            className="rounded-[8px] border-[var(--ds-border)] hover:border-[var(--ds-border)] text-xs flex items-center gap-1.5 h-9 text-muted-foreground hover:text-foreground"
             title="Lock settings clearance"
           >
             <Lock className="h-3.5 w-3.5 text-primary" /> Lock Clearance
           </Button>
 
           {/* Live Profile Badge */}
-          <div className="flex items-center gap-2.5 p-1.5 px-3 rounded-2xl bg-[#14100D]/90 border border-white/[0.08] shadow-sm">
-            <div className="h-8 w-8 rounded-xl bg-[#271A12] border border-primary/30 flex items-center justify-center font-bold text-xs text-primary shrink-0">
+          <div className="flex items-center gap-2.5 p-1.5 px-3 rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)]">
+            <div className="h-8 w-8 rounded-[8px] bg-[var(--ds-accent-subtle)] border border-primary/30 flex items-center justify-center font-bold text-xs text-primary shrink-0">
               {profile.name ? profile.name.slice(0, 2).toUpperCase() : "AD"}
             </div>
             <div className="flex flex-col min-w-0">
               <span className="text-xs font-bold text-foreground truncate max-w-[130px]">
                 {profile.name}
               </span>
-              <span className="text-[10px] text-primary font-semibold uppercase tracking-wider">
+              <span className="text-[10px] text-primary font-semibold">
                 {profile.role}
               </span>
             </div>
@@ -268,10 +268,10 @@ export function SettingsClientView() {
       </div>
 
       {/* Profile Form */}
-      <Card className="border-white/[0.08] bg-[#14100D]/85 backdrop-blur-xl shadow-xl overflow-hidden">
-        <CardHeader className="pb-4 border-b border-white/[0.08] bg-black/30">
+      <Card className="border-[var(--ds-border)] bg-[var(--ds-surface)] overflow-hidden">
+        <CardHeader className="pb-4 border-b border-[var(--ds-border)] bg-[var(--ds-bg)]">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-primary/10 border border-primary/20 text-primary">
+            <div className="p-2 rounded-[8px] bg-primary/10 border border-primary/20 text-primary">
               <User className="h-4 w-4" />
             </div>
             <div>
@@ -299,7 +299,7 @@ export function SettingsClientView() {
                     required
                     value={formState.name}
                     onChange={handleChange}
-                    className="pl-9 h-10 rounded-xl text-xs bg-black/40 border-white/[0.08] text-foreground focus:border-primary/50"
+                    className="pl-9 h-10 rounded-[8px] text-xs bg-[var(--ds-bg)] border-[var(--ds-border)] text-foreground focus:border-primary/50"
                     placeholder="e.g. Hatim Suttar"
                   />
                 </div>
@@ -318,7 +318,7 @@ export function SettingsClientView() {
                     required
                     value={formState.email}
                     onChange={handleChange}
-                    className="pl-9 h-10 rounded-xl text-xs bg-black/40 border-white/[0.08] text-foreground focus:border-primary/50"
+                    className="pl-9 h-10 rounded-[8px] text-xs bg-[var(--ds-bg)] border-[var(--ds-border)] text-foreground focus:border-primary/50"
                     placeholder="e.g. hatim@pathwayeducation.com"
                   />
                 </div>
@@ -339,7 +339,7 @@ export function SettingsClientView() {
                     readOnly
                     disabled
                     title="Administrative role is managed in the database"
-                    className="pl-9 h-10 rounded-xl text-xs bg-black/40 border-white/[0.08] text-muted-foreground cursor-not-allowed"
+                    className="pl-9 h-10 rounded-[8px] text-xs bg-[var(--ds-bg)] border-[var(--ds-border)] text-muted-foreground cursor-not-allowed"
                     placeholder="Owner"
                   />
                 </div>
@@ -356,7 +356,7 @@ export function SettingsClientView() {
                     name="phone"
                     value={formState.phone}
                     onChange={handleChange}
-                    className="pl-9 h-10 rounded-xl text-xs bg-black/40 border-white/[0.08] text-foreground focus:border-primary/50"
+                    className="pl-9 h-10 rounded-[8px] text-xs bg-[var(--ds-bg)] border-[var(--ds-border)] text-foreground focus:border-primary/50"
                     placeholder="e.g. +91 98765 43210"
                   />
                 </div>
@@ -373,18 +373,18 @@ export function SettingsClientView() {
                     name="company"
                     value={formState.company}
                     onChange={handleChange}
-                    className="pl-9 h-10 rounded-xl text-xs bg-black/40 border-white/[0.08] text-foreground focus:border-primary/50"
+                    className="pl-9 h-10 rounded-[8px] text-xs bg-[var(--ds-bg)] border-[var(--ds-border)] text-foreground focus:border-primary/50"
                     placeholder="e.g. Pathway Education Consultancy"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="pt-3 flex justify-end border-t border-white/[0.06]">
+            <div className="pt-3 flex justify-end border-t border-[var(--ds-border)]">
               <Button
                 type="submit"
                 disabled={isSaving}
-                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl text-xs px-5 h-10 shadow-md shadow-primary/20 flex items-center gap-2"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-[8px] text-xs px-5 h-10 flex items-center gap-2"
               >
                 <Save className="h-3.5 w-3.5" />
                 {isSaving ? "Saving Alterations..." : "Save Profile Alterations"}
@@ -395,10 +395,10 @@ export function SettingsClientView() {
       </Card>
 
       {/* Security & Password */}
-      <Card className="border-white/[0.08] bg-[#14100D]/85 backdrop-blur-xl shadow-xl overflow-hidden">
-        <CardHeader className="pb-4 border-b border-white/[0.08] bg-black/30">
+      <Card className="border-[var(--ds-border)] bg-[var(--ds-surface)] overflow-hidden">
+        <CardHeader className="pb-4 border-b border-[var(--ds-border)] bg-[var(--ds-bg)]">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
+            <div className="p-2 rounded-[8px] bg-[var(--ds-warning-subtle)] border border-[var(--ds-border)] text-[var(--ds-warning)]">
               <KeyRound className="h-4 w-4" />
             </div>
             <div>
@@ -426,7 +426,7 @@ export function SettingsClientView() {
                     onChange={(e) =>
                       setPasswordState({ ...passwordState, newPassword: e.target.value })
                     }
-                    className="h-10 rounded-xl text-xs bg-black/40 border-white/[0.08] text-foreground pr-10 focus:border-primary/50"
+                    className="h-10 rounded-[8px] text-xs bg-[var(--ds-bg)] border-[var(--ds-border)] text-foreground pr-10 focus:border-primary/50"
                     placeholder="Enter at least 6 characters"
                   />
                   <button
@@ -452,7 +452,7 @@ export function SettingsClientView() {
                     onChange={(e) =>
                       setPasswordState({ ...passwordState, confirmPassword: e.target.value })
                     }
-                    className="h-10 rounded-xl text-xs bg-black/40 border-white/[0.08] text-foreground pr-10 focus:border-primary/50"
+                    className="h-10 rounded-[8px] text-xs bg-[var(--ds-bg)] border-[var(--ds-border)] text-foreground pr-10 focus:border-primary/50"
                     placeholder="Re-enter new password"
                   />
                   <button
@@ -472,7 +472,7 @@ export function SettingsClientView() {
               <p
                 className={`text-xs font-semibold flex items-center gap-1.5 ${
                   passwordState.newPassword === passwordState.confirmPassword
-                    ? "text-emerald-400"
+                    ? "text-[var(--ds-success)]"
                     : "text-destructive"
                 }`}
               >
@@ -488,7 +488,7 @@ export function SettingsClientView() {
               </p>
             )}
 
-            <div className="pt-3 flex justify-end border-t border-white/[0.06]">
+            <div className="pt-3 flex justify-end border-t border-[var(--ds-border)]">
               <Button
                 type="submit"
                 disabled={
@@ -497,7 +497,7 @@ export function SettingsClientView() {
                   passwordState.newPassword !== passwordState.confirmPassword
                 }
                 variant="outline"
-                className="font-semibold rounded-xl text-xs px-5 h-10 border-white/10 hover:border-white/20 bg-white/[0.02] text-foreground hover:bg-white/[0.05]"
+                className="font-semibold rounded-[8px] text-xs px-5 h-10 border-[var(--ds-border)] hover:border-[var(--ds-border)] bg-[var(--ds-bg)] text-foreground hover:bg-[var(--ds-bg)]"
               >
                 {isSavingPassword ? "Updating Password in Supabase..." : "Update Password"}
               </Button>

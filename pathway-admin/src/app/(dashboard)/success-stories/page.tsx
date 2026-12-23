@@ -123,7 +123,7 @@ export default function SuccessStoriesPage() {
             Manage student success stories and testimonials synced to the public website.
           </p>
         </div>
-        <Button onClick={() => setShowModal(true)} size="sm" className="rounded-xl">
+        <Button onClick={() => setShowModal(true)} size="sm" className="rounded-[8px]">
           <Plus className="mr-2 h-4 w-4" /> Add Story
         </Button>
       </div>
@@ -137,7 +137,7 @@ export default function SuccessStoriesPage() {
           {loading ? (
             <div className="text-center p-8 text-xs text-muted-foreground">Loading stories from Supabase...</div>
           ) : stories.length === 0 ? (
-            <div className="text-center p-8 text-muted-foreground border border-dashed rounded-lg">
+            <div className="text-center p-8 text-muted-foreground border border-dashed rounded-[4px]">
               No success stories in Supabase yet. Click &ldquo;Add Story&rdquo; to publish one.
             </div>
           ) : (
@@ -214,7 +214,7 @@ export default function SuccessStoriesPage() {
                 rows={3}
                 value={quote}
                 onChange={(e) => setQuote(e.target.value)}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="w-full rounded-[4px] border border-input bg-background px-3 py-2 text-sm"
                 placeholder="Pathway made the admissions and visa journey effortless..."
               />
             </div>

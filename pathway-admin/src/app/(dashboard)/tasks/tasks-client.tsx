@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { NativeSelect } from "@/components/ui/select"
 import {
   CheckSquare,
   Search,
@@ -304,21 +305,21 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[#F8F5F1]">
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--ds-text)]">
               {defaultCategory ? "Client Follow-ups & Reminders" : "CRM Tasks & Action Items"}
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full bg-orange-500/15 text-[#FF8A35] text-xs font-bold border border-orange-500/30">
+            <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] text-xs font-bold border border-[var(--ds-accent)]">
               {tasks.length} Active Tasks
             </span>
           </div>
-          <p className="text-xs md:text-sm text-[#BDB0A4] mt-1">
+          <p className="text-xs md:text-sm text-[var(--ds-text-secondary)] mt-1">
             Follow-up reminders, document requests, application deadlines, and counsellor to-dos.
           </p>
         </div>
 
         <Button
           onClick={() => setShowAddModal(true)}
-          className="bg-gradient-to-r from-[#FF6B00] to-[#FF8A35] text-white font-semibold rounded-xl text-xs flex items-center gap-1.5 shadow-md shadow-orange-950/40 h-9 px-4"
+          className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white font-semibold rounded-[8px] text-xs flex items-center gap-1.5 h-9 px-4"
         >
           <Plus className="h-4 w-4" /> Create Task
         </Button>
@@ -326,45 +327,45 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
 
       {/* Metric Summary Ribbon */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-        <div className="rounded-2xl border border-white/[0.08] bg-[#15100D]/80 p-4 backdrop-blur-md">
-          <p className="text-[11px] text-[#897B70] uppercase font-semibold">Total Assigned</p>
-          <p className="text-2xl font-bold text-[#F8F5F1] mt-1">{tasks.length}</p>
-          <p className="text-[11px] text-[#897B70] mt-1">Across team</p>
+        <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4">
+          <p className="text-[11px] text-[var(--ds-text-secondary)] font-semibold">Total Assigned</p>
+          <p className="text-2xl font-bold text-[var(--ds-text)] mt-1">{tasks.length}</p>
+          <p className="text-[11px] text-[var(--ds-text-secondary)] mt-1">Across team</p>
         </div>
 
-        <div className={`rounded-2xl border p-4 backdrop-blur-md ${
+        <div className={`rounded-[8px] border p-4 ${
           overdueCount > 0
-            ? "border-rose-500/30 bg-rose-500/[0.08]"
-            : "border-white/[0.08] bg-[#15100D]/80"
+            ? "border-[var(--ds-danger)]/40 bg-[var(--ds-danger-subtle)]"
+            : "border-[var(--ds-border)] bg-[var(--ds-surface)]"
         }`}>
-          <p className="text-[11px] text-rose-400 uppercase font-semibold">Overdue</p>
-          <p className="text-2xl font-bold text-rose-400 mt-1">{overdueCount}</p>
-          <p className="text-[11px] text-rose-400/80 mt-1">Requires urgent action</p>
+          <p className="text-[11px] text-[var(--ds-danger)] font-semibold">Overdue</p>
+          <p className="text-2xl font-bold text-[var(--ds-danger)] mt-1">{overdueCount}</p>
+          <p className="text-[11px] text-[var(--ds-danger)] mt-1">Requires urgent action</p>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#15100D]/80 p-4 backdrop-blur-md">
-          <p className="text-[11px] text-[#897B70] uppercase font-semibold">Pending &amp; In-Flight</p>
-          <p className="text-2xl font-bold text-sky-400 mt-1">{pendingCount}</p>
-          <p className="text-[11px] text-[#897B70] mt-1">In progress</p>
+        <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4">
+          <p className="text-[11px] text-[var(--ds-text-secondary)] font-semibold">Pending &amp; In-Flight</p>
+          <p className="text-2xl font-bold text-[var(--ds-accent)] mt-1">{pendingCount}</p>
+          <p className="text-[11px] text-[var(--ds-text-secondary)] mt-1">In progress</p>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#15100D]/80 p-4 backdrop-blur-md">
-          <p className="text-[11px] text-[#897B70] uppercase font-semibold">Resolved / Done</p>
-          <p className="text-2xl font-bold text-emerald-400 mt-1">{completedCount}</p>
-          <p className="text-[11px] text-[#897B70] mt-1">Completed tasks</p>
+        <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4">
+          <p className="text-[11px] text-[var(--ds-text-secondary)] font-semibold">Resolved / Done</p>
+          <p className="text-2xl font-bold text-[var(--ds-success)] mt-1">{completedCount}</p>
+          <p className="text-[11px] text-[var(--ds-text-secondary)] mt-1">Completed tasks</p>
         </div>
       </div>
 
       {/* Overdue Alert Banner (if any) */}
       {overdueCount > 0 && (
-        <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-between gap-4 animate-in fade-in-50">
-          <div className="flex items-center gap-3 text-rose-400">
+        <div className="p-4 rounded-[8px] bg-[var(--ds-danger-subtle)] border border-[var(--ds-danger)]/40 flex items-center justify-between gap-4 animate-in fade-in-50">
+          <div className="flex items-center gap-3 text-[var(--ds-danger)]">
             <AlertTriangle className="h-5 w-5 shrink-0" />
             <div>
-              <p className="text-xs md:text-sm font-bold text-rose-300">
+              <p className="text-xs md:text-sm font-bold text-[var(--ds-danger)]">
                 {overdueCount} Overdue Follow-up Task{overdueCount > 1 ? "s" : ""} Require Immediate Attention
               </p>
-              <p className="text-[11px] text-rose-400/80 mt-0.5">
+              <p className="text-[11px] text-[var(--ds-danger)] mt-0.5">
                 Delaying follow-ups reduces student conversion probability. Prioritize overdue outreach first.
               </p>
             </div>
@@ -373,7 +374,7 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
             size="sm"
             variant="outline"
             onClick={() => setStatusFilter("Overdue")}
-            className="text-xs border-rose-500/40 text-rose-300 hover:bg-rose-500/20 rounded-xl shrink-0 h-8"
+            className="text-xs border-[var(--ds-danger)]/40 text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] rounded-[8px] shrink-0 h-8"
           >
             Show Overdue Only
           </Button>
@@ -381,65 +382,65 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
       )}
 
       {/* Filter and Search Bar */}
-      <div className="rounded-2xl border border-white/[0.08] bg-[#15100D]/85 p-4 backdrop-blur-md shadow-xl">
+      <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4">
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
           <div className="relative flex-1 w-full sm:min-w-[240px]">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#897B70]" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ds-text-secondary)]" />
             <input
               placeholder="Search tasks by title, lead name or student..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 h-9 rounded-xl bg-[#1D1510] border border-white/[0.08] text-xs text-[#F8F5F1] placeholder:text-[#897B70] outline-none focus:border-orange-500/50"
+              className="w-full pl-10 pr-4 h-9 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] text-xs text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] outline-none focus:border-[var(--ds-accent)]"
             />
           </div>
 
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
-            <select
+            <NativeSelect
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-9 w-full sm:w-auto truncate rounded-xl border border-white/[0.08] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] font-medium outline-none cursor-pointer"
+              className="h-9 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-medium outline-none cursor-pointer"
             >
-              <option value="ALL" className="bg-[#1D1510]">All Statuses</option>
-              <option value="Pending" className="bg-[#1D1510]">Pending</option>
-              <option value="In Progress" className="bg-[#1D1510]">In Progress</option>
-              <option value="Completed" className="bg-[#1D1510]">Completed</option>
-              <option value="Overdue" className="bg-[#1D1510]">Overdue</option>
-            </select>
+              <option value="ALL" className="bg-[var(--ds-bg)]">All Statuses</option>
+              <option value="Pending" className="bg-[var(--ds-bg)]">Pending</option>
+              <option value="In Progress" className="bg-[var(--ds-bg)]">In Progress</option>
+              <option value="Completed" className="bg-[var(--ds-bg)]">Completed</option>
+              <option value="Overdue" className="bg-[var(--ds-bg)]">Overdue</option>
+            </NativeSelect>
 
-            <select
+            <NativeSelect
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value)}
-              className="h-9 w-full sm:w-auto truncate rounded-xl border border-white/[0.08] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] font-medium outline-none cursor-pointer"
+              className="h-9 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-medium outline-none cursor-pointer"
             >
-              <option value="ALL" className="bg-[#1D1510]">All Priorities</option>
-              <option value="Urgent" className="bg-[#1D1510]">Urgent</option>
-              <option value="High" className="bg-[#1D1510]">High</option>
-              <option value="Medium" className="bg-[#1D1510]">Medium</option>
-              <option value="Low" className="bg-[#1D1510]">Low</option>
-            </select>
+              <option value="ALL" className="bg-[var(--ds-bg)]">All Priorities</option>
+              <option value="Urgent" className="bg-[var(--ds-bg)]">Urgent</option>
+              <option value="High" className="bg-[var(--ds-bg)]">High</option>
+              <option value="Medium" className="bg-[var(--ds-bg)]">Medium</option>
+              <option value="Low" className="bg-[var(--ds-bg)]">Low</option>
+            </NativeSelect>
 
-            <select
+            <NativeSelect
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="h-9 w-full sm:w-auto truncate rounded-xl border border-white/[0.08] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] font-medium outline-none cursor-pointer"
+              className="h-9 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-medium outline-none cursor-pointer"
             >
-              <option value="ALL" className="bg-[#1D1510]">All Categories</option>
-              <option value="ALL_FOLLOWUPS" className="bg-[#1D1510]">All Follow-ups</option>
+              <option value="ALL" className="bg-[var(--ds-bg)]">All Categories</option>
+              <option value="ALL_FOLLOWUPS" className="bg-[var(--ds-bg)]">All Follow-ups</option>
               {TASK_CATEGORIES.map((c) => (
-                <option key={c} value={c} className="bg-[#1D1510]">{c}</option>
+                <option key={c} value={c} className="bg-[var(--ds-bg)]">{c}</option>
               ))}
-            </select>
+            </NativeSelect>
 
-            <select
+            <NativeSelect
               value={staffFilter}
               onChange={(e) => setStaffFilter(e.target.value)}
-              className="h-9 w-full sm:w-auto truncate rounded-xl border border-white/[0.08] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] font-medium outline-none cursor-pointer"
+              className="h-9 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-medium outline-none cursor-pointer"
             >
-              <option value="ALL" className="bg-[#1D1510]">All Owners</option>
+              <option value="ALL" className="bg-[var(--ds-bg)]">All Owners</option>
               {owners.map((o) => (
-                <option key={o.id} value={o.name} className="bg-[#1D1510]">{o.name}</option>
+                <option key={o.id} value={o.name} className="bg-[var(--ds-bg)]">{o.name}</option>
               ))}
-            </select>
+            </NativeSelect>
 
             {(search || statusFilter !== "ALL" || priorityFilter !== "ALL" || staffFilter !== "ALL" || categoryFilter !== (defaultCategory || "ALL")) && (
               <Button
@@ -452,7 +453,7 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
                   setStaffFilter("ALL")
                   setCategoryFilter(defaultCategory || "ALL")
                 }}
-                className="col-span-2 sm:col-span-1 h-9 text-xs text-[#897B70] hover:text-[#F8F5F1] rounded-xl hover:bg-white/[0.06]"
+                className="col-span-2 sm:col-span-1 h-9 text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] rounded-[8px] hover:bg-[var(--ds-bg)]"
               >
                 Reset
               </Button>
@@ -464,10 +465,10 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
       {/* Task Cards List */}
       <div className="space-y-3">
         {filteredTasks.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-white/[0.1] bg-[#15100D]/50 p-12 text-center text-[#897B70]">
-            <CheckCircle2 className="h-10 w-10 mx-auto opacity-30 text-emerald-400 mb-2" />
-            <p className="text-sm font-bold text-[#F8F5F1]">No tasks found matching your filter criteria.</p>
-            <p className="text-xs text-[#897B70] mt-1">Try clearing filters or search terms.</p>
+          <div className="rounded-[8px] border border-dashed border-[var(--ds-border)] bg-[var(--ds-surface)] p-12 text-center text-[var(--ds-text-secondary)]">
+            <CheckCircle2 className="h-10 w-10 mx-auto opacity-30 text-[var(--ds-success)] mb-2" />
+            <p className="text-sm font-bold text-[var(--ds-text)]">No tasks found matching your filter criteria.</p>
+            <p className="text-xs text-[var(--ds-text-secondary)] mt-1">Try clearing filters or search terms.</p>
           </div>
         ) : (
           filteredTasks.map((t) => {
@@ -477,12 +478,12 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
             return (
               <div
                 key={t.id}
-                className={`rounded-2xl border transition-all duration-200 p-4.5 backdrop-blur-md shadow-lg ${
+                className={`rounded-[8px] border transition-all duration-200 p-4.5 ${
                   isOverdue
-                    ? "border-rose-500/35 bg-rose-500/[0.05] hover:border-rose-500/50"
+                    ? "border-[var(--ds-danger)]/40 bg-[var(--ds-danger-subtle)] hover:border-[var(--ds-danger)]/40"
                     : isCompleted
-                    ? "border-white/[0.04] bg-[#15100D]/50 opacity-70"
-                    : "border-white/[0.08] bg-[#15100D]/85 hover:border-orange-500/30 hover:bg-[#1D1510]"
+                    ? "border-[var(--ds-border)] bg-[var(--ds-surface)] opacity-70"
+                    : "border-[var(--ds-border)] bg-[var(--ds-surface)] hover:border-[var(--ds-accent)] hover:bg-[var(--ds-bg)]"
                 }`}
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -490,10 +491,10 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
                   <div className="flex items-start gap-3.5 flex-1 min-w-0">
                     <button
                       onClick={() => handleToggleTask(t.id)}
-                      className={`h-5 w-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                      className={`h-5 w-5 rounded-[4px] border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
                         isCompleted
                           ? "bg-emerald-500 border-emerald-500 text-white"
-                          : "border-white/[0.2] hover:border-orange-400 bg-[#1D1510]"
+                          : "border-[var(--ds-border)] hover:border-orange-400 bg-[var(--ds-bg)]"
                       }`}
                     >
                       {isCompleted && <CheckCircle2 className="h-4 w-4" />}
@@ -503,27 +504,27 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
                       <div className="flex flex-wrap items-center gap-2">
                         <span
                           className={`text-sm font-bold truncate ${
-                            isCompleted ? "line-through text-[#897B70]" : "text-[#F8F5F1]"
+                            isCompleted ? "line-through text-[var(--ds-text-secondary)]" : "text-[var(--ds-text)]"
                           }`}
                         >
                           {t.title}
                         </span>
                         <PriorityBadge priority={t.priority} />
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#1D1510] text-[#BDB0A4] border border-white/[0.08] font-medium">
+                        <span className="text-[10px] px-2 py-0.5 rounded-[4px] bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] border border-[var(--ds-border)] font-medium">
                           {t.category}
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-[#897B70]">
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--ds-text-secondary)]">
                         <span>
-                          Target: <strong className="text-[#F8F5F1]">{t.entityName}</strong> ({t.entityType})
+                          Target: <strong className="text-[var(--ds-text)]">{t.entityName}</strong> ({t.entityType})
                         </span>
                         <span>•</span>
-                        <span>Assigned to: <strong className="text-[#F8F5F1]">{t.assignedStaff}</strong></span>
+                        <span>Assigned to: <strong className="text-[var(--ds-text)]">{t.assignedStaff}</strong></span>
                         {t.notes && (
                           <>
                             <span>•</span>
-                            <span className="italic text-orange-400/90 truncate max-w-xs">&ldquo;{t.notes}&rdquo;</span>
+                            <span className="italic text-[var(--ds-accent)]/90 truncate max-w-xs">&ldquo;{t.notes}&rdquo;</span>
                           </>
                         )}
                       </div>
@@ -535,14 +536,14 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
                     <div className="text-right">
                       <div
                         className={`text-xs font-semibold flex items-center gap-1 ${
-                          isOverdue ? "text-rose-400 font-bold" : "text-[#897B70]"
+                          isOverdue ? "text-[var(--ds-danger)] font-bold" : "text-[var(--ds-text-secondary)]"
                         }`}
                       >
                         <Clock className="h-3.5 w-3.5" />
                         {new Date(t.dueDate).toLocaleDateString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                       </div>
                       {isOverdue && (
-                        <span className="text-[10px] uppercase font-bold tracking-wider text-rose-400">
+                        <span className="text-[10px] font-bold tracking-wider text-[var(--ds-danger)]">
                           OVERDUE
                         </span>
                       )}
@@ -552,7 +553,7 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
                       size="sm"
                       variant="outline"
                       onClick={() => handleToggleTask(t.id)}
-                      className="h-8 text-xs rounded-xl border-white/[0.08] bg-[#1D1510] hover:bg-[#271A12] text-[#F8F5F1]"
+                      className="h-8 text-xs rounded-[8px] border-[var(--ds-border)] bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text)]"
                     >
                       {isCompleted ? "Reopen" : "Done"}
                     </Button>
@@ -561,7 +562,7 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
                       size="sm"
                       variant="ghost"
                       onClick={() => handleDeleteTask(t.id, t.title)}
-                      className="h-8 w-8 p-0 text-[#897B70] hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition-colors"
+                      className="h-8 w-8 p-0 text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] rounded-[8px] transition-colors"
                       title="Delete Task"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -576,109 +577,109 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
 
       {/* Add Task Modal */}
       <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-        <DialogContent className="max-w-md bg-[#15100D] border border-white/[0.12] text-[#F8F5F1] rounded-2xl shadow-2xl">
+        <DialogContent className="max-w-md bg-[var(--ds-surface)] border border-[var(--ds-border)] text-[var(--ds-text)] rounded-[8px]">
           <form onSubmit={handleAddTaskSubmit}>
             <DialogHeader>
-              <DialogTitle className="text-[#F8F5F1] flex items-center gap-2 text-base font-bold">
-                <CheckSquare className="h-5 w-5 text-[#FF6B00]" /> Schedule Follow-up / Task
+              <DialogTitle className="text-[var(--ds-text)] flex items-center gap-2 text-base font-bold">
+                <CheckSquare className="h-5 w-5 text-[var(--ds-accent)]" /> Schedule Follow-up / Task
               </DialogTitle>
-              <DialogDescription className="text-xs text-[#897B70]">
+              <DialogDescription className="text-xs text-[var(--ds-text-secondary)]">
                 Assign actionable task to counsellor with reminder deadline.
               </DialogDescription>
             </DialogHeader>
 
             <div className="grid gap-3.5 py-4 text-xs">
               <div className="space-y-1.5">
-                <Label htmlFor="tTitle" className="text-xs font-semibold text-[#BDB0A4]">Task Title *</Label>
+                <Label htmlFor="tTitle" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Task Title *</Label>
                 <Input
                   id="tTitle"
                   required
                   placeholder="e.g. Call student to discuss unconditional offer"
                   value={newTask.title || ""}
                   onChange={(e) => setNewTask({ ...newTask, title: e.target.value })}
-                  className="bg-[#1D1510] border-white/[0.1] text-xs text-[#F8F5F1] rounded-xl h-9"
+                  className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs text-[var(--ds-text)] rounded-[8px] h-9"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="tDueDate" className="text-xs font-semibold text-[#BDB0A4]">Due Date &amp; Time *</Label>
+                <Label htmlFor="tDueDate" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Due Date &amp; Time *</Label>
                 <Input
                   id="tDueDate"
                   type="datetime-local"
                   required
                   value={newTask.dueDate || ""}
                   onChange={(e) => setNewTask({ ...newTask, dueDate: e.target.value })}
-                  className="font-mono bg-[#1D1510] border-white/[0.1] text-xs text-[#F8F5F1] rounded-xl h-9"
+                  className="tabular-nums bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs text-[var(--ds-text)] rounded-[8px] h-9"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="tCat" className="text-xs font-semibold text-[#BDB0A4]">Category</Label>
-                  <select
+                  <Label htmlFor="tCat" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Category</Label>
+                  <NativeSelect
                     id="tCat"
-                    className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] outline-none cursor-pointer"
+                    className="w-full h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] outline-none cursor-pointer"
                     value={newTask.category || "Call follow-up"}
                     onChange={(e) => setNewTask({ ...newTask, category: e.target.value as CRMTask["category"] })}
                   >
                     {TASK_CATEGORIES.map((c) => (
-                      <option key={c} value={c} className="bg-[#1D1510]">
+                      <option key={c} value={c} className="bg-[var(--ds-bg)]">
                         {c}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="tStaff" className="text-xs font-semibold text-[#BDB0A4]">Assigned To</Label>
-                  <select
+                  <Label htmlFor="tStaff" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Assigned To</Label>
+                  <NativeSelect
                     id="tStaff"
-                    className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] outline-none cursor-pointer"
+                    className="w-full h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] outline-none cursor-pointer"
                     value={newTask.assignedToId || owners[0]?.id || ""}
                     onChange={(e) => setNewTask({ ...newTask, assignedToId: e.target.value })}
                   >
                     {owners.length === 0 ? (
-                      <option value="" className="bg-[#1D1510]">Owner</option>
+                      <option value="" className="bg-[var(--ds-bg)]">Owner</option>
                     ) : (
                       owners.map((o) => (
-                        <option key={o.id} value={o.id} className="bg-[#1D1510]">
+                        <option key={o.id} value={o.id} className="bg-[var(--ds-bg)]">
                           {o.name}
                         </option>
                       ))
                     )}
-                  </select>
+                  </NativeSelect>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="tEntity" className="text-xs font-semibold text-[#BDB0A4]">Linked Student / Lead</Label>
-                  <select
+                  <Label htmlFor="tEntity" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Linked Student / Lead</Label>
+                  <NativeSelect
                     id="tEntity"
-                    className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] outline-none cursor-pointer"
+                    className="w-full h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] outline-none cursor-pointer"
                     value={newTask.linkedPerson || ""}
                     onChange={(e) => setNewTask({ ...newTask, linkedPerson: e.target.value })}
                   >
-                    <option value="" className="bg-[#1D1510]">None (General task)</option>
+                    <option value="" className="bg-[var(--ds-bg)]">None (General task)</option>
                     {people.map((p) => (
-                      <option key={p.value} value={p.value} className="bg-[#1D1510]">
+                      <option key={p.value} value={p.value} className="bg-[var(--ds-bg)]">
                         {p.label}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="tPriority" className="text-xs font-semibold text-[#BDB0A4]">Priority</Label>
-                  <select
+                  <Label htmlFor="tPriority" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Priority</Label>
+                  <NativeSelect
                     id="tPriority"
-                    className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] outline-none cursor-pointer"
+                    className="w-full h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] outline-none cursor-pointer"
                     value={newTask.priority || "Medium"}
                     onChange={(e) => setNewTask({ ...newTask, priority: e.target.value as CRMTask["priority"] })}
                   >
-                    <option value="High" className="bg-[#1D1510]">High</option>
-                    <option value="Urgent" className="bg-[#1D1510]">Urgent</option>
-                    <option value="Medium" className="bg-[#1D1510]">Medium</option>
-                    <option value="Low" className="bg-[#1D1510]">Low</option>
-                  </select>
+                    <option value="High" className="bg-[var(--ds-bg)]">High</option>
+                    <option value="Urgent" className="bg-[var(--ds-bg)]">Urgent</option>
+                    <option value="Medium" className="bg-[var(--ds-bg)]">Medium</option>
+                    <option value="Low" className="bg-[var(--ds-bg)]">Low</option>
+                  </NativeSelect>
                 </div>
               </div>
             </div>
@@ -688,13 +689,13 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
                 type="button"
                 variant="ghost"
                 onClick={() => setShowAddModal(false)}
-                className="text-xs text-[#897B70] hover:text-[#F8F5F1] rounded-xl"
+                className="text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] rounded-[8px]"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="bg-gradient-to-r from-[#FF6B00] to-[#FF8A35] text-white text-xs font-semibold rounded-xl shadow-md"
+                className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white text-xs font-semibold rounded-[8px]"
               >
                 Save Task
               </Button>

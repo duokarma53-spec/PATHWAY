@@ -104,7 +104,7 @@ export function LeadTrendChart() {
   }, [])
 
   if (!mounted) {
-    return <div className="h-[250px] w-full rounded-2xl bg-[#140E0A]/60 animate-pulse" />
+    return <div className="h-[250px] w-full rounded-[8px] bg-[var(--ds-bg)] animate-pulse" />
   }
 
   return (
@@ -112,9 +112,9 @@ export function LeadTrendChart() {
       {/* Floating Peak Callout Badge (Only shown when real leads exist) */}
       {totalLeadsCount > 0 && peakMonth && peakMonth.leads > 0 && (
         <div className="absolute right-[24%] top-1 z-10 hidden sm:flex flex-col items-center pointer-events-none animate-in fade-in duration-500">
-          <div className="px-3 py-1.5 rounded-xl bg-white text-zinc-950 shadow-2xl shadow-black/80 border border-white/40 flex items-center gap-2">
-            <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />
-            <span className="text-[11.5px] font-bold font-mono text-zinc-900">
+          <div className="px-3 py-1.5 rounded-[8px] bg-white text-zinc-950 border border-[var(--ds-border)] flex items-center gap-2">
+            <div className="h-2 w-2 rounded-[4px] bg-primary animate-pulse" />
+            <span className="text-[11.5px] font-bold tabular-nums text-zinc-900">
               Peak: {peakMonth.month} ({peakMonth.leads} Inquiries)
             </span>
           </div>
@@ -125,13 +125,13 @@ export function LeadTrendChart() {
       {/* Empty State Overlay when no lead records exist */}
       {totalLeadsCount === 0 && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center p-4">
-          <div className="liquid-glass-pill p-5 rounded-2xl border border-white/[0.08] text-center max-w-sm shadow-2xl space-y-2 backdrop-blur-md">
-            <div className="h-8 w-8 mx-auto rounded-xl bg-primary/15 border border-primary/30 flex items-center justify-center text-primary shadow-inner">
+          <div className="liquid-glass-pill p-5 rounded-[8px] border border-[var(--ds-border)] text-center max-w-sm space-y-2">
+            <div className="h-8 w-8 mx-auto rounded-[8px] bg-primary/15 border border-primary/30 flex items-center justify-center text-primary shadow-inner">
               <span className="text-base font-bold">↗</span>
             </div>
             <div>
-              <p className="text-xs font-bold text-[#F8F5F1]">No Inquiry Trajectory Yet</p>
-              <p className="text-[11px] text-[#897B70] leading-relaxed mt-0.5">
+              <p className="text-xs font-bold text-[var(--ds-text)]">No Inquiry Trajectory Yet</p>
+              <p className="text-[11px] text-[var(--ds-text-secondary)] leading-relaxed mt-0.5">
                 Real inquiry trajectory and enrolment conversions will chart automatically as prospective students are captured.
               </p>
             </div>
@@ -145,34 +145,34 @@ export function LeadTrendChart() {
             <defs>
               {/* Rich warm amber-orange liquid gradient */}
               <linearGradient id="heroOrangeGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#FF6B00" stopOpacity={0.65} />
-                <stop offset="30%" stopColor="#E05300" stopOpacity={0.35} />
-                <stop offset="70%" stopColor="#8A2B00" stopOpacity={0.12} />
-                <stop offset="100%" stopColor="#0D0704" stopOpacity={0.0} />
+                <stop offset="0%" stopColor="#0F6B66" stopOpacity={0.65} />
+                <stop offset="30%" stopColor="#0F6B66" stopOpacity={0.35} />
+                <stop offset="70%" stopColor="#0F6B66" stopOpacity={0.12} />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity={0.0} />
               </linearGradient>
 
               {/* Secondary Emerald Flow */}
               <linearGradient id="heroEmeraldGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#10B981" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="#10B981" stopOpacity={0.0} />
+                <stop offset="0%" stopColor="#1E7A45" stopOpacity={0.35} />
+                <stop offset="100%" stopColor="#1E7A45" stopOpacity={0.0} />
               </linearGradient>
             </defs>
 
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255, 255, 255, 0.04)" />
-            <XAxis dataKey="month" stroke="#7E7065" fontSize={11} tickLine={false} axisLine={false} dy={8} />
-            <YAxis stroke="#7E7065" fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} />
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#D5DBE1" />
+            <XAxis dataKey="month" stroke="#4F5B66" fontSize={11} tickLine={false} axisLine={false} dy={8} />
+            <YAxis stroke="#4F5B66" fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} />
 
             <Tooltip
               contentStyle={{
-                backgroundColor: "#16100B",
-                border: "1px solid rgba(255, 107, 0, 0.35)",
+                backgroundColor: "#FFFFFF",
+                border: "1px solid #D5DBE1",
                 borderRadius: "14px",
                 boxShadow: "0 16px 36px rgba(0, 0, 0, 0.8)",
-                color: "#F8F5F1",
+                color: "#1A1F24",
                 fontSize: "12px",
                 padding: "10px 14px",
               }}
-              labelStyle={{ color: "#F8F5F1", fontWeight: 700, marginBottom: "4px" }}
+              labelStyle={{ color: "#1A1F24", fontWeight: 700, marginBottom: "4px" }}
               itemStyle={{ padding: "2px 0" }}
             />
 
@@ -180,21 +180,21 @@ export function LeadTrendChart() {
               type="monotone"
               dataKey="leads"
               name="Inquiries"
-              stroke="#FF7A1A"
+              stroke="#0F6B66"
               strokeWidth={2.8}
               fillOpacity={1}
               fill="url(#heroOrangeGrad)"
-              activeDot={{ r: 6, fill: "#FF8A35", stroke: "#0D0A08", strokeWidth: 2.5 }}
+              activeDot={{ r: 6, fill: "#0F6B66", stroke: "#FFFFFF", strokeWidth: 2.5 }}
             />
             <Area
               type="monotone"
               dataKey="conversions"
               name="Enrolled"
-              stroke="#10B981"
+              stroke="#1E7A45"
               strokeWidth={2}
               fillOpacity={1}
               fill="url(#heroEmeraldGrad)"
-              activeDot={{ r: 4, fill: "#10B981", stroke: "#0D0A08", strokeWidth: 2 }}
+              activeDot={{ r: 4, fill: "#1E7A45", stroke: "#FFFFFF", strokeWidth: 2 }}
             />
           </AreaChart>
         </ResponsiveContainer>
@@ -202,21 +202,21 @@ export function LeadTrendChart() {
 
       {/* Scrubber Timeline Bar (Liquid Glass timeline matching Reference) */}
       <div className="pt-2 px-1">
-        <div className="relative h-1.5 w-full bg-white/[0.05] rounded-full overflow-hidden border border-white/[0.04]">
-          <div className={`absolute top-0 bottom-0 left-[35%] right-[20%] bg-gradient-to-r from-emerald-400 to-teal-400 rounded-full shadow-[0_0_8px_rgba(16,185,129,0.5)] ${totalLeadsCount === 0 ? "opacity-30" : "opacity-100"}`} />
+        <div className="relative h-1.5 w-full bg-[var(--ds-bg)] rounded-[4px] overflow-hidden border border-[var(--ds-border)]">
+          <div className={`absolute top-0 bottom-0 left-[35%] right-[20%] bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white rounded-[4px] ${totalLeadsCount === 0 ? "opacity-30" : "opacity-100"}`} />
         </div>
-        <div className="flex items-center justify-between pt-2.5 text-[11px] text-[#897B70] font-medium">
+        <div className="flex items-center justify-between pt-2.5 text-[11px] text-[var(--ds-text-secondary)] font-medium">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1.5 text-foreground">
-              <span className="h-2 w-2 rounded-full bg-primary" />
+              <span className="h-2 w-2 rounded-[4px] bg-primary" />
               Inquiries Pipeline
             </span>
             <span className="flex items-center gap-1.5 text-foreground">
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              <span className="h-2 w-2 rounded-[4px] bg-emerald-400" />
               Confirmed Enrolments
             </span>
           </div>
-          <span className="text-[10px] text-[#897B70] font-mono">
+          <span className="text-[10px] text-[var(--ds-text-secondary)] tabular-nums">
             {totalLeadsCount > 0 ? `${totalLeadsCount} Total Records` : "Live Sync Active"}
           </span>
         </div>
@@ -305,14 +305,14 @@ export function EnrolmentsBarChart() {
   }, [])
 
   if (!mounted) {
-    return <div className="h-[180px] w-full rounded-2xl bg-[#140E0A]/60 animate-pulse" />
+    return <div className="h-[180px] w-full rounded-[8px] bg-[var(--ds-bg)] animate-pulse" />
   }
 
   return (
     <div className="w-full relative">
       {totalEnrolments === 0 && (
         <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
-          <div className="liquid-glass-pill px-3 py-1.5 rounded-xl border border-white/[0.08] text-[11px] text-[#897B70] shadow-md backdrop-blur-sm">
+          <div className="liquid-glass-pill px-3 py-1.5 rounded-[8px] border border-[var(--ds-border)] text-[11px] text-[var(--ds-text-secondary)]">
             0 Confirmed Enrolments Logged
           </div>
         </div>
@@ -324,21 +324,21 @@ export function EnrolmentsBarChart() {
             <defs>
               {/* Vibrant glowing emerald bar for active peak */}
               <linearGradient id="emeraldActiveBar" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#34D399" />
-                <stop offset="100%" stopColor="#059669" />
+                <stop offset="0%" stopColor="#1E7A45" />
+                <stop offset="100%" stopColor="#1E7A45" />
               </linearGradient>
             </defs>
 
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255, 255, 255, 0.04)" />
-            <XAxis dataKey="month" stroke="#7E7065" fontSize={11} tickLine={false} axisLine={false} dy={6} />
-            <YAxis stroke="#7E7065" fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} />
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#D5DBE1" />
+            <XAxis dataKey="month" stroke="#4F5B66" fontSize={11} tickLine={false} axisLine={false} dy={6} />
+            <YAxis stroke="#4F5B66" fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} />
 
             <Tooltip
               contentStyle={{
-                backgroundColor: "#16100B",
-                border: "1px solid rgba(255, 255, 255, 0.1)",
+                backgroundColor: "#FFFFFF",
+                border: "1px solid #D5DBE1",
                 borderRadius: "12px",
-                color: "#F8F5F1",
+                color: "#1A1F24",
                 fontSize: "12px",
                 padding: "8px 12px",
               }}
@@ -353,8 +353,8 @@ export function EnrolmentsBarChart() {
               {barData.map((entry, index) => (
                 <Cell
                   key={`cell-${index}`}
-                  fill={entry.isHighlight && entry.value > 0 ? "url(#emeraldActiveBar)" : "#221913"}
-                  stroke={entry.isHighlight && entry.value > 0 ? "#34D399" : "rgba(255, 255, 255, 0.04)"}
+                  fill={entry.isHighlight && entry.value > 0 ? "url(#emeraldActiveBar)" : "#D5DBE1"}
+                  stroke={entry.isHighlight && entry.value > 0 ? "#1E7A45" : "#D5DBE1"}
                   strokeWidth={entry.isHighlight && entry.value > 0 ? 1 : 0.5}
                 />
               ))}
@@ -422,7 +422,7 @@ export function ConversionFunnel() {
         const calcPercent = (count: number) => (total > 0 ? Math.round((count / total) * 100) : 0)
 
         setStages([
-          { label: "1. Website Inquiries", count: total, percent: total > 0 ? 100 : 0, color: "bg-gradient-to-r from-orange-500 to-orange-400" },
+          { label: "1. Website Inquiries", count: total, percent: total > 0 ? 100 : 0, color: "bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white" },
           { label: "2. Contacted", count: contactedCount, percent: calcPercent(contactedCount), color: "bg-gradient-to-r from-amber-500 to-amber-400" },
           { label: "3. 1-on-1 Counselling", count: counsellingCount, percent: calcPercent(counsellingCount), color: "bg-gradient-to-r from-violet-500 to-violet-400" },
           { label: "4. Application Submitted", count: appCount, percent: calcPercent(appCount), color: "bg-gradient-to-r from-blue-500 to-blue-400" },
@@ -458,15 +458,15 @@ export function ConversionFunnel() {
       {stages.map((stage) => (
         <div key={stage.label} className="space-y-1">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-[#E8DED5] text-[11.5px] truncate pr-2">{stage.label}</span>
-            <span className="font-semibold text-[#897B70] shrink-0 text-right">
-              <span className="text-[#F8F5F1] font-mono">{stage.count}</span>{" "}
+            <span className="font-medium text-[var(--ds-text)] text-[11.5px] truncate pr-2">{stage.label}</span>
+            <span className="font-semibold text-[var(--ds-text-secondary)] shrink-0 text-right">
+              <span className="text-[var(--ds-text)] tabular-nums">{stage.count}</span>{" "}
               <span className="text-[11px] opacity-80">({stage.percent}%)</span>
             </span>
           </div>
-          <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden border border-white/[0.04]">
+          <div className="h-1.5 rounded-[4px] bg-[var(--ds-bg)] overflow-hidden border border-[var(--ds-border)]">
             <div
-              className={`h-full rounded-full transition-all duration-700 ${stage.color}`}
+              className={`h-full rounded-[4px] transition-all duration-700 ${stage.color}`}
               style={{ width: `${stage.percent}%` }}
             />
           </div>

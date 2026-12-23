@@ -27,7 +27,7 @@ export function MobileBottomNav() {
   return (
     <nav 
       aria-label="Mobile Navigation"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#120E0B]/95 backdrop-blur-2xl border-t border-white/[0.08] shadow-2xl transition-all duration-200"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--ds-surface)] border-t border-[var(--ds-border)] transition-all duration-200"
       style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
     >
       <div className="flex items-center justify-around px-2 py-1.5">
@@ -40,23 +40,23 @@ export function MobileBottomNav() {
               key={item.href}
               href={item.href}
               className={cn(
-                "relative flex flex-col items-center justify-center py-1 px-3 rounded-2xl transition-all duration-200 min-w-[56px]",
+                "relative flex flex-col items-center justify-center py-1 px-3 rounded-[8px] transition-all duration-200 min-w-[56px]",
                 isActive 
                   ? "text-primary font-semibold" 
-                  : "text-[#897B70] hover:text-[#BDB0A4]"
+                  : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-secondary)]"
               )}
             >
               <div className="relative">
                 <Icon className={cn("h-5 w-5 transition-transform duration-200", isActive && "scale-110 text-primary")} />
                 {item.badge && (
-                  <span className="absolute -top-1 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-primary text-white font-bold text-[9px] flex items-center justify-center shadow-xs">
+                  <span className="absolute -top-1 -right-2 min-w-[15px] h-[15px] px-1 rounded-[4px] bg-primary text-white font-bold text-[9px] flex items-center justify-center">
                     {item.badge}
                   </span>
                 )}
               </div>
               <span className="text-[10px] mt-0.5 tracking-tight">{item.label}</span>
               {isActive && (
-                <span className="absolute bottom-0 h-0.5 w-6 rounded-full bg-primary shadow-[0_0_8px_rgba(255,107,0,0.6)]" />
+                <span className="absolute bottom-0 h-0.5 w-6 rounded-[4px] bg-primary" />
               )}
             </Link>
           );
@@ -66,8 +66,8 @@ export function MobileBottomNav() {
         <button
           onClick={() => setIsOpen(!isOpen)}
           className={cn(
-            "relative flex flex-col items-center justify-center py-1 px-3 rounded-2xl transition-all duration-200 min-w-[56px]",
-            isOpen ? "text-primary font-semibold" : "text-[#897B70] hover:text-[#BDB0A4]"
+            "relative flex flex-col items-center justify-center py-1 px-3 rounded-[8px] transition-all duration-200 min-w-[56px]",
+            isOpen ? "text-primary font-semibold" : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text-secondary)]"
           )}
           aria-label="Open Full Navigation Menu"
         >

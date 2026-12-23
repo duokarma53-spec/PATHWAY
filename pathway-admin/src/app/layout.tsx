@@ -38,7 +38,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0D0A08",
+  themeColor: "#F6F7F8",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -52,9 +52,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark" style={{ colorScheme: "dark" }} suppressHydrationWarning>
+    <html lang="en" style={{ colorScheme: "light" }} suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground selection:bg-primary/30 selection:text-foreground`}
+        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-[var(--ds-bg)] text-[var(--ds-text)] tabular-nums selection:bg-[var(--ds-accent-subtle)] selection:text-[var(--ds-text)]`}
         suppressHydrationWarning
       >
         {children}

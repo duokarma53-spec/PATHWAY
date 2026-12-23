@@ -62,17 +62,17 @@ function SecurityReminderBanner({ onLogout }: { onLogout: () => void }) {
         "fixed bottom-20 left-1/2 -translate-x-1/2 z-[200]",
         "w-[calc(100vw-32px)] max-w-sm",
         "md:bottom-6 md:left-auto md:right-6 md:-translate-x-0",
-        "rounded-2xl bg-[#1D1510]/95 border border-primary/35",
-        "p-4 shadow-2xl backdrop-blur-2xl animate-in fade-in slide-in-from-bottom-4 duration-400"
+        "rounded-[8px] bg-[var(--ds-bg)] border border-primary/35",
+        "p-4 animate-in fade-in slide-in-from-bottom-4 duration-400"
       )}
     >
       <div className="flex items-start gap-3 mb-3">
-        <div className="h-8 w-8 rounded-full bg-primary/15 border border-primary/30 flex items-center justify-center shrink-0">
+        <div className="h-8 w-8 rounded-[4px] bg-primary/15 border border-primary/30 flex items-center justify-center shrink-0">
           <ShieldAlert className="h-4 w-4 text-primary" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-[13px] font-bold text-[#F8F5F1] leading-tight">Security Reminder</p>
-          <p className="text-[11.5px] text-[#BDB0A4] mt-0.5 leading-snug">
+          <p className="text-[13px] font-bold text-[var(--ds-text)] leading-tight">Security Reminder</p>
+          <p className="text-[11.5px] text-[var(--ds-text-secondary)] mt-0.5 leading-snug">
             You&apos;ve been logged in for <strong className="text-primary font-semibold">5 hours</strong>. For your account&apos;s security,
             please log out and sign back in.
           </p>
@@ -84,13 +84,13 @@ function SecurityReminderBanner({ onLogout }: { onLogout: () => void }) {
             localStorage.removeItem(SESSION_START_KEY)
             onLogout()
           }}
-          className="flex-1 py-2 rounded-xl bg-primary hover:bg-primary/90 active:scale-[0.98] text-white text-[12px] font-semibold shadow-sm transition-all"
+          className="flex-1 py-2 rounded-[8px] bg-primary hover:bg-primary/90 text-white text-[12px] font-semibold transition-all"
         >
           Logout Now
         </button>
         <button
           onClick={() => setDismissed(true)}
-          className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-[#BDB0A4] text-[12px] font-medium border border-white/[0.08] transition-colors"
+          className="px-4 py-2 rounded-[8px] bg-[var(--ds-bg)] hover:bg-white/[0.1] text-[var(--ds-text-secondary)] text-[12px] font-medium border border-[var(--ds-border)] transition-colors"
         >
           Later
         </button>
@@ -181,7 +181,7 @@ function NavContent({
           {navigationGroups.map((group) => (
             <div key={group.label} className="flex flex-col gap-0.5">
               {!collapsed && (
-                <span className="px-3 text-[9.5px] font-bold uppercase tracking-[0.24em] text-[#897B70] mb-1">
+                <span className="px-3 text-[9.5px] font-bold tracking-[0.24em] text-[var(--ds-text-secondary)] mb-1">
                   {group.label}
                 </span>
               )}
@@ -200,18 +200,18 @@ function NavContent({
                       "group relative flex items-center gap-3 transition-all duration-200",
                       collapsed
                         ? isActive
-                          ? "h-11 w-11 mx-auto rounded-2xl bg-gradient-to-br from-primary via-[#FF6B00] to-[#D45400] text-white shadow-lg shadow-primary/30 flex items-center justify-center scale-105"
-                          : "h-10 w-10 mx-auto rounded-xl text-[#897B70] hover:text-[#F8F5F1] hover:bg-white/[0.06] flex items-center justify-center"
+                          ? "h-11 w-11 mx-auto rounded-[8px] bg-[var(--ds-accent)] text-white flex items-center justify-center scale-105"
+                          : "h-10 w-10 mx-auto rounded-[8px] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)] flex items-center justify-center"
                         : isActive
-                          ? "text-[#F8F5F1] bg-gradient-to-r from-primary/20 to-primary/5 border-l-[3px] border-primary font-semibold shadow-[inset_0_1px_0_rgba(255,107,0,0.15)] rounded-xl px-3 py-2 text-[13px]"
-                          : "text-[#BDB0A4] hover:text-[#F8F5F1] hover:bg-white/[0.04] rounded-xl px-3 py-2 text-[13px]"
+                          ? "text-[var(--ds-text)] bg-[var(--ds-accent-subtle)] border-l-[3px] border-primary font-semibold rounded-[8px] px-3 py-2 text-[13px]"
+                          : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)] rounded-[8px] px-3 py-2 text-[13px]"
                     )}
                   >
                     <Icon
                       className={cn(
                         "transition-transform duration-200",
                         collapsed ? (isActive ? "h-5 w-5 text-white" : "h-[18px] w-[18px]") : "h-[16px] w-[16px] shrink-0",
-                        !collapsed && (isActive ? "text-primary" : "text-[#897B70] group-hover:text-[#F8F5F1]")
+                        !collapsed && (isActive ? "text-primary" : "text-[var(--ds-text-secondary)] group-hover:text-[var(--ds-text)]")
                       )}
                     />
 
@@ -224,7 +224,7 @@ function NavContent({
                     {!collapsed && item.badge && (
                       <span
                         className={cn(
-                          "relative z-10 px-1.5 py-0.5 text-[9.5px] font-semibold rounded-full",
+                          "relative z-10 px-1.5 py-0.5 text-[9.5px] font-semibold rounded-[4px]",
                           item.badge === "New" ? "badge-amber" : "badge-neutral"
                         )}
                       >
@@ -234,7 +234,7 @@ function NavContent({
 
                     {/* Tooltip on Collapsed Icon-Rail */}
                     {collapsed && (
-                      <div className="absolute left-full ml-3 px-2.5 py-1.5 rounded-lg bg-[#271A12] border border-white/[0.1] text-xs font-semibold text-[#F8F5F1] whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-150 shadow-xl z-50">
+                      <div className="absolute left-full ml-3 px-2.5 py-1.5 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] text-xs font-semibold text-[var(--ds-text)] whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-150 z-50">
                         {item.name}
                       </div>
                     )}
@@ -247,26 +247,26 @@ function NavContent({
       </div>
 
       {/* ── Pinned footer — dark, compact, refined ─────── */}
-      <div className="shrink-0 border-t border-white/[0.07] px-2.5 pt-2.5 pb-3 flex flex-col gap-1.5">
+      <div className="shrink-0 border-t border-[var(--ds-border)] px-2.5 pt-2.5 pb-3 flex flex-col gap-1.5">
         {/* Instagram Link — shown when expanded */}
         {!collapsed && (
           <a
             href="https://www.instagram.com/pathwayeduconsultancy?stkn=YnY3M2R0MzFwNzk="
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2.5 w-full rounded-xl px-2.5 py-2 text-[12px] font-medium text-[#BDB0A4] bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.08] hover:border-primary/40 transition-all duration-200 group"
+            className="flex items-center gap-2.5 w-full rounded-[8px] px-2.5 py-2 text-[12px] font-medium text-[var(--ds-text-secondary)] bg-[var(--ds-bg)] hover:bg-[var(--ds-bg)] border border-[var(--ds-border)] hover:border-primary/40 transition-all duration-200 group"
             title="Official Instagram (@pathwayeduconsultancy)"
           >
-            <InstagramIcon className="h-4 w-4 shrink-0 text-[#BDB0A4] group-hover:text-primary transition-colors" />
+            <InstagramIcon className="h-4 w-4 shrink-0 text-[var(--ds-text-secondary)] group-hover:text-primary transition-colors" />
             <div className="flex flex-col min-w-0 flex-1 leading-tight text-left">
-              <span className="font-semibold text-[#F8F5F1] text-[11.5px] group-hover:text-primary transition-colors">
+              <span className="font-semibold text-[var(--ds-text)] text-[11.5px] group-hover:text-primary transition-colors">
                 Instagram
               </span>
-              <span className="text-[9.5px] text-[#897B70] truncate">
+              <span className="text-[9.5px] text-[var(--ds-text-secondary)] truncate">
                 @pathwayeduconsultancy
               </span>
             </div>
-            <ExternalLink className="h-3 w-3 text-[#897B70] group-hover:text-primary shrink-0 transition-colors" />
+            <ExternalLink className="h-3 w-3 text-[var(--ds-text-secondary)] group-hover:text-primary shrink-0 transition-colors" />
           </a>
         )}
 
@@ -278,10 +278,10 @@ function NavContent({
           onClick={onLogout}
           title={collapsed ? "Logout" : undefined}
           className={cn(
-            "w-full flex items-center rounded-xl transition-colors duration-200",
+            "w-full flex items-center rounded-[8px] transition-colors duration-200",
             collapsed
-              ? "h-10 w-10 mx-auto justify-center text-[#897B70] hover:text-red-400 hover:bg-red-500/10"
-              : "px-2.5 py-2 text-[12.5px] font-medium text-[#BDB0A4] hover:text-red-400 hover:bg-red-500/10 justify-start"
+              ? "h-10 w-10 mx-auto justify-center text-[var(--ds-text-secondary)] hover:text-red-400 hover:bg-red-500/10"
+              : "px-2.5 py-2 text-[12.5px] font-medium text-[var(--ds-text-secondary)] hover:text-red-400 hover:bg-red-500/10 justify-start"
           )}
         >
           <LogOut className="h-4 w-4 shrink-0" />
@@ -326,17 +326,17 @@ export function Sidebar() {
         {/* Header Branding */}
         <div
           className={cn(
-            "flex h-[64px] shrink-0 items-center border-b border-white/[0.08]",
+            "flex h-[64px] shrink-0 items-center border-b border-[var(--ds-border)]",
             collapsed ? "justify-center px-3" : "px-4 gap-3"
           )}
         >
           <BrandLogo size="sm" withGlow />
           {!collapsed && (
             <div className="flex flex-col leading-tight select-none">
-              <span className="text-[14.5px] font-bold tracking-[0.08em] text-[#F8F5F1] uppercase">
+              <span className="text-[14.5px] font-bold tracking-[0.08em] text-[var(--ds-text)]">
                 Pathway
               </span>
-              <span className="text-[9px] font-medium tracking-[0.22em] text-[#897B70] uppercase">
+              <span className="text-[9px] font-medium tracking-[0.22em] text-[var(--ds-text-secondary)]">
                 Education CRM
               </span>
             </div>
@@ -345,7 +345,7 @@ export function Sidebar() {
 
         {/* Collapse Toggle Button */}
         <button
-          className="absolute -right-3 top-[20px] h-6 w-6 rounded-full border border-white/[0.12] bg-[#1D1510] hover:bg-[#271A12] text-[#BDB0A4] hover:text-[#F8F5F1] hover:border-primary/50 shadow-md transition-all flex items-center justify-center z-30"
+          className="absolute -right-3 top-[20px] h-6 w-6 rounded-[4px] border border-[var(--ds-border)] bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:border-primary/50 transition-all flex items-center justify-center z-30"
           onClick={() => setCollapsed(!collapsed)}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
@@ -362,7 +362,7 @@ export function Sidebar() {
       {/* ── Mobile Overlay ──────────────────────────── */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden animate-in fade-in duration-200"
+          className="fixed inset-0 z-40 bg-[var(--ds-bg)] md:hidden animate-in fade-in duration-200"
           onClick={() => setIsOpen(false)}
         />
       )}
@@ -370,21 +370,21 @@ export function Sidebar() {
       {/* ── Mobile Drawer ───────────────────────────── */}
       <div
         className={cn(
-          "fixed top-0 bottom-16 left-0 z-50 w-[280px] flex flex-col bg-[#120E0B]/98 backdrop-blur-2xl border-r border-white/[0.08]",
+          "fixed top-0 bottom-16 left-0 z-50 w-[280px] flex flex-col bg-[var(--ds-surface)] border-r border-[var(--ds-border)]",
           "transition-transform duration-300 ease-out",
-          "md:hidden shadow-2xl",
+          "md:hidden",
           isOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
         {/* Drawer Header */}
-        <div className="flex h-[64px] shrink-0 items-center justify-between px-4 border-b border-white/[0.08]">
+        <div className="flex h-[64px] shrink-0 items-center justify-between px-4 border-b border-[var(--ds-border)]">
           <div className="flex items-center gap-3">
             <BrandLogo size="sm" withGlow />
             <div className="flex flex-col leading-tight">
-              <span className="text-[14.5px] font-bold tracking-[0.08em] text-[#F8F5F1] uppercase">
+              <span className="text-[14.5px] font-bold tracking-[0.08em] text-[var(--ds-text)]">
                 Pathway
               </span>
-              <span className="text-[9px] font-medium tracking-[0.22em] text-[#897B70] uppercase">
+              <span className="text-[9px] font-medium tracking-[0.22em] text-[var(--ds-text-secondary)]">
                 Education CRM
               </span>
             </div>
@@ -392,7 +392,7 @@ export function Sidebar() {
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 rounded-full text-[#BDB0A4] hover:text-[#F8F5F1] hover:bg-white/[0.08] transition-colors"
+            className="h-8 w-8 rounded-[4px] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)] transition-colors"
             onClick={() => setIsOpen(false)}
             aria-label="Close menu"
           >

@@ -1,0 +1,75 @@
+:root {
+  /* Core palette (Light Theme — WCAG AA verified) */
+  --ds-bg: #F6F7F8;
+  --ds-surface: #FFFFFF;
+  --ds-surface-subtle: #F6F7F8;
+  --ds-text: #1A1F24;
+  --ds-text-secondary: #4F5B66;
+  --ds-border: #D5DBE1;
+  --ds-accent: #0F6B66;
+  --ds-accent-hover: #0C5753;
+  --ds-accent-subtle: #EBF5F4;
+  --ds-danger: #B42318;
+  --ds-danger-hover: #961D14;
+  --ds-danger-subtle: #FDF2F1;
+  --ds-warning: #93590C;
+  --ds-warning-subtle: #FBF4EB;
+  --ds-success: #1E7A45;
+  --ds-success-subtle: #EDF7F1;
+
+  /* Typography */
+  --ds-font-sans: var(--font-geist-sans, 'Inter'), 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ds-text-xs: 12px;
+  --ds-text-sm: 14px;
+  --ds-text-base: 16px;
+  --ds-text-lg: 20px;
+  --ds-text-xl: 24px;
+
+  /* Shape (4px controls, 8px surfaces) & 4px spacing grid */
+  --ds-radius-control: 4px;
+  --ds-radius-surface: 8px;
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-5: 20px;
+  --ds-space-6: 24px;
+  --ds-space-8: 32px;
+
+  /* Shadow — used ONLY on modals and menus */
+  --ds-shadow-overlay: 0 8px 24px rgba(26, 31, 36, 0.12), 0 2px 6px rgba(26, 31, 36, 0.06);
+
+  /* Semantic Shadcn/Tailwind HSL bridge */
+  --background: 210 14% 97%;           /* #F6F7F8 */
+  --surface: 0 0% 100%;                /* #FFFFFF */
+  --surface-raised: 0 0% 100%;         /* #FFFFFF */
+  --surface-elevated: 210 14% 97%;     /* #F6F7F8 */
+  --foreground: 210 17% 12%;           /* #1A1F24 */
+  --foreground-muted: 209 13% 35%;     /* #4F5B66 */
+  --foreground-faint: 209 13% 35%;     /* #4F5B66 */
+  --card: 0 0% 100%;                   /* #FFFFFF */
+  --card-foreground: 210 17% 12%;      /* #1A1F24 */
+  --popover: 0 0% 100%;                /* #FFFFFF */
+  --popover-foreground: 210 17% 12%;   /* #1A1F24 */
+  --primary: 177 75% 24%;              /* #0F6B66 */
+  --primary-foreground: 0 0% 100%;     /* #FFFFFF */
+  --secondary: 210 14% 97%;            /* #F6F7F8 */
+  --secondary-foreground: 210 17% 12%; /* #1A1F24 */
+  --muted: 210 14% 97%;                /* #F6F7F8 */
+  --muted-foreground: 209 13% 35%;     /* #4F5B66 */
+  --accent: 177 75% 24%;               /* #0F6B66 */
+  --accent-foreground: 0 0% 100%;      /* #FFFFFF */
+  --destructive: 4 76% 40%;            /* #B42318 */
+  --destructive-foreground: 0 0% 100%; /* #FFFFFF */
+  --border: 210 17% 86%;               /* #D5DBE1 */
+  --input: 210 17% 86%;                /* #D5DBE1 */
+  --ring: 177 75% 24%;                 /* #0F6B66 */
+  --radius: 4px;
+
+  /* Charts */
+  --chart-1: 177 75% 24%;              /* #0F6B66 */
+  --chart-2: 145 61% 30%;              /* #1E7A45 */
+  --chart-3: 34 85% 31%;               /* #93590C */
+  --chart-4: 4 76% 40%;                /* #B42318 */
+  --chart-5: 209 13% 35%;              /* #4F5B66 */
+}

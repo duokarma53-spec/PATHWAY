@@ -22,66 +22,53 @@ export function KPICard({
   trend,
   trendPositive = true,
   icon: Icon,
-  iconColor = "text-orange-400",
+  iconColor = "text-[var(--ds-accent)]",
   iconBg,
   className,
 }: KPICardProps) {
   return (
-    <Card
-      className={cn(
-        "relative overflow-hidden group border border-white/[0.08] bg-[#181310]/85 backdrop-blur-md rounded-2xl shadow-md shadow-black/30 hover:border-orange-500/30 hover:shadow-lg hover:shadow-orange-500/5 transition-all duration-300",
-        className
-      )}
-    >
-      {/* Subtle warm corner ambient glow */}
-      <div
-        className="pointer-events-none absolute -right-6 -top-6 w-24 h-24 rounded-full bg-orange-500/[0.03] blur-2xl group-hover:bg-orange-500/[0.08] group-hover:scale-125 transition-all duration-500"
-        aria-hidden="true"
-      />
-
-      <CardContent className="p-5 md:p-5.5 relative z-10">
+    <Card className={cn("rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)]", className)}>
+      <CardContent className="p-4 md:p-5">
         <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1.5 min-w-0">
-            <p className="text-[11px] font-semibold text-[#897B70] uppercase tracking-wider truncate">
+          <div className="space-y-1 min-w-0">
+            <p className="text-[12px] font-medium text-[var(--ds-text-secondary)] truncate">
               {title}
             </p>
-            <div className="text-2xl md:text-3xl font-bold tracking-tight text-[#F8F5F1] font-mono-numbers">
+            <div className="text-[24px] leading-8 font-semibold text-[var(--ds-text)] tabular-nums">
               {value}
             </div>
           </div>
           <div
             className={cn(
-              "h-10 w-10 md:h-11 md:w-11 rounded-xl flex items-center justify-center shrink-0 border border-white/[0.08] bg-white/[0.03] group-hover:border-orange-500/25 group-hover:bg-orange-500/5 transition-all duration-300 shadow-inner",
+              "h-9 w-9 rounded-[4px] flex items-center justify-center shrink-0 border border-[var(--ds-border)] bg-[var(--ds-bg)]",
               iconBg
             )}
           >
-            <Icon className={cn("h-5 w-5 transition-transform duration-300 group-hover:scale-105", iconColor)} />
+            <Icon className={cn("h-4 w-4", iconColor)} aria-hidden="true" />
           </div>
         </div>
 
         {(subtitle || trend) && (
-          <div className="flex items-center gap-2 mt-3.5 pt-3 border-t border-white/[0.06] text-xs">
+          <div className="flex items-center gap-2 mt-3 pt-3 border-t border-[var(--ds-border)] text-[12px]">
             {trend && (
               <span
                 className={cn(
-                  "inline-flex items-center font-medium px-1.5 py-0.5 rounded-md text-[11px] border shrink-0",
+                  "inline-flex items-center gap-1 font-medium px-2 py-0.5 rounded-[4px] border shrink-0 tabular-nums",
                   trendPositive
-                    ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/25"
-                    : "text-rose-400 bg-rose-500/10 border-rose-500/25"
+                    ? "text-[var(--ds-success)] bg-[var(--ds-success-subtle)] border-[var(--ds-border)]"
+                    : "text-[var(--ds-danger)] bg-[var(--ds-danger-subtle)] border-[var(--ds-border)]"
                 )}
               >
                 {trendPositive ? (
-                  <ArrowUpRight className="h-3.5 w-3.5 mr-0.5" />
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                 ) : (
-                  <ArrowDownRight className="h-3.5 w-3.5 mr-0.5" />
+                  <ArrowDownRight className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
                 {trend}
               </span>
             )}
             {subtitle && (
-              <span className="text-[#897B70] text-[11.5px] truncate leading-tight">
-                {subtitle}
-              </span>
+              <span className="text-[var(--ds-text-secondary)] truncate">{subtitle}</span>
             )}
           </div>
         )}

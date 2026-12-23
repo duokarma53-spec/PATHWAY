@@ -2,8 +2,7 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-export type InputProps = React.InputHTMLAttributes<HTMLInputElement>; //
-  
+export type InputProps = React.InputHTMLAttributes<HTMLInputElement>
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, ...props }, ref) => {
@@ -11,7 +10,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
       <input
         type={type}
         className={cn(
-          "flex h-10 w-full rounded-xl border border-white/10 bg-[#16110E]/80 px-3.5 py-2 text-sm text-[#F8F5F1] placeholder:text-[#897B70] shadow-inner transition-all duration-200 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-[#F8F5F1] focus-visible:outline-none focus-visible:border-orange-500/60 focus-visible:ring-2 focus-visible:ring-orange-500/20 disabled:cursor-not-allowed disabled:opacity-40 disabled:bg-[#120E0C]",
+          "flex h-9 w-full rounded-[4px] border border-[var(--ds-border)] bg-[var(--ds-surface)] px-3 py-1.5 text-[14px] text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] tabular-nums transition-colors file:border-0 file:bg-transparent file:text-[14px] file:font-medium file:text-[var(--ds-text)] focus-visible:outline-none focus-visible:border-[var(--ds-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)]/25 disabled:cursor-not-allowed disabled:bg-[var(--ds-bg)] disabled:text-[var(--ds-text-secondary)]",
           className
         )}
         ref={ref}
@@ -22,4 +21,22 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
 )
 Input.displayName = "Input"
 
-export { Input }
+export type TextareaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement>
+
+const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
+  ({ className, ...props }, ref) => {
+    return (
+      <textarea
+        className={cn(
+          "flex min-h-[84px] w-full rounded-[4px] border border-[var(--ds-border)] bg-[var(--ds-surface)] px-3 py-2 text-[14px] text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] tabular-nums transition-colors focus-visible:outline-none focus-visible:border-[var(--ds-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)]/25 disabled:cursor-not-allowed disabled:bg-[var(--ds-bg)] disabled:text-[var(--ds-text-secondary)]",
+          className
+        )}
+        ref={ref}
+        {...props}
+      />
+    )
+  }
+)
+Textarea.displayName = "Textarea"
+
+export { Input, Textarea }

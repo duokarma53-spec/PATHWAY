@@ -14,7 +14,7 @@ export function DashboardGreeting() {
   };
 
   return (
-    <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-[#F8F5F1]">
+    <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-[var(--ds-text)]">
       {getGreeting()}, {firstName}.
     </h1>
   );

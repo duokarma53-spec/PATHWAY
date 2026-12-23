@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { NativeSelect } from "@/components/ui/select"
 import {
   ArrowLeft,
   Mail,
@@ -588,8 +589,8 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 text-[#897B70] gap-3">
-        <Loader2 className="h-6 w-6 animate-spin text-[#FF8A35]" />
+      <div className="flex flex-col items-center justify-center py-24 text-[var(--ds-text-secondary)] gap-3">
+        <Loader2 className="h-6 w-6 animate-spin text-[var(--ds-accent)]" />
         <p className="text-xs">Loading live student profile from Supabase...</p>
       </div>
     )
@@ -598,9 +599,9 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
   if (notFound || !student) {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-center gap-3">
-        <h2 className="text-xl font-bold text-[#F8F5F1]">Student Not Found</h2>
-        <p className="text-xs text-[#897B70]">This student record does not exist in Supabase.</p>
-        <Button asChild variant="outline" size="sm" className="rounded-xl">
+        <h2 className="text-xl font-bold text-[var(--ds-text)]">Student Not Found</h2>
+        <p className="text-xs text-[var(--ds-text-secondary)]">This student record does not exist in Supabase.</p>
+        <Button asChild variant="outline" size="sm" className="rounded-[8px]">
           <Link href="/students">Back to Students</Link>
         </Button>
       </div>
@@ -627,17 +628,17 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
             variant="ghost"
             size="sm"
             asChild
-            className="rounded-xl bg-[#1D1510] hover:bg-[#271A12] text-[#F8F5F1] hover:text-[#FF6B00] border border-white/[0.08] text-xs h-8 px-3"
+            className="rounded-[8px] bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text)] hover:text-[var(--ds-accent)] border border-[var(--ds-border)] text-xs h-8 px-3"
           >
             <Link href="/students" className="flex items-center gap-1.5">
               <ArrowLeft className="h-3.5 w-3.5" /> Back to Students
             </Link>
           </Button>
-          <span className="text-[#897B70]/50">•</span>
-          <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-md bg-[#271A12] text-[#FF8A35] border border-orange-500/20">
+          <span className="text-[var(--ds-text-secondary)]">•</span>
+          <span className="text-xs tabular-nums font-semibold px-2 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-accent)]">
             {student.studentCode}
           </span>
-          <span className="text-xs text-[#897B70] hidden sm:inline">
+          <span className="text-xs text-[var(--ds-text-secondary)] hidden sm:inline">
             Enrolled since {student.createdAt}
           </span>
         </div>
@@ -646,42 +647,42 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
           variant="outline"
           size="sm"
           onClick={handleDeleteStudent}
-          className="border-rose-500/25 bg-rose-500/5 text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 rounded-xl text-xs h-8 px-3 flex items-center gap-1.5"
+          className="border-[var(--ds-danger)]/40 bg-[var(--ds-danger-subtle)] text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] hover:text-[var(--ds-danger)] rounded-[8px] text-xs h-8 px-3 flex items-center gap-1.5"
         >
           <Trash2 className="h-3.5 w-3.5" /> Delete Student
         </Button>
       </div>
 
       {/* Header Profile Card */}
-      <div className="relative rounded-2xl bg-[#15100D]/90 border border-white/[0.08] p-6 md:p-8 backdrop-blur-xl shadow-2xl overflow-hidden">
+      <div className="relative rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] p-6 md:p-8 overflow-hidden">
         <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="flex items-start md:items-center gap-5">
-            <div className="h-16 w-16 md:h-20 md:w-20 rounded-2xl bg-[#271A12] border-2 border-orange-500/30 flex items-center justify-center font-extrabold text-xl md:text-2xl text-[#FF8A35] shrink-0">
+            <div className="h-16 w-16 md:h-20 md:w-20 rounded-[8px] bg-[var(--ds-accent-subtle)] border-2 border-[var(--ds-accent)] flex items-center justify-center font-extrabold text-xl md:text-2xl text-[var(--ds-accent)] shrink-0">
               {student.avatar || student.name.slice(0, 2).toUpperCase()}
             </div>
 
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[#F8F5F1]">
+                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--ds-text)]">
                   {student.name}
                 </h1>
                 <StatusBadge status={student.status} />
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-400 border border-sky-500/30 flex items-center gap-1">
+                <span className="px-2.5 py-0.5 rounded-[4px] text-xs font-semibold bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-border)] flex items-center gap-1">
                   <ShieldCheck className="h-3 w-3" /> Visa: {student.visaStatus}
                 </span>
               </div>
 
-              <p className="text-xs md:text-sm text-[#BDB0A4] flex flex-wrap items-center gap-2">
-                <span>Target: <strong className="text-[#F8F5F1]">{student.course}</strong></span>
-                <span className="text-[#897B70]">•</span>
-                <span className="inline-flex items-center gap-1 text-[#F8F5F1]">
-                  <Globe className="h-3.5 w-3.5 text-orange-400" />
+              <p className="text-xs md:text-sm text-[var(--ds-text-secondary)] flex flex-wrap items-center gap-2">
+                <span>Target: <strong className="text-[var(--ds-text)]">{student.course}</strong></span>
+                <span className="text-[var(--ds-text-secondary)]">•</span>
+                <span className="inline-flex items-center gap-1 text-[var(--ds-text)]">
+                  <Globe className="h-3.5 w-3.5 text-[var(--ds-accent)]" />
                   {student.destination}
                 </span>
-                <span className="text-[#897B70]">•</span>
-                <span>Intake: <strong className="text-[#FF8A35]">{student.intake}</strong></span>
-                <span className="text-[#897B70]">•</span>
-                <span>Counsellor: <strong className="text-[#F8F5F1]">{student.counsellor}</strong></span>
+                <span className="text-[var(--ds-text-secondary)]">•</span>
+                <span>Intake: <strong className="text-[var(--ds-accent)]">{student.intake}</strong></span>
+                <span className="text-[var(--ds-text-secondary)]">•</span>
+                <span>Counsellor: <strong className="text-[var(--ds-text)]">{student.counsellor}</strong></span>
               </p>
             </div>
           </div>
@@ -691,15 +692,15 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
               <>
                 <a
                   href={`tel:${student.phone}`}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#1D1510] hover:bg-[#271A12] text-[#F8F5F1] border border-white/[0.08]"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] text-xs font-semibold bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text)] border border-[var(--ds-border)]"
                 >
-                  <Phone className="h-3.5 w-3.5 text-sky-400" /> Call
+                  <Phone className="h-3.5 w-3.5 text-[var(--ds-accent)]" /> Call
                 </a>
                 <a
                   href={`https://wa.me/${student.phone.replace(/[^0-9]/g, "")}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] text-xs font-semibold bg-[var(--ds-success-subtle)] hover:bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)]"
                 >
                   <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
                 </a>
@@ -708,34 +709,34 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
             {student.email && (
               <a
                 href={`mailto:${student.email}`}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#1D1510] hover:bg-[#271A12] text-[#F8F5F1] border border-white/[0.08]"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] text-xs font-semibold bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text)] border border-[var(--ds-border)]"
               >
-                <Mail className="h-3.5 w-3.5 text-amber-400" /> Email
+                <Mail className="h-3.5 w-3.5 text-[var(--ds-warning)]" /> Email
               </a>
             )}
           </div>
         </div>
 
-        <div className="mt-6 pt-5 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="mt-6 pt-5 border-t border-[var(--ds-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3 flex-1 max-w-md">
-            <span className="text-xs font-medium text-[#897B70] whitespace-nowrap">Documents Verified:</span>
-            <div className="flex-1 bg-[#1D1510] h-2.5 rounded-full overflow-hidden border border-white/[0.08]">
+            <span className="text-xs font-medium text-[var(--ds-text-secondary)] whitespace-nowrap">Documents Verified:</span>
+            <div className="flex-1 bg-[var(--ds-bg)] h-2.5 rounded-[4px] overflow-hidden border border-[var(--ds-border)]">
               <div
-                className="bg-emerald-400 h-full rounded-full transition-all duration-500"
+                className="bg-emerald-400 h-full rounded-[4px] transition-all duration-500"
                 style={{ width: `${student.documentProgress}%` }}
               />
             </div>
-            <span className="text-xs font-bold text-emerald-400 font-mono">{student.documentProgress}%</span>
+            <span className="text-xs font-bold text-[var(--ds-success)] tabular-nums">{student.documentProgress}%</span>
           </div>
 
           <div className="flex items-center gap-5 text-xs">
             <div>
-              <span className="text-[#897B70]">Total Paid: </span>
-              <strong className="text-[#F8F5F1]">₹{student.totalPaid.toLocaleString("en-IN")}</strong>
+              <span className="text-[var(--ds-text-secondary)]">Total Paid: </span>
+              <strong className="text-[var(--ds-text)]">₹{student.totalPaid.toLocaleString("en-IN")}</strong>
             </div>
             <div>
-              <span className="text-[#897B70]">Balance Due: </span>
-              <strong className={student.balanceDue > 0 ? "text-amber-400 font-bold" : "text-emerald-400"}>
+              <span className="text-[var(--ds-text-secondary)]">Balance Due: </span>
+              <strong className={student.balanceDue > 0 ? "text-[var(--ds-warning)] font-bold" : "text-[var(--ds-success)]"}>
                 ₹{student.balanceDue.toLocaleString("en-IN")}
               </strong>
             </div>
@@ -744,24 +745,24 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
       </div>
 
       {/* Tabs */}
-      <div className="border-b border-white/[0.08] flex items-center gap-1 overflow-x-auto custom-scrollbar pb-px">
+      <div className="border-b border-[var(--ds-border)] flex items-center gap-1 overflow-x-auto custom-scrollbar pb-px">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id as typeof activeTab)}
             className={`px-4 py-3 text-xs md:text-sm font-semibold rounded-t-xl transition-all border-b-2 flex items-center gap-2 whitespace-nowrap ${
               activeTab === tab.id
-                ? "border-orange-500 text-[#FF8A35] bg-[#271A12]/40"
-                : "border-transparent text-[#897B70] hover:text-[#F8F5F1] hover:bg-white/[0.02]"
+                ? "border-orange-500 text-[var(--ds-accent)] bg-[var(--ds-accent-subtle)]"
+                : "border-transparent text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)]"
             }`}
           >
             <span>{tab.label}</span>
             {tab.count !== null && (
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                className={`px-2 py-0.5 rounded-[4px] text-[10px] font-bold ${
                   activeTab === tab.id
-                    ? "bg-orange-500/20 text-[#FF8A35] border border-orange-500/30"
-                    : "bg-[#1D1510] text-[#897B70]"
+                    ? "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-accent)]"
+                    : "bg-[var(--ds-bg)] text-[var(--ds-text-secondary)]"
                 }`}
               >
                 {tab.count}
@@ -773,54 +774,54 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
       {activeTab === "overview" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="rounded-2xl bg-[#15100D]/85 border border-white/[0.08] shadow-xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#F8F5F1] flex items-center gap-2">
-                <Globe className="h-4 w-4 text-orange-400" /> Personal &amp; Identification
+          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] overflow-hidden">
+            <div className="px-6 py-4 border-b border-[var(--ds-border)] flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[var(--ds-text)] flex items-center gap-2">
+                <Globe className="h-4 w-4 text-[var(--ds-accent)]" /> Personal &amp; Identification
               </h3>
             </div>
             <div className="p-6 grid grid-cols-2 gap-5 text-xs md:text-sm">
               <div>
-                <p className="text-[#897B70] text-[11px] uppercase font-semibold">Passport Number</p>
-                <p className="font-semibold text-[#F8F5F1] font-mono">{student.passportNumber}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Passport Number</p>
+                <p className="font-semibold text-[var(--ds-text)] tabular-nums">{student.passportNumber}</p>
               </div>
               <div>
-                <p className="text-[#897B70] text-[11px] uppercase font-semibold">Date of Birth</p>
-                <p className="font-medium text-[#F8F5F1]">{student.dob}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Date of Birth</p>
+                <p className="font-medium text-[var(--ds-text)]">{student.dob}</p>
               </div>
               <div>
-                <p className="text-[#897B70] text-[11px] uppercase font-semibold">City &amp; Country</p>
-                <p className="font-medium text-[#F8F5F1]">{student.city}, {student.country}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">City &amp; Country</p>
+                <p className="font-medium text-[var(--ds-text)]">{student.city}, {student.country}</p>
               </div>
               <div>
-                <p className="text-[#897B70] text-[11px] uppercase font-semibold">Enrolled Since</p>
-                <p className="font-medium text-[#F8F5F1]">{student.createdAt}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Enrolled Since</p>
+                <p className="font-medium text-[var(--ds-text)]">{student.createdAt}</p>
               </div>
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#15100D]/85 border border-white/[0.08] shadow-xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#F8F5F1] flex items-center gap-2">
-                <GraduationCap className="h-4 w-4 text-emerald-400" /> Academic &amp; English Scores
+          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] overflow-hidden">
+            <div className="px-6 py-4 border-b border-[var(--ds-border)] flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[var(--ds-text)] flex items-center gap-2">
+                <GraduationCap className="h-4 w-4 text-[var(--ds-success)]" /> Academic &amp; English Scores
               </h3>
             </div>
             <div className="p-6 grid grid-cols-2 gap-5 text-xs md:text-sm">
               <div>
-                <p className="text-[#897B70] text-[11px] uppercase font-semibold">Qualification</p>
-                <p className="font-semibold text-[#F8F5F1]">{student.highestQualification}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Qualification</p>
+                <p className="font-semibold text-[var(--ds-text)]">{student.highestQualification}</p>
               </div>
               <div>
-                <p className="text-[#897B70] text-[11px] uppercase font-semibold">Institution</p>
-                <p className="font-medium text-[#F8F5F1]">{student.institution}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Institution</p>
+                <p className="font-medium text-[var(--ds-text)]">{student.institution}</p>
               </div>
               <div>
-                <p className="text-[#897B70] text-[11px] uppercase font-semibold">Score</p>
-                <p className="font-bold text-emerald-400">{student.gpaOrPercentage}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Score</p>
+                <p className="font-bold text-[var(--ds-success)]">{student.gpaOrPercentage}</p>
               </div>
               <div>
-                <p className="text-[#897B70] text-[11px] uppercase font-semibold">English Score</p>
-                <p className="font-bold text-[#FF8A35]">{student.englishScore}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">English Score</p>
+                <p className="font-bold text-[var(--ds-accent)]">{student.englishScore}</p>
               </div>
             </div>
           </div>
@@ -830,29 +831,29 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
       {activeTab === "applications" && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-[#F8F5F1]">University Applications ({studentApps.length})</h3>
-            <Button size="sm" asChild className="bg-gradient-to-r from-[#FF6B00] to-[#FF8A35] text-white text-xs rounded-xl">
+            <h3 className="text-base font-bold text-[var(--ds-text)]">University Applications ({studentApps.length})</h3>
+            <Button size="sm" asChild className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white text-xs rounded-[8px]">
               <Link href="/applications">View Pipeline</Link>
             </Button>
           </div>
           {studentApps.length === 0 ? (
-            <p className="text-xs text-[#897B70] py-8 text-center rounded-2xl border border-white/[0.08] bg-[#15100D]/60">
+            <p className="text-xs text-[var(--ds-text-secondary)] py-8 text-center rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)]">
               No university applications linked to this student yet.
             </p>
           ) : (
             <div className="grid gap-3">
               {studentApps.map((app) => (
-                <div key={app.id} className="rounded-2xl border border-white/[0.08] bg-[#15100D]/85 p-5 shadow-lg">
+                <div key={app.id} className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <h4 className="text-base font-bold text-[#F8F5F1]">{app.university}</h4>
+                        <h4 className="text-base font-bold text-[var(--ds-text)]">{app.university}</h4>
                         <StatusBadge status={app.status} />
                       </div>
-                      <p className="text-xs text-[#BDB0A4]">
-                        {app.course} • {app.country} • Intake: <strong className="text-orange-400">{app.intake}</strong>
+                      <p className="text-xs text-[var(--ds-text-secondary)]">
+                        {app.course} • {app.country} • Intake: <strong className="text-[var(--ds-accent)]">{app.intake}</strong>
                       </p>
-                      <p className="text-[11px] text-[#897B70] font-mono">
+                      <p className="text-[11px] text-[var(--ds-text-secondary)] tabular-nums">
                         Ref: {app.applicationCode} • Tuition: {app.fees} • Deadline: {app.deadline}
                       </p>
                     </div>
@@ -870,8 +871,8 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-bold text-[#F8F5F1]">Student Documents ({docs.length})</h3>
-              <p className="text-xs text-[#897B70]">Raw files live on your laptop SSD; metadata syncs across devices.</p>
+              <h3 className="text-base font-bold text-[var(--ds-text)]">Student Documents ({docs.length})</h3>
+              <p className="text-xs text-[var(--ds-text-secondary)]">Raw files live on your laptop SSD; metadata syncs across devices.</p>
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -882,9 +883,9 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                   setFulfillingDoc(null)
                   setShowDocModal(true)
                 }}
-                className="border-white/10 bg-[#1D1510] text-xs rounded-xl"
+                className="border-[var(--ds-border)] bg-[var(--ds-bg)] text-xs rounded-[8px]"
               >
-                <FilePlus2 className="h-3.5 w-3.5 mr-1.5 text-amber-400" /> Request Doc
+                <FilePlus2 className="h-3.5 w-3.5 mr-1.5 text-[var(--ds-warning)]" /> Request Doc
               </Button>
               {vaultStatus !== "unsupported" && (
                 <Button
@@ -894,7 +895,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                     setFulfillingDoc(null)
                     setShowDocModal(true)
                   }}
-                  className="bg-gradient-to-r from-[#FF6B00] to-[#FF8A35] text-white text-xs rounded-xl"
+                  className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white text-xs rounded-[8px]"
                 >
                   <Upload className="h-3.5 w-3.5 mr-1.5" /> Save to Local Vault
                 </Button>
@@ -903,7 +904,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
           </div>
 
           {docs.length === 0 ? (
-            <p className="text-xs text-[#897B70] py-8 text-center rounded-2xl border border-white/[0.08] bg-[#15100D]/60">
+            <p className="text-xs text-[var(--ds-text-secondary)] py-8 text-center rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)]">
               No documents uploaded or requested for {student.name} yet.
             </p>
           ) : (
@@ -911,32 +912,32 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
               {docs.map((doc) => {
                 const readable = canReadDocLocally(doc)
                 return (
-                  <div key={doc.id} className="rounded-2xl border border-white/[0.08] bg-[#15100D]/85 p-4 shadow-lg">
+                  <div key={doc.id} className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="h-10 w-10 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400 shrink-0">
+                        <div className="h-10 w-10 rounded-[8px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] flex items-center justify-center text-[var(--ds-accent)] shrink-0">
                           <FileText className="h-5 w-5" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-sm font-bold text-[#F8F5F1] truncate">{doc.fileName}</p>
-                          <p className="text-xs text-[#BDB0A4]">
+                          <p className="text-sm font-bold text-[var(--ds-text)] truncate">{doc.fileName}</p>
+                          <p className="text-xs text-[var(--ds-text-secondary)]">
                             {doc.category} • {doc.fileSize} • {doc.uploadDate}
                           </p>
                           <div className="flex flex-wrap items-center gap-2 mt-1">
                             {doc.storageMode === "requested" ? (
-                              <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                              <span className="text-[10px] px-2 py-0.5 rounded bg-[var(--ds-warning-subtle)] text-[var(--ds-warning)] border border-[var(--ds-border)]">
                                 Pending Local Upload
                               </span>
                             ) : readable ? (
-                              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)]">
                                 <HardDrive className="h-3 w-3" /> Ready on This Laptop
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-white/5 text-[#BDB0A4] border border-white/10">
-                                <Lock className="h-3 w-3 text-amber-400" /> {doc.vaultLabel || "Laptop Only"}
+                              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-white/5 text-[var(--ds-text-secondary)] border border-[var(--ds-border)]">
+                                <Lock className="h-3 w-3 text-[var(--ds-warning)]" /> {doc.vaultLabel || "Laptop Only"}
                               </span>
                             )}
-                            {doc.notes && <span className="text-[11px] text-orange-400 italic">{doc.notes}</span>}
+                            {doc.notes && <span className="text-[11px] text-[var(--ds-accent)] italic">{doc.notes}</span>}
                           </div>
                         </div>
                       </div>
@@ -952,7 +953,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                               setDocTitle(doc.documentType)
                               setShowDocModal(true)
                             }}
-                            className="h-8 text-xs bg-orange-500/20 text-orange-300 border border-orange-500/30 rounded-xl"
+                            className="h-8 text-xs bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-accent)] rounded-[8px]"
                           >
                             <Upload className="h-3.5 w-3.5 mr-1" /> Attach
                           </Button>
@@ -961,7 +962,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                             size="sm"
                             variant="ghost"
                             onClick={() => handleOpenPreview(doc)}
-                            className="h-8 text-xs text-[#BDB0A4] hover:text-[#F8F5F1]"
+                            className="h-8 text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)]"
                           >
                             <Eye className="h-3.5 w-3.5 mr-1" /> {readable ? "Open" : "Info"}
                           </Button>
@@ -971,7 +972,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                             size="sm"
                             variant="ghost"
                             onClick={() => handleDownloadLocal(doc)}
-                            className="h-8 w-8 p-0 text-sky-400"
+                            className="h-8 w-8 p-0 text-[var(--ds-accent)]"
                           >
                             <Download className="h-3.5 w-3.5" />
                           </Button>
@@ -980,7 +981,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                           <Button
                             size="sm"
                             onClick={() => handleVerifyDoc(doc)}
-                            className="h-8 text-xs bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl"
+                            className="h-8 text-xs bg-emerald-500 hover:bg-emerald-600 text-white rounded-[8px]"
                           >
                             Verify &amp; Approve
                           </Button>
@@ -989,7 +990,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                           size="sm"
                           variant="ghost"
                           onClick={() => handleDeleteDoc(doc)}
-                          className="h-8 w-8 p-0 text-[#897B70] hover:text-rose-400"
+                          className="h-8 w-8 p-0 text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
@@ -1005,23 +1006,23 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
       {activeTab === "tasks" && (
         <div className="space-y-4">
-          <h3 className="text-base font-bold text-[#F8F5F1]">Assigned Tasks &amp; Follow-ups</h3>
+          <h3 className="text-base font-bold text-[var(--ds-text)]">Assigned Tasks &amp; Follow-ups</h3>
           {tasks.length === 0 ? (
-            <p className="text-xs text-[#897B70] py-8 text-center rounded-2xl border border-white/[0.08] bg-[#15100D]/60">
+            <p className="text-xs text-[var(--ds-text-secondary)] py-8 text-center rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)]">
               No tasks assigned to this student yet.
             </p>
           ) : (
             <div className="space-y-2.5">
               {tasks.map((t) => (
-                <div key={t.id} className="rounded-2xl border border-white/[0.08] bg-[#15100D]/85 p-4 shadow-lg">
+                <div key={t.id} className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4">
                   <div className="flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
                       <button
                         onClick={() => handleToggleTask(t.id)}
-                        className={`h-5 w-5 rounded-md border flex items-center justify-center ${
+                        className={`h-5 w-5 rounded-[4px] border flex items-center justify-center ${
                           t.status === "Completed"
                             ? "bg-emerald-500 border-emerald-500 text-white"
-                            : "border-white/[0.2] bg-[#1D1510]"
+                            : "border-[var(--ds-border)] bg-[var(--ds-bg)]"
                         }`}
                       >
                         {t.status === "Completed" && <CheckCircle2 className="h-4 w-4" />}
@@ -1029,12 +1030,12 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                       <div>
                         <p
                           className={`text-sm font-semibold ${
-                            t.status === "Completed" ? "line-through text-[#897B70]" : "text-[#F8F5F1]"
+                            t.status === "Completed" ? "line-through text-[var(--ds-text-secondary)]" : "text-[var(--ds-text)]"
                           }`}
                         >
                           {t.title}
                         </p>
-                        <p className="text-xs text-[#897B70] mt-0.5">
+                        <p className="text-xs text-[var(--ds-text-secondary)] mt-0.5">
                           Due: {new Date(t.dueDate).toLocaleDateString()} • Assigned: {t.assignedStaff}
                         </p>
                       </div>
@@ -1050,21 +1051,21 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
       {activeTab === "appointments" && (
         <div className="space-y-4">
-          <h3 className="text-base font-bold text-[#F8F5F1]">Counselling Appointments</h3>
+          <h3 className="text-base font-bold text-[var(--ds-text)]">Counselling Appointments</h3>
           {studentAppts.length === 0 ? (
-            <p className="text-xs text-[#897B70] py-8 text-center rounded-2xl border border-white/[0.08] bg-[#15100D]/60">
+            <p className="text-xs text-[var(--ds-text-secondary)] py-8 text-center rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)]">
               No appointments scheduled for this student.
             </p>
           ) : (
             <div className="grid gap-3">
               {studentAppts.map((apt) => (
-                <div key={apt.id} className="rounded-2xl border border-white/[0.08] bg-[#15100D]/85 p-4 shadow-lg flex items-center justify-between">
+                <div key={apt.id} className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4 flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-bold text-[#F8F5F1]">{apt.type}</p>
-                    <p className="text-xs text-[#BDB0A4] mt-0.5">
+                    <p className="text-sm font-bold text-[var(--ds-text)]">{apt.type}</p>
+                    <p className="text-xs text-[var(--ds-text-secondary)] mt-0.5">
                       {apt.date} at {apt.time} ({apt.mode}) with {apt.counsellor}
                     </p>
-                    {apt.notes && <p className="text-[11px] text-[#897B70] italic mt-0.5">&ldquo;{apt.notes}&rdquo;</p>}
+                    {apt.notes && <p className="text-[11px] text-[var(--ds-text-secondary)] italic mt-0.5">&ldquo;{apt.notes}&rdquo;</p>}
                   </div>
                   <StatusBadge status={apt.status} />
                 </div>
@@ -1082,10 +1083,10 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
               onChange={(e) => setNewNote(e.target.value)}
               placeholder="Write a confidential note on this student profile..."
               rows={3}
-              className="w-full rounded-xl border border-white/[0.1] bg-[#1D1510] p-3 text-xs text-[#F8F5F1] placeholder:text-[#897B70] outline-none focus:border-orange-500/50"
+              className="w-full rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] p-3 text-xs text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] outline-none focus:border-[var(--ds-accent)]"
             />
             <div className="flex justify-end">
-              <Button type="submit" size="sm" className="bg-gradient-to-r from-[#FF6B00] to-[#FF8A35] text-white text-xs rounded-xl">
+              <Button type="submit" size="sm" className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white text-xs rounded-[8px]">
                 <Send className="h-3.5 w-3.5 mr-1.5" /> Post Note
               </Button>
             </div>
@@ -1093,12 +1094,12 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
           <div className="space-y-3 pt-2">
             {notes.map((n) => (
-              <div key={n.id} className="rounded-2xl border border-white/[0.08] bg-[#15100D]/85 p-4 shadow-lg space-y-1">
+              <div key={n.id} className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4 space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#F8F5F1]">{n.author} ({n.role})</span>
-                  <span className="text-[10px] text-[#897B70]">{n.timestamp}</span>
+                  <span className="text-xs font-bold text-[var(--ds-text)]">{n.author} ({n.role})</span>
+                  <span className="text-[10px] text-[var(--ds-text-secondary)]">{n.timestamp}</span>
                 </div>
-                <p className="text-xs text-[#BDB0A4] whitespace-pre-wrap leading-relaxed">{n.content}</p>
+                <p className="text-xs text-[var(--ds-text-secondary)] whitespace-pre-wrap leading-relaxed">{n.content}</p>
               </div>
             ))}
           </div>
@@ -1107,29 +1108,29 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
       {activeTab === "payments" && (
         <div className="space-y-4">
-          <h3 className="text-base font-bold text-[#F8F5F1]">Invoices &amp; Payment Records</h3>
+          <h3 className="text-base font-bold text-[var(--ds-text)]">Invoices &amp; Payment Records</h3>
           {studentPayments.length === 0 ? (
-            <p className="text-xs text-[#897B70] py-8 text-center rounded-2xl border border-white/[0.08] bg-[#15100D]/60">
+            <p className="text-xs text-[var(--ds-text-secondary)] py-8 text-center rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)]">
               No payment records for this student yet.
             </p>
           ) : (
             <div className="grid gap-3">
               {studentPayments.map((p) => (
-                <div key={p.id} className="rounded-2xl border border-white/[0.08] bg-[#15100D]/85 p-4 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div key={p.id} className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs text-orange-400 font-semibold">{p.invoiceRef}</span>
+                      <span className="tabular-nums text-xs text-[var(--ds-accent)] font-semibold">{p.invoiceRef}</span>
                       <StatusBadge status={p.status} />
                     </div>
-                    <p className="text-sm font-bold text-[#F8F5F1]">{p.service}</p>
-                    <p className="text-xs text-[#897B70]">Paid via {p.method} on {p.paymentDate}</p>
+                    <p className="text-sm font-bold text-[var(--ds-text)]">{p.service}</p>
+                    <p className="text-xs text-[var(--ds-text-secondary)]">Paid via {p.method} on {p.paymentDate}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-base font-bold text-[#F8F5F1]">
+                    <p className="text-base font-bold text-[var(--ds-text)]">
                       ₹{p.amountPaid.toLocaleString("en-IN")} / ₹{p.amount.toLocaleString("en-IN")}
                     </p>
                     {p.remaining > 0 && (
-                      <p className="text-xs text-amber-400 font-semibold">
+                      <p className="text-xs text-[var(--ds-warning)] font-semibold">
                         ₹{p.remaining.toLocaleString("en-IN")} remaining
                       </p>
                     )}
@@ -1143,21 +1144,21 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
       {activeTab === "activity" && (
         <div className="space-y-4">
-          <h3 className="text-base font-bold text-[#F8F5F1]">Audit Activity History</h3>
+          <h3 className="text-base font-bold text-[var(--ds-text)]">Audit Activity History</h3>
           {activityLogs.length === 0 ? (
-            <p className="text-xs text-[#897B70] py-8 text-center rounded-2xl border border-white/[0.08] bg-[#15100D]/60">
+            <p className="text-xs text-[var(--ds-text-secondary)] py-8 text-center rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)]">
               No activity logs recorded yet.
             </p>
           ) : (
             <div className="space-y-3">
               {activityLogs.map((log) => (
-                <div key={log.id} className="flex items-start gap-3 p-3.5 rounded-xl bg-[#15100D]/85 border border-white/[0.08] text-xs">
-                  <Clock className="h-4 w-4 text-[#897B70] mt-0.5 shrink-0" />
+                <div key={log.id} className="flex items-start gap-3 p-3.5 rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] text-xs">
+                  <Clock className="h-4 w-4 text-[var(--ds-text-secondary)] mt-0.5 shrink-0" />
                   <div className="flex-1">
-                    <p className="text-[#BDB0A4]">
-                      <strong className="text-orange-400">{log.actor}</strong> {log.action}
+                    <p className="text-[var(--ds-text-secondary)]">
+                      <strong className="text-[var(--ds-accent)]">{log.actor}</strong> {log.action}
                     </p>
-                    <span className="text-[10px] text-[#897B70]">{log.timestamp}</span>
+                    <span className="text-[10px] text-[var(--ds-text-secondary)]">{log.timestamp}</span>
                   </div>
                 </div>
               ))}
@@ -1168,12 +1169,12 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
       {/* Upload / Request Doc Dialog */}
       <Dialog open={showDocModal} onOpenChange={setShowDocModal}>
-        <DialogContent className="sm:max-w-[460px] bg-[#15100D] border border-white/[0.12] text-[#F8F5F1] rounded-2xl">
+        <DialogContent className="sm:max-w-[460px] bg-[var(--ds-surface)] border border-[var(--ds-border)] text-[var(--ds-text)] rounded-[8px]">
           <DialogHeader>
             <DialogTitle className="text-base font-bold">
               {docModalMode === "upload" ? "Save File to Local Vault" : "Request Document"}
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#897B70]">
+            <DialogDescription className="text-xs text-[var(--ds-text-secondary)]">
               {docModalMode === "upload"
                 ? "File is stored on your laptop SSD folder. Metadata syncs to Supabase."
                 : "Creates a checklist request visible on all devices."}
@@ -1182,11 +1183,11 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
           <form onSubmit={handleDocModalSubmit} className="space-y-3.5 py-2">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs text-[#BDB0A4]">Category</Label>
-                <select
+                <Label className="text-xs text-[var(--ds-text-secondary)]">Category</Label>
+                <NativeSelect
                   value={docCategory}
                   onChange={(e) => setDocCategory(e.target.value as StudentDocument["category"])}
-                  className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-2.5 text-xs text-[#F8F5F1]"
+                  className="w-full h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-2.5 text-xs text-[var(--ds-text)]"
                 >
                   <option value="Passport">Passport</option>
                   <option value="Academic transcripts">Academic transcripts</option>
@@ -1195,45 +1196,45 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                   <option value="SOP">SOP / LOR</option>
                   <option value="Visa documents">Visa documents</option>
                   <option value="Other">Other</option>
-                </select>
+                </NativeSelect>
               </div>
               <div className="space-y-1">
-                <Label className="text-xs text-[#BDB0A4]">Expiry Date</Label>
+                <Label className="text-xs text-[var(--ds-text-secondary)]">Expiry Date</Label>
                 <Input
                   type="date"
                   value={docExpiry}
                   onChange={(e) => setDocExpiry(e.target.value)}
-                  className="bg-[#1D1510] border-white/[0.1] text-xs h-9 rounded-xl"
+                  className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs h-9 rounded-[8px]"
                 />
               </div>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-[#BDB0A4]">Document Title</Label>
+              <Label className="text-xs text-[var(--ds-text-secondary)]">Document Title</Label>
               <Input
                 value={docTitle}
                 onChange={(e) => setDocTitle(e.target.value)}
                 placeholder="e.g. Passport Front & Back"
-                className="bg-[#1D1510] border-white/[0.1] text-xs h-9 rounded-xl"
+                className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs h-9 rounded-[8px]"
               />
             </div>
             {docModalMode === "upload" && (
               <div className="space-y-1">
-                <Label className="text-xs text-[#BDB0A4]">File</Label>
+                <Label className="text-xs text-[var(--ds-text-secondary)]">File</Label>
                 <Input
                   type="file"
                   required
                   onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                  className="bg-[#1D1510] border-white/[0.1] text-xs h-10 pt-2 rounded-xl"
+                  className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs h-10 pt-2 rounded-[8px]"
                 />
               </div>
             )}
             <div className="space-y-1">
-              <Label className="text-xs text-[#BDB0A4]">Notes</Label>
+              <Label className="text-xs text-[var(--ds-text-secondary)]">Notes</Label>
               <Input
                 value={docNotes}
                 onChange={(e) => setDocNotes(e.target.value)}
                 placeholder="Optional verification notes"
-                className="bg-[#1D1510] border-white/[0.1] text-xs h-9 rounded-xl"
+                className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs h-9 rounded-[8px]"
               />
             </div>
             <DialogFooter>
@@ -1243,7 +1244,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
               <Button
                 type="submit"
                 disabled={submittingDoc}
-                className="bg-gradient-to-r from-[#FF6B00] to-[#FF8A35] text-white text-xs rounded-xl"
+                className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white text-xs rounded-[8px]"
               >
                 {submittingDoc ? "Saving..." : docModalMode === "upload" ? "Save Locally" : "Send Request"}
               </Button>

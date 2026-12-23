@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { NativeSelect } from "@/components/ui/select"
 import {
   Kanban,
   Table as TableIcon,
@@ -257,37 +258,37 @@ export function ApplicationsClientView() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[#F8F5F1]">
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--ds-text)]">
               Application Pipeline
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full bg-orange-500/15 text-[#FF8A35] text-xs font-bold border border-orange-500/30">
+            <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] text-xs font-bold border border-[var(--ds-accent)]">
               {applications.length} Submissions Active
             </span>
           </div>
-          <p className="text-xs md:text-sm text-[#BDB0A4] mt-1">
+          <p className="text-xs md:text-sm text-[var(--ds-text-secondary)] mt-1">
             Complete 11-stage admissions pipeline tracking university offers, deposit payments, and visa clearances.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
           {/* View mode toggle */}
-          <div className="flex items-center rounded-xl bg-[#15100D] border border-white/[0.08] p-1">
+          <div className="flex items-center rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] p-1">
             <button
               onClick={() => setViewMode("kanban")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] text-xs font-semibold transition-all ${
                 viewMode === "kanban"
-                  ? "bg-gradient-to-r from-[#FF6B00] to-[#FF8A35] text-white shadow-md shadow-orange-950/40"
-                  : "text-[#897B70] hover:text-[#F8F5F1]"
+                  ? "bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white"
+                  : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)]"
               }`}
             >
               <Kanban className="h-3.5 w-3.5" /> Pipeline Board
             </button>
             <button
               onClick={() => setViewMode("table")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] text-xs font-semibold transition-all ${
                 viewMode === "table"
-                  ? "bg-gradient-to-r from-[#FF6B00] to-[#FF8A35] text-white shadow-md shadow-orange-950/40"
-                  : "text-[#897B70] hover:text-[#F8F5F1]"
+                  ? "bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white"
+                  : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)]"
               }`}
             >
               <TableIcon className="h-3.5 w-3.5" /> Table View
@@ -298,9 +299,9 @@ export function ApplicationsClientView() {
             variant="outline"
             size="sm"
             onClick={handleExportCSV}
-            className="rounded-xl border-white/[0.08] bg-[#15100D] hover:bg-[#1D1510] text-[#F8F5F1] text-xs h-9 px-3.5 flex items-center gap-1.5"
+            className="rounded-[8px] border-[var(--ds-border)] bg-[var(--ds-surface)] hover:bg-[var(--ds-bg)] text-[var(--ds-text)] text-xs h-9 px-3.5 flex items-center gap-1.5"
           >
-            <Download className="h-3.5 w-3.5 text-orange-400" /> Export CSV
+            <Download className="h-3.5 w-3.5 text-[var(--ds-accent)]" /> Export CSV
           </Button>
 
           <CRMQuickActions />
@@ -308,59 +309,59 @@ export function ApplicationsClientView() {
       </div>
 
       {/* Filter and Phase Navigation Toolbar */}
-      <div className="rounded-2xl bg-[#15100D]/85 border border-white/[0.08] p-4 backdrop-blur-md shadow-xl space-y-3">
+      <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] p-4 space-y-3">
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
           <div className="relative flex-1 w-full sm:min-w-[240px]">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#897B70]" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ds-text-secondary)]" />
             <input
               placeholder="Search by university, student name, course or code (e.g. APP-401)..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 h-9 rounded-xl bg-[#1D1510] border border-white/[0.08] text-xs text-[#F8F5F1] placeholder:text-[#897B70] outline-none focus:border-orange-500/50"
+              className="w-full pl-10 pr-4 h-9 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] text-xs text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] outline-none focus:border-[var(--ds-accent)]"
             />
           </div>
 
           <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
-            <select
+            <NativeSelect
               value={countryFilter}
               onChange={(e) => setCountryFilter(e.target.value)}
-              className="h-9 w-full sm:w-auto truncate rounded-xl border border-white/[0.08] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] font-medium outline-none cursor-pointer"
+              className="h-9 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-medium outline-none cursor-pointer"
             >
-              <option value="ALL" className="bg-[#1D1510]">All Countries</option>
-              <option value="United Kingdom" className="bg-[#1D1510]">United Kingdom</option>
-              <option value="United States" className="bg-[#1D1510]">United States</option>
-              <option value="Canada" className="bg-[#1D1510]">Canada</option>
-              <option value="Australia" className="bg-[#1D1510]">Australia</option>
-            </select>
+              <option value="ALL" className="bg-[var(--ds-bg)]">All Countries</option>
+              <option value="United Kingdom" className="bg-[var(--ds-bg)]">United Kingdom</option>
+              <option value="United States" className="bg-[var(--ds-bg)]">United States</option>
+              <option value="Canada" className="bg-[var(--ds-bg)]">Canada</option>
+              <option value="Australia" className="bg-[var(--ds-bg)]">Australia</option>
+            </NativeSelect>
 
-            <select
+            <NativeSelect
               value={counsellorFilter}
               onChange={(e) => setCounsellorFilter(e.target.value)}
-              className="h-9 w-full sm:w-auto truncate rounded-xl border border-white/[0.08] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] font-medium outline-none cursor-pointer"
+              className="h-9 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-medium outline-none cursor-pointer"
             >
-              <option value="ALL" className="bg-[#1D1510]">All Counsellors</option>
-              <option value="Rohan Varma" className="bg-[#1D1510]">Rohan Varma</option>
-              <option value="Neha Sharma" className="bg-[#1D1510]">Neha Sharma</option>
-              <option value="Dev Patel" className="bg-[#1D1510]">Dev Patel</option>
-            </select>
+              <option value="ALL" className="bg-[var(--ds-bg)]">All Counsellors</option>
+              <option value="Rohan Varma" className="bg-[var(--ds-bg)]">Rohan Varma</option>
+              <option value="Neha Sharma" className="bg-[var(--ds-bg)]">Neha Sharma</option>
+              <option value="Dev Patel" className="bg-[var(--ds-bg)]">Dev Patel</option>
+            </NativeSelect>
           </div>
         </div>
 
         {/* Phase Focus Tabs for Kanban */}
         {viewMode === "kanban" && (
-          <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2 overflow-x-auto custom-scrollbar">
+          <div className="pt-2 border-t border-[var(--ds-border)] flex items-center justify-between gap-2 overflow-x-auto custom-scrollbar">
             <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-[#897B70] text-[11px] font-semibold mr-1 flex items-center gap-1">
-                <Layers className="h-3 w-3 text-orange-400" /> Focus Phase:
+              <span className="text-[var(--ds-text-secondary)] text-[11px] font-semibold mr-1 flex items-center gap-1">
+                <Layers className="h-3 w-3 text-[var(--ds-accent)]" /> Focus Phase:
               </span>
               {PIPELINE_PHASES.map((phase) => (
                 <button
                   key={phase.id}
                   onClick={() => setActivePhase(phase.id)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                  className={`px-3 py-1 rounded-[4px] text-xs font-semibold whitespace-nowrap transition-colors ${
                     activePhase === phase.id
-                      ? "bg-[#271A12] text-[#FF8A35] border border-orange-500/30"
-                      : "text-[#897B70] hover:text-[#F8F5F1] hover:bg-white/[0.04]"
+                      ? "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-accent)]"
+                      : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)]"
                   }`}
                 >
                   {phase.label}
@@ -368,7 +369,7 @@ export function ApplicationsClientView() {
               ))}
             </div>
 
-            <span className="text-[11px] text-[#897B70] hidden md:inline font-mono">
+            <span className="text-[11px] text-[var(--ds-text-secondary)] hidden md:inline tabular-nums">
               Showing {visibleColumns.length} of {PIPELINE_COLUMNS.length} Columns
             </span>
           </div>
@@ -386,12 +387,12 @@ export function ApplicationsClientView() {
               return (
                 <div
                   key={stage}
-                  className="w-[280px] shrink-0 rounded-2xl border border-white/[0.08] bg-[#15100D]/90 backdrop-blur-md flex flex-col max-h-[75vh] shadow-xl overflow-hidden"
+                  className="w-[280px] shrink-0 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] flex flex-col max-h-[75vh] overflow-hidden"
                 >
                   {/* Column Header */}
-                  <div className="p-3.5 border-b border-white/[0.08] bg-[#18120D] flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#F8F5F1] truncate">{stage}</span>
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#271A12] text-[#FF8A35] border border-orange-500/20">
+                  <div className="p-3.5 border-b border-[var(--ds-border)] bg-[var(--ds-bg)] flex items-center justify-between">
+                    <span className="text-xs font-bold text-[var(--ds-text)] truncate">{stage}</span>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-accent)]">
                       {count}
                     </span>
                   </div>
@@ -399,26 +400,26 @@ export function ApplicationsClientView() {
                   {/* Cards container */}
                   <div className="p-3 space-y-3 overflow-y-auto custom-scrollbar flex-1 min-h-[140px]">
                     {stageApps.length === 0 ? (
-                      <div className="py-8 text-center text-[11px] text-[#897B70]/70 border border-dashed border-white/[0.06] rounded-xl">
+                      <div className="py-8 text-center text-[11px] text-[var(--ds-text-secondary)] border border-dashed border-[var(--ds-border)] rounded-[8px]">
                         No submissions
                       </div>
                     ) : (
                       stageApps.map((app) => (
                         <div
                           key={app.id}
-                          className="p-3.5 rounded-xl border border-white/[0.08] bg-[#1D1510] hover:border-orange-500/40 hover:bg-[#271A12]/80 shadow-md transition-all space-y-2 group"
+                          className="p-3.5 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] hover:border-[var(--ds-accent)] hover:bg-[var(--ds-accent-subtle)] transition-all space-y-2 group"
                         >
                           <div className="flex items-start justify-between gap-1.5">
-                            <h4 className="text-xs font-bold text-[#F8F5F1] leading-tight group-hover:text-orange-400 transition-colors">
+                            <h4 className="text-xs font-bold text-[var(--ds-text)] leading-tight group-hover:text-[var(--ds-accent)] transition-colors">
                               {app.university}
                             </h4>
                             <div className="flex items-center gap-1.5 shrink-0">
-                              <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-black/40 text-orange-400">
+                              <span className="text-[10px] tabular-nums font-semibold px-1.5 py-0.5 rounded bg-[var(--ds-bg)] text-[var(--ds-accent)]">
                                 {app.applicationCode}
                               </span>
                               <button
                                 onClick={() => handleDeleteApplication(app.id, app.applicationCode)}
-                                className="text-[#897B70] hover:text-rose-400 transition-colors p-0.5"
+                                className="text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] transition-colors p-0.5"
                                 title="Delete Application"
                               >
                                 <Trash2 className="h-3 w-3" />
@@ -426,36 +427,36 @@ export function ApplicationsClientView() {
                             </div>
                           </div>
 
-                          <p className="text-[11px] text-[#FF8A35] font-medium truncate">{app.course}</p>
+                          <p className="text-[11px] text-[var(--ds-accent)] font-medium truncate">{app.course}</p>
 
-                          <div className="pt-1.5 border-t border-white/[0.06] text-[11px] text-[#BDB0A4] flex items-center justify-between">
-                            <span className="font-semibold text-[#F8F5F1] truncate">{app.studentName}</span>
-                            <span className="shrink-0 text-[10px] text-[#897B70]">{app.country}</span>
+                          <div className="pt-1.5 border-t border-[var(--ds-border)] text-[11px] text-[var(--ds-text-secondary)] flex items-center justify-between">
+                            <span className="font-semibold text-[var(--ds-text)] truncate">{app.studentName}</span>
+                            <span className="shrink-0 text-[10px] text-[var(--ds-text-secondary)]">{app.country}</span>
                           </div>
 
-                          <div className="flex items-center justify-between text-[10px] text-[#897B70]">
-                            <span>Intake: <strong className="text-[#F8F5F1]">{app.intake}</strong></span>
+                          <div className="flex items-center justify-between text-[10px] text-[var(--ds-text-secondary)]">
+                            <span>Intake: <strong className="text-[var(--ds-text)]">{app.intake}</strong></span>
                             <span>{app.fees}</span>
                           </div>
 
                           {/* Stage shift buttons */}
-                          <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between gap-1">
+                          <div className="pt-2 border-t border-[var(--ds-border)] flex items-center justify-between gap-1">
                             <button
                               onClick={() => handleMoveStage(app.id, "prev")}
-                              className="p-1 rounded-lg text-[#897B70] hover:text-[#F8F5F1] hover:bg-white/[0.06] transition-colors disabled:opacity-20"
+                              className="p-1 rounded-[4px] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)] transition-colors disabled:opacity-20"
                               title="Move to previous stage"
                               disabled={PIPELINE_COLUMNS.indexOf(app.status) === 0}
                             >
                               <ArrowLeft className="h-3 w-3" />
                             </button>
 
-                            <span className="text-[10px] text-[#897B70] font-medium truncate">
+                            <span className="text-[10px] text-[var(--ds-text-secondary)] font-medium truncate">
                               {app.counsellor}
                             </span>
 
                             <button
                               onClick={() => handleMoveStage(app.id, "next")}
-                              className="p-1 rounded-lg text-orange-400 hover:text-orange-300 hover:bg-orange-500/10 transition-colors disabled:opacity-20 flex items-center gap-0.5 text-[10px] font-semibold"
+                              className="p-1 rounded-[4px] text-[var(--ds-accent)] hover:text-[var(--ds-accent)] hover:bg-[var(--ds-accent-subtle)] transition-colors disabled:opacity-20 flex items-center gap-0.5 text-[10px] font-semibold"
                               title="Advance to next stage"
                               disabled={PIPELINE_COLUMNS.indexOf(app.status) === PIPELINE_COLUMNS.length - 1}
                             >
@@ -474,11 +475,11 @@ export function ApplicationsClientView() {
         </div>
       ) : (
         /* View Mode 2: Table View */
-        <div className="rounded-2xl border border-white/[0.08] bg-[#15100D]/85 backdrop-blur-md shadow-xl overflow-hidden">
+        <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] overflow-hidden">
           <div className="overflow-x-auto custom-scrollbar">
             <table className="w-full text-left border-collapse text-xs md:text-sm">
               <thead>
-                <tr className="border-b border-white/[0.08] bg-[#18120D] text-[#897B70] uppercase text-[11px] tracking-wider font-semibold">
+                <tr className="border-b border-[var(--ds-border)] bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] text-[11px] tracking-wider font-semibold">
                   <th className="py-3.5 px-4">Application</th>
                   <th className="py-3.5 px-3">Student</th>
                   <th className="py-3.5 px-3">University</th>
@@ -490,61 +491,61 @@ export function ApplicationsClientView() {
                   <th className="py-3.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06]">
+              <tbody className="divide-y divide-[var(--ds-border)]">
                 {filteredApps.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-[#897B70]">
+                    <td colSpan={9} className="py-12 text-center text-[var(--ds-text-secondary)]">
                       No application records found matching criteria.
                     </td>
                   </tr>
                 ) : (
                   filteredApps.map((app) => (
-                    <tr key={app.id} className="hover:bg-white/[0.02] transition-colors">
-                      <td className="py-3.5 px-4 font-mono font-medium text-orange-400">
+                    <tr key={app.id} className="hover:bg-[var(--ds-bg)] transition-colors">
+                      <td className="py-3.5 px-4 tabular-nums font-medium text-[var(--ds-accent)]">
                         {app.applicationCode}
                       </td>
-                      <td className="py-3.5 px-3 font-semibold text-[#F8F5F1]">
+                      <td className="py-3.5 px-3 font-semibold text-[var(--ds-text)]">
                         {app.studentName}
                       </td>
                       <td className="py-3.5 px-3">
-                        <span className="font-semibold text-[#F8F5F1] block">{app.university}</span>
-                        <span className="text-[11px] text-[#897B70]">{app.country}</span>
+                        <span className="font-semibold text-[var(--ds-text)] block">{app.university}</span>
+                        <span className="text-[11px] text-[var(--ds-text-secondary)]">{app.country}</span>
                       </td>
                       <td className="py-3.5 px-3">
-                        <p className="font-medium text-[#F8F5F1]">{app.course}</p>
-                        <p className="text-[11px] text-orange-400 font-semibold">{app.intake}</p>
+                        <p className="font-medium text-[var(--ds-text)]">{app.course}</p>
+                        <p className="text-[11px] text-[var(--ds-accent)] font-semibold">{app.intake}</p>
                       </td>
                       <td className="py-3.5 px-3">
-                        <select
+                        <NativeSelect
                           aria-label={`Application status for ${app.studentName}`}
                           value={app.status}
                           onChange={(e) => handleStageUpdate(app.id, e.target.value as ApplicationStatus)}
-                          className="h-8 rounded-lg border border-white/[0.1] bg-[#1D1510] px-2 text-xs text-[#F8F5F1] outline-none"
+                          className="h-8 rounded-[4px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-2 text-xs text-[var(--ds-text)] outline-none"
                         >
                           {PIPELINE_COLUMNS.map((stageOpt) => (
-                            <option key={stageOpt} value={stageOpt} className="bg-[#1D1510]">
+                            <option key={stageOpt} value={stageOpt} className="bg-[var(--ds-bg)]">
                               {stageOpt}
                             </option>
                           ))}
-                        </select>
+                        </NativeSelect>
                       </td>
                       <td className="py-3.5 px-3">
-                        <span className="px-2 py-0.5 rounded text-xs bg-[#1D1510] text-[#BDB0A4] font-medium border border-white/[0.08]">
+                        <span className="px-2 py-0.5 rounded text-xs bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] font-medium border border-[var(--ds-border)]">
                           {app.offerStatus}
                         </span>
                       </td>
                       <td className="py-3.5 px-3">
-                        <span className={app.depositStatus === "Paid" ? "text-emerald-400 font-semibold" : "text-[#897B70]"}>
+                        <span className={app.depositStatus === "Paid" ? "text-[var(--ds-success)] font-semibold" : "text-[var(--ds-text-secondary)]"}>
                           {app.depositStatus}
                         </span>
                       </td>
-                      <td className="py-3.5 px-3 text-[#897B70] font-mono">
+                      <td className="py-3.5 px-3 text-[var(--ds-text-secondary)] tabular-nums">
                         {app.deadline}
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <button
                           onClick={() => handleDeleteApplication(app.id, app.applicationCode)}
-                          className="p-1 rounded-lg text-[#897B70] hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                          className="p-1 rounded-[4px] text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] transition-colors"
                           title="Delete Application"
                         >
                           <Trash2 className="h-3.5 w-3.5" />

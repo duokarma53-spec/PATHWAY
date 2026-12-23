@@ -57,7 +57,7 @@ export default async function InsightsPage() {
                Failed to load posts. ({error.message})
              </div>
           ) : posts?.length === 0 ? (
-             <div className="text-center p-8 text-muted-foreground border border-dashed rounded-lg">
+             <div className="text-center p-8 text-muted-foreground border border-dashed rounded-[4px]">
                No posts found.
              </div>
           ) : (

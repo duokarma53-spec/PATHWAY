@@ -57,13 +57,13 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
   return (
     <div className="flex flex-col gap-6 max-w-5xl mx-auto pb-16">
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" asChild className="rounded-xl hover:bg-muted/50 text-xs">
+        <Button variant="ghost" size="sm" asChild className="rounded-[8px] hover:bg-muted/50 text-xs">
           <Link href="/applications" className="flex items-center gap-1.5">
             <ArrowLeft className="h-4 w-4" /> Back to Applications
           </Link>
         </Button>
         <span className="text-muted-foreground/40">•</span>
-        <span className="text-xs text-muted-foreground font-mono">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {app.application_ref || `APP-${String(app.id).slice(0, 6).toUpperCase()}`}
         </span>
       </div>
@@ -101,7 +101,7 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
 
         <Card className="border-border/60 bg-card/75 p-5 space-y-3">
           <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-            <Calendar className="h-4 w-4 text-emerald-400" /> Milestones &amp; Decisions
+            <Calendar className="h-4 w-4 text-[var(--ds-success)]" /> Milestones &amp; Decisions
           </h3>
           <div className="text-xs space-y-1">
             <p className="text-muted-foreground">Offer Decision:</p>
@@ -109,7 +109,7 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
             <p className="text-muted-foreground pt-2">Deposit Status:</p>
             <p className="font-semibold text-foreground">{app.deposit_status || "Not Required"}</p>
             <p className="text-muted-foreground pt-2">Application Deadline:</p>
-            <p className="font-semibold text-amber-400 font-mono">{app.deadline || "Rolling"}</p>
+            <p className="font-semibold text-[var(--ds-warning)] tabular-nums">{app.deadline || "Rolling"}</p>
           </div>
         </Card>
       </div>

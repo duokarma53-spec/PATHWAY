@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { NativeSelect } from "@/components/ui/select"
 import {
   Search,
   Download,
@@ -315,14 +316,14 @@ export function LeadsClientView() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-[#F8F5F1]">
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-[var(--ds-text)]">
               Leads Directory
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full bg-orange-500/15 text-orange-400 text-xs font-bold border border-orange-500/30">
+            <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] text-xs font-bold border border-[var(--ds-accent)]">
               {leads.length} Active Leads
             </span>
           </div>
-          <p className="text-xs md:text-sm text-[#897B70] mt-1">
+          <p className="text-xs md:text-sm text-[var(--ds-text-secondary)] mt-1">
             Real-time pipeline of student inquiries from website, WhatsApp, phone, and walk-ins.
           </p>
         </div>
@@ -332,9 +333,9 @@ export function LeadsClientView() {
             variant="outline"
             size="sm"
             onClick={handleExportCSV}
-            className="rounded-xl border-white/10 bg-[#16120F]/70 text-xs text-[#F8F5F1] hover:bg-white/[0.06] hover:border-white/20 h-9 flex items-center gap-1.5"
+            className="rounded-[8px] border-[var(--ds-border)] bg-[var(--ds-surface)] text-xs text-[var(--ds-text)] hover:bg-[var(--ds-bg)] hover:border-[var(--ds-border)] h-9 flex items-center gap-1.5"
           >
-            <Download className="h-3.5 w-3.5 text-orange-400" /> Export CSV
+            <Download className="h-3.5 w-3.5 text-[var(--ds-accent)]" /> Export CSV
           </Button>
           <CRMQuickActions />
         </div>
@@ -344,89 +345,89 @@ export function LeadsClientView() {
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <div
           onClick={() => setStatusFilter("ALL")}
-          className={`cursor-pointer p-3.5 rounded-2xl border transition-all ${
+          className={`cursor-pointer p-3.5 rounded-[8px] border transition-all ${
             statusFilter === "ALL"
-              ? "bg-orange-500/10 border-orange-500/40 shadow-sm shadow-orange-500/10"
-              : "bg-[#181310]/85 border-white/[0.08] hover:border-white/15"
+              ? "bg-[var(--ds-accent-subtle)] border-[var(--ds-accent)]"
+              : "bg-[var(--ds-surface)] border-[var(--ds-border)] hover:border-[var(--ds-border)]"
           }`}
         >
-          <p className="text-[11px] font-medium text-[#897B70] uppercase tracking-wider">Total Leads</p>
-          <p className="text-xl md:text-2xl font-bold text-[#F8F5F1] mt-0.5 font-mono-numbers">{totalCount}</p>
+          <p className="text-[11px] font-medium text-[var(--ds-text-secondary)]">Total Leads</p>
+          <p className="text-xl md:text-2xl font-bold text-[var(--ds-text)] mt-0.5 tabular-nums">{totalCount}</p>
         </div>
 
         <div
           onClick={() => setStatusFilter("New")}
-          className={`cursor-pointer p-3.5 rounded-2xl border transition-all ${
+          className={`cursor-pointer p-3.5 rounded-[8px] border transition-all ${
             statusFilter === "New"
-              ? "bg-amber-500/15 border-amber-500/40 shadow-sm shadow-amber-500/10"
-              : "bg-[#181310]/85 border-white/[0.08] hover:border-white/15"
+              ? "bg-[var(--ds-warning-subtle)] border-[var(--ds-border)]"
+              : "bg-[var(--ds-surface)] border-[var(--ds-border)] hover:border-[var(--ds-border)]"
           }`}
         >
-          <p className="text-[11px] font-medium text-amber-400 uppercase tracking-wider flex items-center gap-1">
+          <p className="text-[11px] font-medium text-[var(--ds-warning)] flex items-center gap-1">
             <Sparkles className="h-3 w-3" /> New Inquiries
           </p>
-          <p className="text-xl md:text-2xl font-bold text-amber-300 mt-0.5 font-mono-numbers">{newCount}</p>
+          <p className="text-xl md:text-2xl font-bold text-[var(--ds-warning)] mt-0.5 tabular-nums">{newCount}</p>
         </div>
 
         <div
           onClick={() => setStatusFilter("Counselling Scheduled")}
-          className={`cursor-pointer p-3.5 rounded-2xl border transition-all ${
+          className={`cursor-pointer p-3.5 rounded-[8px] border transition-all ${
             statusFilter === "Counselling Scheduled"
-              ? "bg-violet-500/15 border-violet-500/40 shadow-sm shadow-violet-500/10"
-              : "bg-[#181310]/85 border-white/[0.08] hover:border-white/15"
+              ? "bg-[var(--ds-accent-subtle)] border-[var(--ds-border)]"
+              : "bg-[var(--ds-surface)] border-[var(--ds-border)] hover:border-[var(--ds-border)]"
           }`}
         >
-          <p className="text-[11px] font-medium text-violet-400 uppercase tracking-wider">Counselling</p>
-          <p className="text-xl md:text-2xl font-bold text-violet-300 mt-0.5 font-mono-numbers">{scheduledCount}</p>
+          <p className="text-[11px] font-medium text-[var(--ds-accent)]">Counselling</p>
+          <p className="text-xl md:text-2xl font-bold text-[var(--ds-accent)] mt-0.5 tabular-nums">{scheduledCount}</p>
         </div>
 
         <div
           onClick={() => setStatusFilter("Application Started")}
-          className={`cursor-pointer p-3.5 rounded-2xl border transition-all ${
+          className={`cursor-pointer p-3.5 rounded-[8px] border transition-all ${
             statusFilter === "Application Started"
-              ? "bg-blue-500/15 border-blue-500/40 shadow-sm shadow-blue-500/10"
-              : "bg-[#181310]/85 border-white/[0.08] hover:border-white/15"
+              ? "bg-[var(--ds-accent-subtle)] border-[var(--ds-border)]"
+              : "bg-[var(--ds-surface)] border-[var(--ds-border)] hover:border-[var(--ds-border)]"
           }`}
         >
-          <p className="text-[11px] font-medium text-blue-400 uppercase tracking-wider">App In Progress</p>
-          <p className="text-xl md:text-2xl font-bold text-blue-300 mt-0.5 font-mono-numbers">{appStartedCount}</p>
+          <p className="text-[11px] font-medium text-[var(--ds-accent)]">App In Progress</p>
+          <p className="text-xl md:text-2xl font-bold text-[var(--ds-accent)] mt-0.5 tabular-nums">{appStartedCount}</p>
         </div>
 
         <div
           onClick={() => setStatusFilter("Converted to Student")}
-          className={`cursor-pointer p-3.5 rounded-2xl border transition-all ${
+          className={`cursor-pointer p-3.5 rounded-[8px] border transition-all ${
             statusFilter === "Converted to Student"
-              ? "bg-emerald-500/15 border-emerald-500/40 shadow-sm shadow-emerald-500/10"
-              : "bg-[#181310]/85 border-white/[0.08] hover:border-white/15"
+              ? "bg-[var(--ds-success-subtle)] border-[var(--ds-border)]"
+              : "bg-[var(--ds-surface)] border-[var(--ds-border)] hover:border-[var(--ds-border)]"
           }`}
         >
-          <p className="text-[11px] font-medium text-emerald-400 uppercase tracking-wider">Converted</p>
-          <p className="text-xl md:text-2xl font-bold text-emerald-300 mt-0.5 font-mono-numbers">{convertedCount}</p>
+          <p className="text-[11px] font-medium text-[var(--ds-success)]">Converted</p>
+          <p className="text-xl md:text-2xl font-bold text-[var(--ds-success)] mt-0.5 tabular-nums">{convertedCount}</p>
         </div>
       </div>
 
       {/* ── Filter and Search Bar ─────────────────────────── */}
-      <Card className="border border-white/[0.08] bg-[#181310]/85 backdrop-blur-md shadow-sm rounded-2xl">
+      <Card className="border border-[var(--ds-border)] bg-[var(--ds-surface)] rounded-[8px]">
         <CardContent className="p-4 space-y-3">
           <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
             {/* Search Input */}
             <div className="relative flex-1 w-full sm:min-w-[260px]">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#897B70]" />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ds-text-secondary)]" />
               <Input
                 placeholder="Search by name, email, phone, course, or ID (e.g. 'LD-1048')..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-10 h-10 rounded-xl bg-[#16110E]/90 border border-white/10 text-sm text-[#F8F5F1] placeholder:text-[#897B70] w-full"
+                className="pl-10 h-10 rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] text-sm text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] w-full"
               />
             </div>
 
             {/* Filter Dropdowns */}
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
               {/* Status Filter */}
-              <select
+              <NativeSelect
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="h-9.5 w-full sm:w-auto truncate rounded-xl border border-white/10 bg-[#1B1512] px-3 text-xs text-[#F8F5F1] outline-none font-medium focus:border-orange-500/60 focus:ring-1 focus:ring-orange-500/30"
+                className="h-9.5 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] px-3 text-xs text-[var(--ds-text)] outline-none font-medium focus:border-[var(--ds-accent)] focus:ring-1 focus:ring-[var(--ds-accent)]/25"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="New">New</option>
@@ -438,39 +439,39 @@ export function LeadsClientView() {
                 <option value="Converted to Student">Converted to Student</option>
                 <option value="Not Interested">Not Interested</option>
                 <option value="Lost">Lost</option>
-              </select>
+              </NativeSelect>
 
               {/* Priority Filter */}
-              <select
+              <NativeSelect
                 value={priorityFilter}
                 onChange={(e) => setPriorityFilter(e.target.value)}
-                className="h-9.5 w-full sm:w-auto truncate rounded-xl border border-white/10 bg-[#1B1512] px-3 text-xs text-[#F8F5F1] outline-none font-medium focus:border-orange-500/60 focus:ring-1 focus:ring-orange-500/30"
+                className="h-9.5 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] px-3 text-xs text-[var(--ds-text)] outline-none font-medium focus:border-[var(--ds-accent)] focus:ring-1 focus:ring-[var(--ds-accent)]/25"
               >
                 <option value="ALL">All Priorities</option>
                 <option value="Urgent">Urgent</option>
                 <option value="High">High</option>
                 <option value="Medium">Medium</option>
                 <option value="Low">Low</option>
-              </select>
+              </NativeSelect>
 
               {/* Destination Filter */}
-              <select
+              <NativeSelect
                 value={destFilter}
                 onChange={(e) => setDestFilter(e.target.value)}
-                className="h-9.5 w-full sm:w-auto truncate rounded-xl border border-white/10 bg-[#1B1512] px-3 text-xs text-[#F8F5F1] outline-none font-medium focus:border-orange-500/60 focus:ring-1 focus:ring-orange-500/30"
+                className="h-9.5 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] px-3 text-xs text-[var(--ds-text)] outline-none font-medium focus:border-[var(--ds-accent)] focus:ring-1 focus:ring-[var(--ds-accent)]/25"
               >
                 <option value="ALL">All Countries</option>
                 <option value="United Kingdom">United Kingdom</option>
                 <option value="United States">United States</option>
                 <option value="Canada">Canada</option>
                 <option value="Australia">Australia</option>
-              </select>
+              </NativeSelect>
 
               {/* Source Filter */}
-              <select
+              <NativeSelect
                 value={sourceFilter}
                 onChange={(e) => setSourceFilter(e.target.value)}
-                className="h-9.5 w-full sm:w-auto truncate rounded-xl border border-white/10 bg-[#1B1512] px-3 text-xs text-[#F8F5F1] outline-none font-medium focus:border-orange-500/60 focus:ring-1 focus:ring-orange-500/30"
+                className="h-9.5 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] px-3 text-xs text-[var(--ds-text)] outline-none font-medium focus:border-[var(--ds-accent)] focus:ring-1 focus:ring-[var(--ds-accent)]/25"
               >
                 <option value="ALL">All Sources</option>
                 <option value="Website">Website</option>
@@ -479,7 +480,7 @@ export function LeadsClientView() {
                 <option value="Walk-in">Walk-in</option>
                 <option value="Referral">Referral</option>
                 <option value="Instagram">Instagram</option>
-              </select>
+              </NativeSelect>
 
               {(search || statusFilter !== "ALL" || priorityFilter !== "ALL" || destFilter !== "ALL" || sourceFilter !== "ALL") && (
                 <Button
@@ -492,7 +493,7 @@ export function LeadsClientView() {
                     setDestFilter("ALL")
                     setSourceFilter("ALL")
                   }}
-                  className="col-span-2 sm:col-span-1 h-9.5 text-xs text-[#897B70] hover:text-[#F8F5F1] rounded-xl hover:bg-white/[0.06]"
+                  className="col-span-2 sm:col-span-1 h-9.5 text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] rounded-[8px] hover:bg-[var(--ds-bg)]"
                 >
                   Reset
                 </Button>
@@ -502,8 +503,8 @@ export function LeadsClientView() {
 
           {/* Floating/Docked Bulk Actions Bar */}
           {selectedLeads.length > 0 && (
-            <div className="flex items-center justify-between p-2.5 px-4 rounded-xl bg-[#1F1712] border border-orange-500/30 shadow-lg shadow-black/60 animate-in fade-in-50 duration-150">
-              <span className="text-xs font-semibold text-orange-400">
+            <div className="flex items-center justify-between p-2.5 px-4 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-accent)] animate-in fade-in-50 duration-150">
+              <span className="text-xs font-semibold text-[var(--ds-accent)]">
                 {selectedLeads.length} lead{selectedLeads.length > 1 ? "s" : ""} selected
               </span>
               <div className="flex items-center gap-2">
@@ -511,7 +512,7 @@ export function LeadsClientView() {
                   size="sm"
                   variant="outline"
                   onClick={() => handleBulkStatus("Contacted")}
-                  className="h-7.5 text-xs rounded-lg border-white/10 bg-[#16120F] text-[#F8F5F1] hover:bg-white/[0.08]"
+                  className="h-7.5 text-xs rounded-[4px] border-[var(--ds-border)] bg-[var(--ds-surface)] text-[var(--ds-text)] hover:bg-[var(--ds-bg)]"
                 >
                   Mark Contacted
                 </Button>
@@ -519,14 +520,14 @@ export function LeadsClientView() {
                   size="sm"
                   variant="outline"
                   onClick={() => handleBulkStatus("Counselling Scheduled")}
-                  className="h-7.5 text-xs rounded-lg border-white/10 bg-[#16120F] text-[#F8F5F1] hover:bg-white/[0.08]"
+                  className="h-7.5 text-xs rounded-[4px] border-[var(--ds-border)] bg-[var(--ds-surface)] text-[var(--ds-text)] hover:bg-[var(--ds-bg)]"
                 >
                   Schedule Counselling
                 </Button>
                 <Button
                   size="sm"
                   onClick={() => handleBulkStatus("Converted to Student")}
-                  className="h-7.5 text-xs rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm"
+                  className="h-7.5 text-xs rounded-[4px] bg-emerald-500 hover:bg-emerald-600 text-white"
                 >
                   Convert to Student
                 </Button>
@@ -534,7 +535,7 @@ export function LeadsClientView() {
                   size="sm"
                   variant="outline"
                   onClick={handleBulkDelete}
-                  className="h-7.5 text-xs rounded-lg text-rose-400 border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-300"
+                  className="h-7.5 text-xs rounded-[4px] text-[var(--ds-danger)] border-[var(--ds-danger)]/40 hover:bg-[var(--ds-danger-subtle)] hover:text-[var(--ds-danger)]"
                 >
                   <Trash2 className="h-3 w-3 mr-1" />
                   Delete Selected
@@ -546,17 +547,17 @@ export function LeadsClientView() {
       </Card>
 
       {/* ── Main Leads Table ──────────────────────────────── */}
-      <Card className="border border-white/[0.08] bg-[#181310]/85 backdrop-blur-md shadow-xl rounded-2xl overflow-hidden">
+      <Card className="border border-[var(--ds-border)] bg-[var(--ds-surface)] rounded-[8px] overflow-hidden">
         <div className="overflow-x-auto custom-scrollbar">
           <table className="w-full text-left border-collapse text-xs md:text-sm">
             <thead>
-              <tr className="border-b border-white/[0.08] bg-[#1C1613]/90 text-[#897B70] uppercase text-[11px] tracking-wider font-semibold">
+              <tr className="border-b border-[var(--ds-border)] bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] text-[11px] tracking-wider font-semibold">
                 <th className="py-3 px-4 w-10">
                   <input
                     type="checkbox"
                     checked={selectedLeads.length === filteredLeads.length && filteredLeads.length > 0}
                     onChange={handleSelectAll}
-                    className="rounded border-white/20 bg-[#16110E] accent-orange-500 cursor-pointer"
+                    className="rounded border-[var(--ds-border)] bg-[var(--ds-surface)] accent-[var(--ds-accent)] cursor-pointer"
                   />
                 </th>
                 <th className="py-3 px-3">Lead / Student</th>
@@ -569,16 +570,16 @@ export function LeadsClientView() {
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.04]">
+            <tbody className="divide-y divide-[var(--ds-border)]">
               {filteredLeads.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-16 text-center text-[#897B70]">
+                  <td colSpan={9} className="py-16 text-center text-[var(--ds-text-secondary)]">
                     <div className="flex flex-col items-center justify-center space-y-2">
-                      <div className="h-10 w-10 rounded-xl bg-white/[0.03] border border-white/[0.08] flex items-center justify-center text-[#897B70]">
+                      <div className="h-10 w-10 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] flex items-center justify-center text-[var(--ds-text-secondary)]">
                         <Search className="h-5 w-5" />
                       </div>
-                      <p className="text-sm font-semibold text-[#F8F5F1]">No leads match your active filters</p>
-                      <p className="text-xs text-[#897B70]">Try resetting your filter criteria or searching a different term.</p>
+                      <p className="text-sm font-semibold text-[var(--ds-text)]">No leads match your active filters</p>
+                      <p className="text-xs text-[var(--ds-text-secondary)]">Try resetting your filter criteria or searching a different term.</p>
                     </div>
                   </td>
                 </tr>
@@ -590,8 +591,8 @@ export function LeadsClientView() {
                   return (
                     <tr
                       key={lead.id}
-                      className={`hover:bg-white/[0.03] transition-colors group ${
-                        isSelected ? "bg-orange-500/[0.06]" : ""
+                      className={`hover:bg-[var(--ds-bg)] transition-colors group ${
+                        isSelected ? "bg-[var(--ds-accent-subtle)]" : ""
                       }`}
                     >
                       {/* Checkbox */}
@@ -600,32 +601,32 @@ export function LeadsClientView() {
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => handleSelectLead(lead.id)}
-                          className="rounded border-white/20 bg-[#16110E] accent-orange-500 cursor-pointer"
+                          className="rounded border-[var(--ds-border)] bg-[var(--ds-surface)] accent-[var(--ds-accent)] cursor-pointer"
                         />
                       </td>
 
                       {/* Lead / Student Details */}
                       <td className="py-3.5 px-3 min-w-[200px]">
                         <div className="flex items-center gap-3">
-                          <div className="h-9 w-9 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center font-bold text-xs text-orange-400 shrink-0">
+                          <div className="h-9 w-9 rounded-[8px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-accent)] flex items-center justify-center font-bold text-xs text-[var(--ds-accent)] shrink-0">
                             {lead.avatar || lead.name.slice(0, 2).toUpperCase()}
                           </div>
                           <div>
                             <div className="flex items-center gap-1.5">
                               <Link
                                 href={`/leads/${lead.id}`}
-                                className="font-semibold text-[#F8F5F1] hover:text-orange-400 transition-colors flex items-center gap-1"
+                                className="font-semibold text-[var(--ds-text)] hover:text-[var(--ds-accent)] transition-colors flex items-center gap-1"
                               >
                                 {lead.name}
                               </Link>
                               {isNew && (
-                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 uppercase">
+                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[var(--ds-warning-subtle)] text-[var(--ds-warning)] border border-[var(--ds-border)]">
                                   NEW
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-[#897B70] flex items-center gap-2 mt-0.5">
-                              <span className="font-mono text-[#897B70]/90">{lead.leadCode}</span>
+                            <div className="text-[11px] text-[var(--ds-text-secondary)] flex items-center gap-2 mt-0.5">
+                              <span className="tabular-nums text-[var(--ds-text-secondary)]">{lead.leadCode}</span>
                               <span>•</span>
                               <span>{lead.phone}</span>
                             </div>
@@ -635,15 +636,15 @@ export function LeadsClientView() {
 
                       {/* Destination & Course */}
                       <td className="py-3.5 px-3 min-w-[200px]">
-                        <p className="font-medium text-[#E8DED5] text-xs md:text-sm">{lead.course}</p>
-                        <p className="text-[11px] text-[#897B70] mt-0.5">
-                          {lead.preferredDestination} • <span className="text-orange-400 font-medium">{lead.intake}</span>
+                        <p className="font-medium text-[var(--ds-text)] text-xs md:text-sm">{lead.course}</p>
+                        <p className="text-[11px] text-[var(--ds-text-secondary)] mt-0.5">
+                          {lead.preferredDestination} • <span className="text-[var(--ds-accent)] font-medium">{lead.intake}</span>
                         </p>
                       </td>
 
                       {/* Source */}
                       <td className="py-3.5 px-3 whitespace-nowrap">
-                        <span className="text-xs px-2 py-0.5 rounded-md bg-white/[0.04] text-[#BDB0A4] border border-white/[0.08] font-medium">
+                        <span className="text-xs px-2 py-0.5 rounded-[4px] bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] border border-[var(--ds-border)] font-medium">
                           {lead.leadSource}
                         </span>
                       </td>
@@ -651,20 +652,20 @@ export function LeadsClientView() {
                       {/* Assigned Counsellor */}
                       <td className="py-3.5 px-3 whitespace-nowrap">
                         <div className="flex items-center gap-2">
-                          <div className="h-6 w-6 rounded-full bg-white/[0.05] border border-white/10 flex items-center justify-center text-[10px] font-semibold text-[#E8DED5]">
+                          <div className="h-6 w-6 rounded-[4px] bg-[var(--ds-bg)] border border-[var(--ds-border)] flex items-center justify-center text-[10px] font-semibold text-[var(--ds-text)]">
                             {lead.counsellorAvatar || lead.assignedCounsellor.slice(0, 2).toUpperCase()}
                           </div>
-                          <span className="text-xs font-medium text-[#E8DED5]">{lead.assignedCounsellor}</span>
+                          <span className="text-xs font-medium text-[var(--ds-text)]">{lead.assignedCounsellor}</span>
                         </div>
                       </td>
 
                       {/* Status (inline save) */}
                       <td className="py-3.5 px-3 whitespace-nowrap">
-                        <select
+                        <NativeSelect
                           aria-label={`Change status for ${lead.name}`}
                           value={lead.status}
                           onChange={(e) => handleStatusChange(lead.id, e.target.value as Lead["status"])}
-                          className="h-8 rounded-lg border border-white/10 bg-[#1B1512] px-2 text-xs text-[#F8F5F1] outline-none font-medium focus:border-orange-500/60"
+                          className="h-8 rounded-[4px] border border-[var(--ds-border)] bg-[var(--ds-surface)] px-2 text-xs text-[var(--ds-text)] outline-none font-medium focus:border-[var(--ds-accent)]"
                         >
                           <option value="New">New</option>
                           <option value="Contacted">Contacted</option>
@@ -675,7 +676,7 @@ export function LeadsClientView() {
                           <option value="Converted to Student">Converted to Student</option>
                           <option value="Not Interested">Not Interested</option>
                           <option value="Lost">Lost</option>
-                        </select>
+                        </NativeSelect>
                       </td>
 
                       {/* Priority */}
@@ -686,8 +687,8 @@ export function LeadsClientView() {
                       {/* Next Follow-up */}
                       <td className="py-3.5 px-3 whitespace-nowrap">
                         <div className="flex items-center gap-1.5 text-xs">
-                          <Calendar className="h-3.5 w-3.5 text-[#897B70]" />
-                          <span className={lead.priority === "Urgent" ? "text-rose-400 font-semibold" : "text-[#897B70]"}>
+                          <Calendar className="h-3.5 w-3.5 text-[var(--ds-text-secondary)]" />
+                          <span className={lead.priority === "Urgent" ? "text-[var(--ds-danger)] font-semibold" : "text-[var(--ds-text-secondary)]"}>
                             {lead.nextFollowUp}
                           </span>
                         </div>
@@ -701,14 +702,14 @@ export function LeadsClientView() {
                             href={`https://wa.me/${lead.phone.replace(/[^0-9]/g, "")}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500/10 transition-colors"
+                            className="p-1.5 rounded-[4px] text-[var(--ds-success)] hover:bg-[var(--ds-success-subtle)] transition-colors"
                             title="Open WhatsApp Chat"
                           >
                             <MessageCircle className="h-4 w-4" />
                           </a>
                           <a
                             href={`tel:${lead.phone}`}
-                            className="p-1.5 rounded-lg text-blue-400 hover:bg-blue-500/10 transition-colors"
+                            className="p-1.5 rounded-[4px] text-[var(--ds-accent)] hover:bg-[var(--ds-accent-subtle)] transition-colors"
                             title="Call Lead"
                           >
                             <Phone className="h-4 w-4" />
@@ -718,7 +719,7 @@ export function LeadsClientView() {
                             variant="ghost"
                             size="sm"
                             asChild
-                            className="h-8 px-2.5 text-xs rounded-xl text-[#F8F5F1] hover:text-orange-400 hover:bg-white/[0.06]"
+                            className="h-8 px-2.5 text-xs rounded-[8px] text-[var(--ds-text)] hover:text-[var(--ds-accent)] hover:bg-[var(--ds-bg)]"
                           >
                             <Link href={`/leads/${lead.id}`}>
                               View Profile
@@ -729,7 +730,7 @@ export function LeadsClientView() {
                             variant="ghost"
                             size="sm"
                             onClick={() => handleDeleteLead(lead.id, lead.name)}
-                            className="h-8 w-8 p-0 text-[#897B70] hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition-colors"
+                            className="h-8 w-8 p-0 text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] rounded-[8px] transition-colors"
                             title="Delete Lead"
                           >
                             <Trash2 className="h-3.5 w-3.5" />

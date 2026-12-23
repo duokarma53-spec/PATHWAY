@@ -18,17 +18,24 @@ export function EmptyState({
   description,
   actionLabel,
   onAction,
-  className
+  className,
 }: EmptyStateProps) {
   return (
-    <div className={cn("flex flex-col items-center justify-center p-8 md:p-12 text-center rounded-2xl border border-dashed border-border/70 bg-card/30 backdrop-blur-sm", className)}>
-      <div className="h-12 w-12 rounded-2xl bg-muted/50 border border-border/50 flex items-center justify-center text-muted-foreground mb-4">
-        <Icon className="h-6 w-6 opacity-70" />
+    <div
+      className={cn(
+        "flex flex-col items-center justify-center p-8 text-center rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)]",
+        className
+      )}
+    >
+      <div className="h-10 w-10 rounded-[4px] bg-[var(--ds-bg)] border border-[var(--ds-border)] flex items-center justify-center text-[var(--ds-text-secondary)] mb-4">
+        <Icon className="h-5 w-5" aria-hidden="true" />
       </div>
-      <h3 className="text-base font-semibold text-foreground tracking-tight">{title}</h3>
-      <p className="text-xs md:text-sm text-muted-foreground max-w-sm mt-1 mb-5">{description}</p>
-      {actionLabel && (
-        <Button onClick={onAction} size="sm" className="bg-primary text-primary-foreground font-medium rounded-full px-5">
+      <h3 className="text-[16px] font-semibold text-[var(--ds-text)]">{title}</h3>
+      <p className="text-[14px] text-[var(--ds-text-secondary)] max-w-sm mt-1 mb-5">
+        {description}
+      </p>
+      {actionLabel && onAction && (
+        <Button onClick={onAction} size="sm">
           {actionLabel}
         </Button>
       )}

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { NativeSelect } from "@/components/ui/select"
 import {
   Users,
   Shield,
@@ -38,9 +39,9 @@ import { Label } from "@/components/ui/label"
 
 const ROLE_COLORS: Record<string, { badge: string; text: string; bg: string }> = {
   "Super Admin": { badge: "border-primary/40 bg-primary/10 text-primary", text: "text-primary", bg: "bg-primary/15" },
-  "Admin": { badge: "border-amber-500/40 bg-amber-500/10 text-amber-400", text: "text-amber-400", bg: "bg-amber-500/15" },
-  "Counsellor": { badge: "border-sky-500/40 bg-sky-500/10 text-sky-400", text: "text-sky-400", bg: "bg-sky-500/15" },
-  "Staff": { badge: "border-purple-500/40 bg-purple-500/10 text-purple-400", text: "text-purple-400", bg: "bg-purple-500/15" },
+  "Admin": { badge: "border-[var(--ds-border)] bg-[var(--ds-warning-subtle)] text-[var(--ds-warning)]", text: "text-[var(--ds-warning)]", bg: "bg-[var(--ds-warning-subtle)]" },
+  "Counsellor": { badge: "border-[var(--ds-border)] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)]", text: "text-[var(--ds-accent)]", bg: "bg-[var(--ds-accent-subtle)]" },
+  "Staff": { badge: "border-[var(--ds-border)] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)]", text: "text-[var(--ds-accent)]", bg: "bg-[var(--ds-accent-subtle)]" },
 }
 
 export function StaffClientView() {
@@ -169,8 +170,8 @@ export function StaffClientView() {
             <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">
               Staff & Team Management
             </h1>
-            <span className="px-3 py-1 rounded-full bg-primary/15 text-primary text-xs font-semibold border border-primary/25 inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
+            <span className="px-3 py-1 rounded-[4px] bg-primary/15 text-primary text-xs font-semibold border border-primary/25 inline-flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-[4px] bg-primary animate-pulse" />
               {staff.length} Active Personnel
             </span>
           </div>
@@ -181,7 +182,7 @@ export function StaffClientView() {
 
         <Button
           onClick={() => setShowAddModal(true)}
-          className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl text-xs flex items-center gap-2 shadow-lg shadow-primary/20 px-4 h-10 transition-all hover:scale-[1.02] active:scale-[0.98]"
+          className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-[8px] text-xs flex items-center gap-2 px-4 h-10 transition-all"
         >
           <Plus className="h-4 w-4" /> Add Team Member
         </Button>
@@ -189,98 +190,98 @@ export function StaffClientView() {
 
       {/* Team Aggregates Ribbon */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="p-4 rounded-2xl bg-[#14100D]/80 border border-white/[0.08] backdrop-blur-xl relative overflow-hidden group">
+        <div className="p-4 rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] relative overflow-hidden group">
           <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-primary/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Total Workload Leads</span>
-            <div className="h-8 w-8 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
+            <span className="text-[11px] font-semibold text-muted-foreground">Total Workload Leads</span>
+            <div className="h-8 w-8 rounded-[8px] bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
               <Users className="h-4 w-4" />
             </div>
           </div>
-          <p className="text-2xl font-bold text-foreground mt-2 font-mono">{totalLeads}</p>
+          <p className="text-2xl font-bold text-foreground mt-2 tabular-nums">{totalLeads}</p>
           <p className="text-[11px] text-muted-foreground mt-0.5">Distributed across {staff.length} advisors</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#14100D]/80 border border-white/[0.08] backdrop-blur-xl relative overflow-hidden group">
+        <div className="p-4 rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] relative overflow-hidden group">
           <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-emerald-500/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Active Students</span>
-            <div className="h-8 w-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+            <span className="text-[11px] font-semibold text-muted-foreground">Active Students</span>
+            <div className="h-8 w-8 rounded-[8px] bg-[var(--ds-success-subtle)] border border-[var(--ds-border)] flex items-center justify-center text-[var(--ds-success)]">
               <GraduationCap className="h-4 w-4" />
             </div>
           </div>
-          <p className="text-2xl font-bold text-emerald-400 mt-2 font-mono">{totalStudents}</p>
+          <p className="text-2xl font-bold text-[var(--ds-success)] mt-2 tabular-nums">{totalStudents}</p>
           <p className="text-[11px] text-muted-foreground mt-0.5">Enrolled with assigned counselors</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#14100D]/80 border border-white/[0.08] backdrop-blur-xl relative overflow-hidden group">
+        <div className="p-4 rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] relative overflow-hidden group">
           <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-sky-500/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Managed Applications</span>
-            <div className="h-8 w-8 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400">
+            <span className="text-[11px] font-semibold text-muted-foreground">Managed Applications</span>
+            <div className="h-8 w-8 rounded-[8px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] flex items-center justify-center text-[var(--ds-accent)]">
               <FileText className="h-4 w-4" />
             </div>
           </div>
-          <p className="text-2xl font-bold text-sky-400 mt-2 font-mono">{totalApps}</p>
+          <p className="text-2xl font-bold text-[var(--ds-accent)] mt-2 tabular-nums">{totalApps}</p>
           <p className="text-[11px] text-muted-foreground mt-0.5">Live submissions & visa files</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#14100D]/80 border border-white/[0.08] backdrop-blur-xl relative overflow-hidden group">
+        <div className="p-4 rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] relative overflow-hidden group">
           <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-amber-500/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Tasks Completed</span>
-            <div className="h-8 w-8 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+            <span className="text-[11px] font-semibold text-muted-foreground">Tasks Completed</span>
+            <div className="h-8 w-8 rounded-[8px] bg-[var(--ds-warning-subtle)] border border-[var(--ds-border)] flex items-center justify-center text-[var(--ds-warning)]">
               <CheckCircle2 className="h-4 w-4" />
             </div>
           </div>
-          <p className="text-2xl font-bold text-amber-400 mt-2 font-mono">{totalTasks}</p>
+          <p className="text-2xl font-bold text-[var(--ds-warning)] mt-2 tabular-nums">{totalTasks}</p>
           <p className="text-[11px] text-muted-foreground mt-0.5">Resolved counselor action items</p>
         </div>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="p-4 rounded-2xl bg-[#14100D]/75 border border-white/[0.08] backdrop-blur-xl flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between shadow-sm">
+      <div className="p-4 rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         <div className="relative flex-1 w-full sm:min-w-[240px]">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search team member by name, corporate email, or department..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 h-10 rounded-xl bg-black/40 border-white/[0.08] text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/50 w-full"
+            className="pl-10 h-10 rounded-[8px] bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/50 w-full"
           />
         </div>
 
         <div className="grid grid-cols-2 sm:flex items-center gap-2.5 w-full md:w-auto">
-          <select
+          <NativeSelect
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="h-10 w-full sm:w-auto truncate rounded-xl border border-white/[0.08] bg-black/40 px-3 text-xs text-foreground font-medium outline-none hover:border-white/20 transition-colors"
+            className="h-10 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-foreground font-medium outline-none hover:border-[var(--ds-border)] transition-colors"
           >
             <option value="ALL">All Roles</option>
             <option value="Super Admin">Super Admin</option>
             <option value="Admin">Admin</option>
             <option value="Counsellor">Counsellor</option>
             <option value="Staff">Staff</option>
-          </select>
+          </NativeSelect>
 
-          <select
+          <NativeSelect
             value={deptFilter}
             onChange={(e) => setDeptFilter(e.target.value)}
-            className="h-10 w-full sm:w-auto truncate rounded-xl border border-white/[0.08] bg-black/40 px-3 text-xs text-foreground font-medium outline-none hover:border-white/20 transition-colors"
+            className="h-10 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-foreground font-medium outline-none hover:border-[var(--ds-border)] transition-colors"
           >
             <option value="ALL">All Departments</option>
             <option value="Admissions">Admissions</option>
             <option value="Visa Processing">Visa Processing</option>
             <option value="Student Support">Student Support</option>
             <option value="Management">Management</option>
-          </select>
+          </NativeSelect>
         </div>
       </div>
 
       {/* Staff Grid */}
       {filteredStaff.length === 0 ? (
-        <div className="py-16 text-center rounded-2xl border border-white/[0.08] bg-[#14100D]/75 backdrop-blur-xl flex flex-col items-center justify-center space-y-3">
-          <div className="h-12 w-12 rounded-2xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-muted-foreground">
+        <div className="py-16 text-center rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] flex flex-col items-center justify-center space-y-3">
+          <div className="h-12 w-12 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] flex items-center justify-center text-muted-foreground">
             <Users className="h-6 w-6 text-primary" />
           </div>
           <h3 className="text-base font-semibold text-foreground">No personnel match your filters</h3>
@@ -291,7 +292,7 @@ export function StaffClientView() {
             variant="outline"
             size="sm"
             onClick={() => { setSearch(""); setRoleFilter("ALL"); setDeptFilter("ALL"); }}
-            className="border-white/10 text-xs"
+            className="border-[var(--ds-border)] text-xs"
           >
             Reset Filters
           </Button>
@@ -300,7 +301,7 @@ export function StaffClientView() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {filteredStaff.map((s) => {
             const roleStyle = ROLE_COLORS[s.role] || {
-              badge: "border-white/10 bg-white/5 text-muted-foreground",
+              badge: "border-[var(--ds-border)] bg-white/5 text-muted-foreground",
               text: "text-muted-foreground",
               bg: "bg-white/5"
             }
@@ -308,16 +309,14 @@ export function StaffClientView() {
             return (
               <Card
                 key={s.id}
-                className="border-white/[0.08] bg-[#15100D]/90 backdrop-blur-xl shadow-lg hover:border-primary/40 transition-all duration-300 relative overflow-hidden group"
+                className="border-[var(--ds-border)] bg-[var(--ds-surface)] hover:border-primary/40 transition-all duration-300 relative overflow-hidden group"
               >
                 {/* Subtle top edge gradient on hover */}
-                <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-primary/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-
                 <CardContent className="p-6 space-y-5">
                   {/* Profile Header */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3.5">
-                      <div className="h-13 w-13 rounded-2xl bg-gradient-to-br from-[#271A12] to-[#17100A] border border-primary/30 flex items-center justify-center font-bold text-base text-primary shrink-0 shadow-inner group-hover:border-primary/60 transition-colors">
+                      <div className="h-12 w-12 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] flex items-center justify-center font-semibold text-base text-[var(--ds-accent)] shrink-0">
                         {s.avatar}
                       </div>
                       <div>
@@ -327,7 +326,7 @@ export function StaffClientView() {
                           </h3>
                         </div>
                         <div className="flex items-center gap-2 mt-1 flex-wrap">
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${roleStyle.badge}`}>
+                          <span className={`px-2 py-0.5 rounded-[4px] text-[10px] font-semibold border ${roleStyle.badge}`}>
                             {s.role}
                           </span>
                           <span className="text-white/20 text-xs">•</span>
@@ -339,14 +338,14 @@ export function StaffClientView() {
                       </div>
                     </div>
 
-                    <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 inline-flex items-center gap-1.5 shrink-0">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span className="px-2.5 py-1 rounded-[4px] text-[10px] font-semibold bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)] inline-flex items-center gap-1.5 shrink-0">
+                      <span className="h-1.5 w-1.5 rounded-[4px] bg-emerald-400 animate-pulse" />
                       {s.status}
                     </span>
                   </div>
 
                   {/* Contact Information */}
-                  <div className="p-3 rounded-xl bg-black/40 border border-white/[0.05] grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <div className="p-3 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                     <a
                       href={`mailto:${s.email}`}
                       className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors truncate"
@@ -357,10 +356,10 @@ export function StaffClientView() {
                     </a>
                     <a
                       href={`tel:${s.phone}`}
-                      className="flex items-center gap-2 text-muted-foreground hover:text-sky-400 transition-colors truncate"
+                      className="flex items-center gap-2 text-muted-foreground hover:text-[var(--ds-accent)] transition-colors truncate"
                       title={s.phone}
                     >
-                      <Phone className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+                      <Phone className="h-3.5 w-3.5 text-[var(--ds-accent)] shrink-0" />
                       <span className="truncate">{s.phone}</span>
                     </a>
                   </div>
@@ -368,26 +367,26 @@ export function StaffClientView() {
                   {/* Workload Stats Bar */}
                   <div>
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground font-medium mb-2">
-                      <span className="uppercase tracking-wider text-[10px]">Workload Distribution</span>
-                      <span className="text-primary font-mono">{s.assignedLeads + s.assignedStudents} Active Cases</span>
+                      <span className="text-[10px]">Workload Distribution</span>
+                      <span className="text-primary tabular-nums">{s.assignedLeads + s.assignedStudents} Active Cases</span>
                     </div>
 
                     <div className="grid grid-cols-4 gap-2 text-center text-xs">
-                      <div className="p-2.5 rounded-xl bg-black/50 border border-white/[0.06] hover:border-white/10 transition-colors">
-                        <p className="text-[10px] text-muted-foreground uppercase font-medium">Leads</p>
-                        <p className="text-base font-bold text-foreground mt-0.5 font-mono">{s.assignedLeads}</p>
+                      <div className="p-2.5 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] hover:border-[var(--ds-border)] transition-colors">
+                        <p className="text-[10px] text-muted-foreground font-medium">Leads</p>
+                        <p className="text-base font-bold text-foreground mt-0.5 tabular-nums">{s.assignedLeads}</p>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-black/50 border border-white/[0.06] hover:border-emerald-500/30 transition-colors">
-                        <p className="text-[10px] text-muted-foreground uppercase font-medium">Students</p>
-                        <p className="text-base font-bold text-emerald-400 mt-0.5 font-mono">{s.assignedStudents}</p>
+                      <div className="p-2.5 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] hover:border-[var(--ds-border)] transition-colors">
+                        <p className="text-[10px] text-muted-foreground font-medium">Students</p>
+                        <p className="text-base font-bold text-[var(--ds-success)] mt-0.5 tabular-nums">{s.assignedStudents}</p>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-black/50 border border-white/[0.06] hover:border-sky-500/30 transition-colors">
-                        <p className="text-[10px] text-muted-foreground uppercase font-medium">Apps</p>
-                        <p className="text-base font-bold text-sky-400 mt-0.5 font-mono">{s.applications}</p>
+                      <div className="p-2.5 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] hover:border-[var(--ds-border)] transition-colors">
+                        <p className="text-[10px] text-muted-foreground font-medium">Apps</p>
+                        <p className="text-base font-bold text-[var(--ds-accent)] mt-0.5 tabular-nums">{s.applications}</p>
                       </div>
-                      <div className="p-2.5 rounded-xl bg-black/50 border border-white/[0.06] hover:border-amber-500/30 transition-colors">
-                        <p className="text-[10px] text-muted-foreground uppercase font-medium">Tasks Done</p>
-                        <p className="text-base font-bold text-amber-400 mt-0.5 font-mono">{s.completedTasks}</p>
+                      <div className="p-2.5 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] hover:border-[var(--ds-border)] transition-colors">
+                        <p className="text-[10px] text-muted-foreground font-medium">Tasks Done</p>
+                        <p className="text-base font-bold text-[var(--ds-warning)] mt-0.5 tabular-nums">{s.completedTasks}</p>
                       </div>
                     </div>
                   </div>
@@ -400,10 +399,10 @@ export function StaffClientView() {
 
       {/* Add Staff Modal */}
       <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-        <DialogContent className="max-w-md bg-[#15100D] border-white/10 text-white rounded-2xl shadow-2xl p-6">
+        <DialogContent className="max-w-md bg-[var(--ds-surface)] border-[var(--ds-border)] text-white rounded-[8px] p-6">
           <form onSubmit={handleAddSubmit}>
             <DialogHeader>
-              <div className="h-10 w-10 rounded-xl bg-primary/10 border border-primary/25 flex items-center justify-center text-primary mb-2">
+              <div className="h-10 w-10 rounded-[8px] bg-primary/10 border border-primary/25 flex items-center justify-center text-primary mb-2">
                 <Users className="h-5 w-5" />
               </div>
               <DialogTitle className="text-white text-lg font-bold">
@@ -425,7 +424,7 @@ export function StaffClientView() {
                   placeholder="e.g. Anjali Nair"
                   value={newStaff.name || ""}
                   onChange={(e) => setNewStaff({ ...newStaff, name: e.target.value })}
-                  className="bg-black/40 border-white/[0.08] text-xs h-10 rounded-xl text-foreground focus:border-primary/50"
+                  className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs h-10 rounded-[8px] text-foreground focus:border-primary/50"
                 />
               </div>
 
@@ -441,7 +440,7 @@ export function StaffClientView() {
                     placeholder="anjali@pathway.com"
                     value={newStaff.email || ""}
                     onChange={(e) => setNewStaff({ ...newStaff, email: e.target.value })}
-                    className="bg-black/40 border-white/[0.08] text-xs h-10 rounded-xl text-foreground focus:border-primary/50"
+                    className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs h-10 rounded-[8px] text-foreground focus:border-primary/50"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -453,7 +452,7 @@ export function StaffClientView() {
                     placeholder="+91 98200..."
                     value={newStaff.phone || ""}
                     onChange={(e) => setNewStaff({ ...newStaff, phone: e.target.value })}
-                    className="bg-black/40 border-white/[0.08] text-xs h-10 rounded-xl text-foreground focus:border-primary/50"
+                    className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs h-10 rounded-[8px] text-foreground focus:border-primary/50"
                   />
                 </div>
               </div>
@@ -463,9 +462,9 @@ export function StaffClientView() {
                   <Label htmlFor="sRole" className="text-xs font-semibold text-foreground">
                     System Role
                   </Label>
-                  <select
+                  <NativeSelect
                     id="sRole"
-                    className="w-full h-10 rounded-xl border border-white/[0.08] bg-black/40 px-3 text-xs text-foreground outline-none focus:border-primary/50"
+                    className="w-full h-10 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-foreground outline-none focus:border-primary/50"
                     value={newStaff.role || "Counsellor"}
                     onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value as any })}
                   >
@@ -473,15 +472,15 @@ export function StaffClientView() {
                     <option value="Admin">Admin</option>
                     <option value="Staff">Staff</option>
                     <option value="Super Admin">Super Admin</option>
-                  </select>
+                  </NativeSelect>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="sDept" className="text-xs font-semibold text-foreground">
                     Department
                   </Label>
-                  <select
+                  <NativeSelect
                     id="sDept"
-                    className="w-full h-10 rounded-xl border border-white/[0.08] bg-black/40 px-3 text-xs text-foreground outline-none focus:border-primary/50"
+                    className="w-full h-10 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-foreground outline-none focus:border-primary/50"
                     value={newStaff.department || "Admissions"}
                     onChange={(e) => setNewStaff({ ...newStaff, department: e.target.value as any })}
                   >
@@ -489,23 +488,23 @@ export function StaffClientView() {
                     <option value="Visa Processing">Visa Processing</option>
                     <option value="Student Support">Student Support</option>
                     <option value="Management">Management</option>
-                  </select>
+                  </NativeSelect>
                 </div>
               </div>
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t border-white/[0.08]">
+            <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t border-[var(--ds-border)]">
               <Button
                 type="button"
                 variant="ghost"
                 onClick={() => setShowAddModal(false)}
-                className="text-muted-foreground hover:text-foreground text-xs rounded-xl"
+                className="text-muted-foreground hover:text-foreground text-xs rounded-[8px]"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs rounded-xl shadow-md shadow-primary/20"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs rounded-[8px]"
               >
                 Create Account
               </Button>

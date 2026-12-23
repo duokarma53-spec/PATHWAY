@@ -142,13 +142,9 @@ export function PwaRegister() {
       {/* ── Install App Banner ──────────────────────────────────────────── */}
       {showInstallBanner && !installed && (
         <div
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[9999] flex items-center gap-3
-            bg-[#1A1F2E] border border-[#D4AF37]/30 text-white rounded-2xl px-4 py-3
-            shadow-2xl shadow-black/40 backdrop-blur-xl
-            animate-in slide-in-from-bottom-4 duration-400
-            max-w-sm w-[calc(100vw-2.5rem)]"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[9999] flex items-center gap-3 bg-[var(--ds-surface)] border border-[#D4AF37]/30 text-white rounded-[8px] px-4 py-3 animate-in slide-in-from-bottom-4 duration-400 max-w-sm w-[calc(100vw-2.5rem)]"
         >
-          <div className="h-10 w-10 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0 overflow-hidden">
+          <div className="h-10 w-10 rounded-[8px] bg-white/10 border border-[var(--ds-border)] flex items-center justify-center shrink-0 overflow-hidden">
             <img src="/images/logo.png" alt="Pathway" className="h-7 w-7 object-contain" />
           </div>
           <div className="flex-1 min-w-0">
@@ -159,7 +155,7 @@ export function PwaRegister() {
           </div>
           <button
             onClick={handleInstall}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#D4AF37] text-[#1A1F2E] text-[11px] font-bold shrink-0 hover:bg-[#e8c84a] transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[#D4AF37] text-[#1A1F2E] text-[11px] font-bold shrink-0 hover:bg-[#e8c84a] transition-colors"
           >
             <Download className="h-3 w-3" />
             Install
@@ -177,13 +173,9 @@ export function PwaRegister() {
       {/* ── Notification Permission Banner ──────────────────────────────── */}
       {showNotifBanner && (
         <div
-          className="fixed top-5 left-1/2 -translate-x-1/2 z-[9999] flex items-center gap-3
-            bg-[#1A1F2E] border border-[#D4AF37]/30 text-white rounded-2xl px-4 py-3
-            shadow-2xl shadow-black/40 backdrop-blur-xl
-            animate-in slide-in-from-top-4 duration-400
-            max-w-sm w-[calc(100vw-2.5rem)]"
+          className="fixed top-5 left-1/2 -translate-x-1/2 z-[9999] flex items-center gap-3 bg-[var(--ds-surface)] border border-[#D4AF37]/30 text-white rounded-[8px] px-4 py-3 animate-in slide-in-from-top-4 duration-400 max-w-sm w-[calc(100vw-2.5rem)]"
         >
-          <div className="h-9 w-9 rounded-xl bg-[#D4AF37]/10 border border-[#D4AF37]/30 flex items-center justify-center shrink-0">
+          <div className="h-9 w-9 rounded-[8px] bg-[#D4AF37]/10 border border-[#D4AF37]/30 flex items-center justify-center shrink-0">
             <BellRing className="h-4 w-4 text-[#D4AF37]" />
           </div>
           <div className="flex-1 min-w-0">
@@ -194,7 +186,7 @@ export function PwaRegister() {
           </div>
           <button
             onClick={handleRequestNotifications}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#D4AF37] text-[#1A1F2E] text-[11px] font-bold shrink-0 hover:bg-[#e8c84a] transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[#D4AF37] text-[#1A1F2E] text-[11px] font-bold shrink-0 hover:bg-[#e8c84a] transition-colors"
           >
             Allow
           </button>

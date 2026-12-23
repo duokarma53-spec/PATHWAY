@@ -152,7 +152,7 @@ export function DestinationsClientView() {
             <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">
               Study Abroad Destinations
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full bg-primary/20 text-primary text-xs font-bold border border-primary/30">
+            <span className="px-2.5 py-0.5 rounded-[4px] bg-primary/20 text-primary text-xs font-bold border border-primary/30">
               {destinations.length} Key Regions
             </span>
           </div>
@@ -163,7 +163,7 @@ export function DestinationsClientView() {
 
         <Button
           onClick={() => setShowAddModal(true)}
-          className="bg-primary text-primary-foreground font-semibold rounded-xl text-xs flex items-center gap-1.5 shadow-md shadow-primary/20"
+          className="bg-primary text-primary-foreground font-semibold rounded-[8px] text-xs flex items-center gap-1.5"
         >
           <Plus className="h-4 w-4" /> Add Destination
         </Button>
@@ -175,9 +175,9 @@ export function DestinationsClientView() {
           <div
             key={dest.id}
             onClick={() => setSelectedDest(dest)}
-            className={`p-4 rounded-2xl border text-left transition-all cursor-pointer relative group ${
+            className={`p-4 rounded-[8px] border text-left transition-all cursor-pointer relative group ${
               selectedDest?.id === dest.id
-                ? "bg-primary/10 border-primary/50 shadow-md ring-1 ring-primary/40"
+                ? "bg-primary/10 border-primary/50 ring-1 ring-primary/40"
                 : "bg-card/75 border-border/60 hover:border-border hover:bg-card"
             }`}
           >
@@ -185,7 +185,7 @@ export function DestinationsClientView() {
               <span className="text-3xl">{dest.flag}</span>
               <button
                 onClick={(e) => handleDeleteDestination(dest.id, dest.name, e)}
-                className="opacity-0 group-hover:opacity-100 p-1 rounded-lg text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 transition-all"
+                className="opacity-0 group-hover:opacity-100 p-1 rounded-[4px] text-muted-foreground hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] transition-all"
                 title="Delete Destination"
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -209,7 +209,7 @@ export function DestinationsClientView() {
           No destinations in Supabase yet. Click &ldquo;Add Destination&rdquo; to publish one to the CRM and website.
         </Card>
       ) : (
-      <Card className="border-border/60 bg-card/85 backdrop-blur-xl shadow-lg">
+      <Card className="border-border/60 bg-card/85">
         <CardHeader className="border-b border-border/40 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="text-4xl">{selectedDest.flag}</span>
@@ -227,29 +227,29 @@ export function DestinationsClientView() {
         <CardContent className="p-6 md:p-8 space-y-6">
           {/* Top 3 Metric Highlights */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-4 rounded-2xl bg-muted/30 border border-border/40">
-              <span className="text-xs font-semibold text-muted-foreground uppercase flex items-center gap-1.5">
+            <div className="p-4 rounded-[8px] bg-muted/30 border border-border/40">
+              <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                 <IndianRupee className="h-4 w-4 text-primary" /> Estimated Tuition
               </span>
               <p className="text-base font-bold text-foreground mt-1">{selectedDest.estimatedTuition}</p>
             </div>
-            <div className="p-4 rounded-2xl bg-muted/30 border border-border/40">
-              <span className="text-xs font-semibold text-muted-foreground uppercase flex items-center gap-1.5">
-                <Compass className="h-4 w-4 text-emerald-400" /> Living Costs
+            <div className="p-4 rounded-[8px] bg-muted/30 border border-border/40">
+              <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                <Compass className="h-4 w-4 text-[var(--ds-success)]" /> Living Costs
               </span>
               <p className="text-base font-bold text-foreground mt-1">{selectedDest.livingCosts}</p>
             </div>
-            <div className="p-4 rounded-2xl bg-muted/30 border border-border/40">
-              <span className="text-xs font-semibold text-muted-foreground uppercase flex items-center gap-1.5">
-                <Clock className="h-4 w-4 text-amber-400" /> Deadlines
+            <div className="p-4 rounded-[8px] bg-muted/30 border border-border/40">
+              <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                <Clock className="h-4 w-4 text-[var(--ds-warning)]" /> Deadlines
               </span>
               <p className="text-base font-bold text-foreground mt-1">{selectedDest.importantDeadlines}</p>
             </div>
           </div>
 
           {/* Visa Guidelines */}
-          <div className="p-5 rounded-2xl bg-violet-500/10 border border-violet-500/25 space-y-2">
-            <h4 className="text-sm font-bold text-violet-400 flex items-center gap-2">
+          <div className="p-5 rounded-[8px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] space-y-2">
+            <h4 className="text-sm font-bold text-[var(--ds-accent)] flex items-center gap-2">
               <ShieldCheck className="h-4 w-4" /> Student Visa & Immigration Framework
             </h4>
             <p className="text-xs md:text-sm text-foreground/90 leading-relaxed">
@@ -260,19 +260,19 @@ export function DestinationsClientView() {
           {/* Academic Entry Requirements */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-3">
-              <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+              <h4 className="text-xs font-bold text-muted-foreground flex items-center gap-2">
                 <GraduationCap className="h-4 w-4 text-primary" /> Admission Requirements
               </h4>
-              <p className="text-xs text-foreground/90 leading-relaxed p-4 rounded-xl bg-muted/20 border border-border/40">
+              <p className="text-xs text-foreground/90 leading-relaxed p-4 rounded-[8px] bg-muted/20 border border-border/40">
                 {selectedDest.requirements}
               </p>
             </div>
 
             <div className="space-y-3">
-              <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-amber-400" /> Scholarships & Bursaries
+              <h4 className="text-xs font-bold text-muted-foreground flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-[var(--ds-warning)]" /> Scholarships & Bursaries
               </h4>
-              <p className="text-xs text-foreground/90 leading-relaxed p-4 rounded-xl bg-muted/20 border border-border/40">
+              <p className="text-xs text-foreground/90 leading-relaxed p-4 rounded-[8px] bg-muted/20 border border-border/40">
                 {selectedDest.scholarships}
               </p>
             </div>
@@ -280,14 +280,14 @@ export function DestinationsClientView() {
 
           {/* Popular Courses */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-blue-400" /> In-Demand Courses for International Students
+            <h4 className="text-xs font-bold text-muted-foreground flex items-center gap-2">
+              <BookOpen className="h-4 w-4 text-[var(--ds-accent)]" /> In-Demand Courses for International Students
             </h4>
             <div className="flex flex-wrap gap-2">
               {selectedDest.popularCourses.map((c) => (
                 <span
                   key={c}
-                  className="px-3 py-1.5 rounded-xl bg-card border border-border/60 text-xs font-medium text-foreground shadow-sm"
+                  className="px-3 py-1.5 rounded-[8px] bg-card border border-border/60 text-xs font-medium text-foreground"
                 >
                   {c}
                 </span>
@@ -300,7 +300,7 @@ export function DestinationsClientView() {
 
       {/* Add Destination Modal */}
       <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-        <DialogContent className="max-w-md bg-card/95 backdrop-blur-2xl border-border/70 rounded-2xl">
+        <DialogContent className="max-w-md bg-card/95 border-border/70 rounded-[8px]">
           <form onSubmit={handleAddSubmit}>
             <DialogHeader>
               <DialogTitle className="text-primary flex items-center gap-2 text-base">

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { NativeSelect } from "@/components/ui/select"
 import {
   FileText,
   Search,
@@ -407,14 +408,14 @@ export function DocumentsClientView() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[#F8F5F1]">
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--ds-text)]">
               Document Vault &amp; Verification
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full bg-orange-500/15 text-[#FF8A35] text-xs font-bold border border-orange-500/30">
+            <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] text-xs font-bold border border-[var(--ds-accent)]">
               {documents.length} Records Synced
             </span>
           </div>
-          <p className="text-xs md:text-sm text-[#BDB0A4] mt-1">
+          <p className="text-xs md:text-sm text-[var(--ds-text-secondary)] mt-1">
             Heavy student files live on your Laptop Local Vault; metadata &amp; verification sync across devices via Supabase.
           </p>
         </div>
@@ -423,14 +424,14 @@ export function DocumentsClientView() {
           <Button
             variant="outline"
             onClick={() => openUploadModal("request")}
-            className="border-white/10 bg-[#1D1510] text-[#F8F5F1] hover:bg-white/5 rounded-xl text-xs h-9 px-3.5"
+            className="border-[var(--ds-border)] bg-[var(--ds-bg)] text-[var(--ds-text)] hover:bg-white/5 rounded-[8px] text-xs h-9 px-3.5"
           >
-            <FilePlus2 className="h-4 w-4 mr-1.5 text-amber-400" /> Request Document
+            <FilePlus2 className="h-4 w-4 mr-1.5 text-[var(--ds-warning)]" /> Request Document
           </Button>
           {vaultStatus !== "unsupported" && (
             <Button
               onClick={() => openUploadModal("upload")}
-              className="bg-gradient-to-r from-[#FF6B00] to-[#FF8A35] text-white font-semibold rounded-xl text-xs flex items-center gap-1.5 shadow-md shadow-orange-950/40 h-9 px-4"
+              className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white font-semibold rounded-[8px] text-xs flex items-center gap-1.5 h-9 px-4"
             >
               <Upload className="h-4 w-4" /> Save to Local Vault
             </Button>
@@ -451,22 +452,22 @@ export function DocumentsClientView() {
           {students.slice(0, 3).map((s) => (
             <div
               key={s.id}
-              className="rounded-2xl border border-white/[0.08] bg-[#15100D]/85 p-4 space-y-2 backdrop-blur-md shadow-lg"
+              className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4 space-y-2"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#F8F5F1] truncate">{s.name}</span>
-                <span className="text-xs font-bold text-emerald-400 font-mono">
+                <span className="text-xs font-bold text-[var(--ds-text)] truncate">{s.name}</span>
+                <span className="text-xs font-bold text-[var(--ds-success)] tabular-nums">
                   {s.documentProgress}%
                 </span>
               </div>
-              <div className="h-2 rounded-full bg-[#1D1510] overflow-hidden border border-white/[0.08]">
+              <div className="h-2 rounded-[4px] bg-[var(--ds-bg)] overflow-hidden border border-[var(--ds-border)]">
                 <div
-                  className="h-full bg-emerald-400 rounded-full transition-all duration-500"
+                  className="h-full bg-emerald-400 rounded-[4px] transition-all duration-500"
                   style={{ width: `${s.documentProgress}%` }}
                 />
               </div>
-              <p className="text-[11px] text-[#897B70] truncate">
-                Target: <strong className="text-[#BDB0A4]">{s.destination}</strong>
+              <p className="text-[11px] text-[var(--ds-text-secondary)] truncate">
+                Target: <strong className="text-[var(--ds-text-secondary)]">{s.destination}</strong>
               </p>
             </div>
           ))}
@@ -474,55 +475,55 @@ export function DocumentsClientView() {
       )}
 
       {/* Filter and Search Bar */}
-      <div className="rounded-2xl border border-white/[0.08] bg-[#15100D]/85 p-3.5 sm:p-4 backdrop-blur-md shadow-xl">
+      <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-3.5 sm:p-4">
         <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch sm:items-center justify-between">
           <div className="relative flex-1 min-w-0">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#897B70]" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ds-text-secondary)]" />
             <input
               placeholder="Search by student, file name, category, or host laptop..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 h-9 rounded-xl bg-[#1D1510] border border-white/[0.08] text-xs text-[#F8F5F1] placeholder:text-[#897B70] outline-none focus:border-orange-500/50"
+              className="w-full pl-10 pr-4 h-9 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] text-xs text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] outline-none focus:border-[var(--ds-accent)]"
             />
           </div>
 
           <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
-            <select
+            <NativeSelect
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="w-full sm:w-auto h-9 rounded-xl border border-white/[0.08] bg-[#1D1510] px-2.5 sm:px-3 text-xs text-[#F8F5F1] font-medium outline-none cursor-pointer truncate"
+              className="w-full sm:w-auto h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-2.5 sm:px-3 text-xs text-[var(--ds-text)] font-medium outline-none cursor-pointer truncate"
             >
-              <option value="ALL" className="bg-[#1D1510]">All Categories</option>
-              <option value="Passport" className="bg-[#1D1510]">Passport</option>
-              <option value="Academic transcripts" className="bg-[#1D1510]">Transcripts</option>
-              <option value="English test" className="bg-[#1D1510]">English test</option>
-              <option value="Financial documents" className="bg-[#1D1510]">Financials</option>
-              <option value="SOP" className="bg-[#1D1510]">SOP / LOR</option>
-              <option value="Visa documents" className="bg-[#1D1510]">Visa docs</option>
-              <option value="Other" className="bg-[#1D1510]">Other</option>
-            </select>
+              <option value="ALL" className="bg-[var(--ds-bg)]">All Categories</option>
+              <option value="Passport" className="bg-[var(--ds-bg)]">Passport</option>
+              <option value="Academic transcripts" className="bg-[var(--ds-bg)]">Transcripts</option>
+              <option value="English test" className="bg-[var(--ds-bg)]">English test</option>
+              <option value="Financial documents" className="bg-[var(--ds-bg)]">Financials</option>
+              <option value="SOP" className="bg-[var(--ds-bg)]">SOP / LOR</option>
+              <option value="Visa documents" className="bg-[var(--ds-bg)]">Visa docs</option>
+              <option value="Other" className="bg-[var(--ds-bg)]">Other</option>
+            </NativeSelect>
 
-            <select
+            <NativeSelect
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full sm:w-auto h-9 rounded-xl border border-white/[0.08] bg-[#1D1510] px-2.5 sm:px-3 text-xs text-[#F8F5F1] font-medium outline-none cursor-pointer truncate"
+              className="w-full sm:w-auto h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-2.5 sm:px-3 text-xs text-[var(--ds-text)] font-medium outline-none cursor-pointer truncate"
             >
-              <option value="ALL" className="bg-[#1D1510]">All Statuses</option>
-              <option value="Approved" className="bg-[#1D1510]">Approved ({approvedCount})</option>
-              <option value="Under Review" className="bg-[#1D1510]">Review ({pendingCount})</option>
-              <option value="Requested" className="bg-[#1D1510]">Requested ({requestedCount})</option>
-              <option value="Rejected" className="bg-[#1D1510]">Rejected ({rejectedCount})</option>
-            </select>
+              <option value="ALL" className="bg-[var(--ds-bg)]">All Statuses</option>
+              <option value="Approved" className="bg-[var(--ds-bg)]">Approved ({approvedCount})</option>
+              <option value="Under Review" className="bg-[var(--ds-bg)]">Review ({pendingCount})</option>
+              <option value="Requested" className="bg-[var(--ds-bg)]">Requested ({requestedCount})</option>
+              <option value="Rejected" className="bg-[var(--ds-bg)]">Rejected ({rejectedCount})</option>
+            </NativeSelect>
           </div>
         </div>
       </div>
 
       {/* Documents Table */}
-      <div className="rounded-2xl border border-white/[0.08] bg-[#15100D]/85 backdrop-blur-md shadow-xl overflow-hidden">
+      <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] overflow-hidden">
         <div className="overflow-x-auto custom-scrollbar">
           <table className="w-full text-left border-collapse text-xs md:text-sm min-w-[780px]">
             <thead>
-              <tr className="border-b border-white/[0.08] bg-[#18120D] text-[#897B70] uppercase text-[11px] tracking-wider font-semibold">
+              <tr className="border-b border-[var(--ds-border)] bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] text-[11px] tracking-wider font-semibold">
                 <th className="py-3.5 px-4">Document File</th>
                 <th className="py-3.5 px-3">Student Name</th>
                 <th className="py-3.5 px-3">Category</th>
@@ -532,17 +533,17 @@ export function DocumentsClientView() {
                 <th className="py-3.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.06]">
+            <tbody className="divide-y divide-[var(--ds-border)]">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-[#897B70]">
-                    <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2 text-[#FF8A35]" />
+                  <td colSpan={7} className="py-12 text-center text-[var(--ds-text-secondary)]">
+                    <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2 text-[var(--ds-accent)]" />
                     Syncing document vault metadata from Supabase...
                   </td>
                 </tr>
               ) : filteredDocs.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-[#897B70]">
+                  <td colSpan={7} className="py-12 text-center text-[var(--ds-text-secondary)]">
                     No documents found. Click &ldquo;Save to Local Vault&rdquo; on your laptop or &ldquo;Request Document&rdquo; from any device.
                   </td>
                 </tr>
@@ -550,51 +551,51 @@ export function DocumentsClientView() {
                 filteredDocs.map((doc) => {
                   const localReadable = canReadDocLocally(doc)
                   return (
-                    <tr key={doc.id} className="hover:bg-white/[0.02] transition-colors">
+                    <tr key={doc.id} className="hover:bg-[var(--ds-bg)] transition-colors">
                       <td className="py-3.5 px-4 min-w-[210px]">
                         <div className="flex items-center gap-3">
-                          <div className="h-8 w-8 rounded-lg bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400 shrink-0">
+                          <div className="h-8 w-8 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] flex items-center justify-center text-[var(--ds-accent)] shrink-0">
                             <FileText className="h-4 w-4" />
                           </div>
                           <div className="min-w-0">
-                            <p className="font-bold text-[#F8F5F1] truncate max-w-[220px]">
+                            <p className="font-bold text-[var(--ds-text)] truncate max-w-[220px]">
                               {doc.fileName}
                             </p>
-                            <span className="text-[10px] text-[#897B70] font-mono">
+                            <span className="text-[10px] text-[var(--ds-text-secondary)] tabular-nums">
                               {doc.fileSize} • {doc.uploadDate}
                             </span>
                           </div>
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-3 font-semibold text-[#F8F5F1] whitespace-nowrap">
+                      <td className="py-3.5 px-3 font-semibold text-[var(--ds-text)] whitespace-nowrap">
                         {doc.studentName}
                       </td>
 
                       <td className="py-3.5 px-3 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-md bg-[#1D1510] text-[#BDB0A4] text-xs font-medium border border-white/[0.08]">
+                        <span className="px-2 py-0.5 rounded-[4px] bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] text-xs font-medium border border-[var(--ds-border)]">
                           {doc.category}
                         </span>
                       </td>
 
                       <td className="py-3.5 px-3 whitespace-nowrap">
                         {doc.storageMode === "requested" ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[11px]">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[var(--ds-warning-subtle)] text-[var(--ds-warning)] border border-[var(--ds-border)] text-[11px]">
                             Pending Upload
                           </span>
                         ) : localReadable ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-300 border border-emerald-500/25 text-[11px]">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)] text-[11px]">
                             <HardDrive className="h-3 w-3" /> Ready Locally
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] text-[#BDB0A4] border border-white/10 text-[11px]">
-                            <Lock className="h-3 w-3 text-amber-400" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] border border-[var(--ds-border)] text-[11px]">
+                            <Lock className="h-3 w-3 text-[var(--ds-warning)]" />
                             {doc.vaultLabel || "Laptop Only"}
                           </span>
                         )}
                       </td>
 
-                      <td className="py-3.5 px-3 whitespace-nowrap text-[#897B70] font-mono">
+                      <td className="py-3.5 px-3 whitespace-nowrap text-[var(--ds-text-secondary)] tabular-nums">
                         {doc.expiryDate || "—"}
                       </td>
 
@@ -608,7 +609,7 @@ export function DocumentsClientView() {
                             <Button
                               size="sm"
                               onClick={() => openUploadModal("upload", doc)}
-                              className="h-7 text-xs bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 border border-orange-500/30 rounded-lg px-2.5"
+                              className="h-7 text-xs bg-[var(--ds-accent-subtle)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-accent)] rounded-[4px] px-2.5"
                             >
                               <Upload className="h-3 w-3 mr-1" /> Attach File
                             </Button>
@@ -617,7 +618,7 @@ export function DocumentsClientView() {
                               size="sm"
                               variant="ghost"
                               onClick={() => handleOpenPreview(doc)}
-                              className="h-7 text-xs text-[#BDB0A4] hover:text-[#F8F5F1] hover:bg-white/5 rounded-lg px-2"
+                              className="h-7 text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-white/5 rounded-[4px] px-2"
                               title={localReadable ? "Preview local file" : "View document details"}
                             >
                               <Eye className="h-3.5 w-3.5 mr-1" />
@@ -630,7 +631,7 @@ export function DocumentsClientView() {
                               size="sm"
                               variant="ghost"
                               onClick={() => handleDownloadLocal(doc)}
-                              className="h-7 w-7 p-0 text-sky-400 hover:bg-sky-500/10 rounded-lg"
+                              className="h-7 w-7 p-0 text-[var(--ds-accent)] hover:bg-[var(--ds-accent-subtle)] rounded-[4px]"
                               title="Save / Download from Local Vault"
                             >
                               <Download className="h-3.5 w-3.5" />
@@ -641,7 +642,7 @@ export function DocumentsClientView() {
                             <Button
                               size="sm"
                               onClick={() => handleVerify(doc, "Approved")}
-                              className="h-7 text-xs bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg px-2.5 shadow-sm"
+                              className="h-7 text-xs bg-emerald-500 hover:bg-emerald-600 text-white rounded-[4px] px-2.5"
                             >
                               Approve
                             </Button>
@@ -651,7 +652,7 @@ export function DocumentsClientView() {
                               size="sm"
                               variant="ghost"
                               onClick={() => handleVerify(doc, "Rejected")}
-                              className="h-7 text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 rounded-lg px-2"
+                              className="h-7 text-xs text-[var(--ds-danger)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] rounded-[4px] px-2"
                             >
                               Reject
                             </Button>
@@ -660,7 +661,7 @@ export function DocumentsClientView() {
                             size="sm"
                             variant="ghost"
                             onClick={() => handleDeleteDocument(doc)}
-                            className="h-7 w-7 p-0 text-[#897B70] hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors"
+                            className="h-7 w-7 p-0 text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] rounded-[4px] transition-colors"
                             title="Delete Document"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -678,21 +679,21 @@ export function DocumentsClientView() {
 
       {/* Upload / Request Modal */}
       <Dialog open={showUploadModal} onOpenChange={setShowUploadModal}>
-        <DialogContent className="sm:max-w-[500px] bg-[#15100D] border border-white/[0.12] text-[#F8F5F1] shadow-2xl rounded-2xl">
+        <DialogContent className="sm:max-w-[500px] bg-[var(--ds-surface)] border border-[var(--ds-border)] text-[var(--ds-text)] rounded-[8px]">
           <DialogHeader>
-            <DialogTitle className="text-[#F8F5F1] font-bold text-base flex items-center gap-2">
+            <DialogTitle className="text-[var(--ds-text)] font-bold text-base flex items-center gap-2">
               {modalMode === "upload" ? (
                 <>
-                  <HardDrive className="h-4 w-4 text-[#FF6B00]" />
+                  <HardDrive className="h-4 w-4 text-[var(--ds-accent)]" />
                   {fulfillingDoc ? "Fulfill Requested Document" : "Save Document to Local Vault"}
                 </>
               ) : (
                 <>
-                  <Plus className="h-4 w-4 text-amber-400" /> Request Student Document
+                  <Plus className="h-4 w-4 text-[var(--ds-warning)]" /> Request Student Document
                 </>
               )}
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#897B70]">
+            <DialogDescription className="text-xs text-[var(--ds-text-secondary)]">
               {modalMode === "upload"
                 ? "The file writes directly to your laptop SSD folder. Only metadata syncs to Supabase."
                 : "Creates a checklist item synced across mobile & laptop until the file is saved locally."}
@@ -701,75 +702,75 @@ export function DocumentsClientView() {
 
           <form onSubmit={handleModalSubmit} className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <Label className="text-xs text-[#BDB0A4]">Student</Label>
-              <select
+              <Label className="text-xs text-[var(--ds-text-secondary)]">Student</Label>
+              <NativeSelect
                 value={selectedStudentId}
                 onChange={(e) => setSelectedStudentId(e.target.value)}
                 required
-                className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] font-medium outline-none"
+                className="w-full h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-medium outline-none"
               >
                 {students.length === 0 ? (
                   <option value="">No enrolled students yet</option>
                 ) : (
                   students.map((s) => (
-                    <option key={s.id} value={s.id} className="bg-[#1D1510]">
+                    <option key={s.id} value={s.id} className="bg-[var(--ds-bg)]">
                       {s.name} ({s.destination})
                     </option>
                   ))
                 )}
-              </select>
+              </NativeSelect>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-xs text-[#BDB0A4]">Category</Label>
-                <select
+                <Label className="text-xs text-[var(--ds-text-secondary)]">Category</Label>
+                <NativeSelect
                   value={docCategory}
                   onChange={(e) => setDocCategory(e.target.value as StudentDocument["category"])}
-                  className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] font-medium outline-none"
+                  className="w-full h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-medium outline-none"
                 >
-                  <option value="Passport" className="bg-[#1D1510]">Passport</option>
-                  <option value="Academic transcripts" className="bg-[#1D1510]">Academic transcripts</option>
-                  <option value="English test" className="bg-[#1D1510]">English test</option>
-                  <option value="Financial documents" className="bg-[#1D1510]">Financial documents</option>
-                  <option value="SOP" className="bg-[#1D1510]">SOP / LOR</option>
-                  <option value="Visa documents" className="bg-[#1D1510]">Visa documents</option>
-                  <option value="Other" className="bg-[#1D1510]">Other</option>
-                </select>
+                  <option value="Passport" className="bg-[var(--ds-bg)]">Passport</option>
+                  <option value="Academic transcripts" className="bg-[var(--ds-bg)]">Academic transcripts</option>
+                  <option value="English test" className="bg-[var(--ds-bg)]">English test</option>
+                  <option value="Financial documents" className="bg-[var(--ds-bg)]">Financial documents</option>
+                  <option value="SOP" className="bg-[var(--ds-bg)]">SOP / LOR</option>
+                  <option value="Visa documents" className="bg-[var(--ds-bg)]">Visa documents</option>
+                  <option value="Other" className="bg-[var(--ds-bg)]">Other</option>
+                </NativeSelect>
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs text-[#BDB0A4]">Expiry Date (Optional)</Label>
+                <Label className="text-xs text-[var(--ds-text-secondary)]">Expiry Date (Optional)</Label>
                 <Input
                   type="date"
                   value={expiryDate}
                   onChange={(e) => setExpiryDate(e.target.value)}
-                  className="bg-[#1D1510] border-white/[0.1] text-xs text-[#F8F5F1] rounded-xl h-9"
+                  className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs text-[var(--ds-text)] rounded-[8px] h-9"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs text-[#BDB0A4]">Document Title / Label</Label>
+              <Label className="text-xs text-[var(--ds-text-secondary)]">Document Title / Label</Label>
               <Input
                 placeholder="e.g. HDFC Sponsor Bank Statement 6 Months"
                 value={docTitle}
                 onChange={(e) => setDocTitle(e.target.value)}
-                className="bg-[#1D1510] border-white/[0.1] text-xs text-[#F8F5F1] rounded-xl h-9"
+                className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs text-[var(--ds-text)] rounded-[8px] h-9"
               />
             </div>
 
             {modalMode === "upload" && (
               <div className="space-y-1.5">
-                <Label className="text-xs text-[#BDB0A4]">Select File (Saved Locally on Laptop)</Label>
+                <Label className="text-xs text-[var(--ds-text-secondary)]">Select File (Saved Locally on Laptop)</Label>
                 <Input
                   type="file"
                   required
                   onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                  className="bg-[#1D1510] border-white/[0.1] text-xs text-[#F8F5F1] rounded-xl h-10 pt-2 file:mr-3 file:rounded-lg file:border-0 file:bg-orange-500/20 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-orange-300"
+                  className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs text-[var(--ds-text)] rounded-[8px] h-10 pt-2 file:mr-3 file:rounded-[4px] file:border-0 file:bg-[var(--ds-accent-subtle)] file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[var(--ds-accent)]"
                 />
                 {selectedFile && (
-                  <p className="text-[11px] text-emerald-400 font-mono">
+                  <p className="text-[11px] text-[var(--ds-success)] tabular-nums">
                     Selected: {selectedFile.name} ({(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)
                   </p>
                 )}
@@ -777,12 +778,12 @@ export function DocumentsClientView() {
             )}
 
             <div className="space-y-1.5">
-              <Label className="text-xs text-[#BDB0A4]">Internal Notes</Label>
+              <Label className="text-xs text-[var(--ds-text-secondary)]">Internal Notes</Label>
               <Input
                 placeholder="Optional compliance notes or instructions"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="bg-[#1D1510] border-white/[0.1] text-xs text-[#F8F5F1] rounded-xl h-9"
+                className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs text-[var(--ds-text)] rounded-[8px] h-9"
               />
             </div>
 
@@ -791,14 +792,14 @@ export function DocumentsClientView() {
                 type="button"
                 variant="ghost"
                 onClick={() => setShowUploadModal(false)}
-                className="text-xs text-[#897B70] hover:text-[#F8F5F1] rounded-xl"
+                className="text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] rounded-[8px]"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={submitting || students.length === 0}
-                className="bg-gradient-to-r from-[#FF6B00] to-[#FF8A35] text-white text-xs font-semibold rounded-xl shadow-md"
+                className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white text-xs font-semibold rounded-[8px]"
               >
                 {submitting
                   ? "Saving..."

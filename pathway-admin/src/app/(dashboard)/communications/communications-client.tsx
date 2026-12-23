@@ -190,23 +190,23 @@ export function CommunicationsClientView() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[#F8F5F1]">
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--ds-text)]">
               Communications Hub
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full bg-orange-500/15 text-[#FF8A35] text-xs font-bold border border-orange-500/30 flex items-center gap-1">
+            <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] text-xs font-bold border border-[var(--ds-accent)] flex items-center gap-1">
               <Sparkles className="h-3 w-3" /> Live Dispatch
             </span>
           </div>
-          <p className="text-xs md:text-sm text-[#BDB0A4] mt-1">
+          <p className="text-xs md:text-sm text-[var(--ds-text-secondary)] mt-1">
             WhatsApp click-to-chat, one-click email outreach, and pre-approved consultancy response templates.
           </p>
         </div>
 
         <div className="flex items-center gap-2 text-xs">
-          <span className="px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1.5 font-semibold">
+          <span className="px-3 py-1.5 rounded-[8px] bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)] flex items-center gap-1.5 font-semibold">
             <MessageCircle className="h-3.5 w-3.5" /> WhatsApp API Ready
           </span>
-          <span className="px-3 py-1.5 rounded-xl bg-sky-500/10 text-sky-400 border border-sky-500/20 flex items-center gap-1.5 font-semibold">
+          <span className="px-3 py-1.5 rounded-[8px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-border)] flex items-center gap-1.5 font-semibold">
             <Mail className="h-3.5 w-3.5" /> Mailto Ready
           </span>
         </div>
@@ -214,28 +214,28 @@ export function CommunicationsClientView() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column (5 of 12 cols): Recipient Selector */}
-        <div className="lg:col-span-5 rounded-2xl bg-[#15100D]/85 border border-white/[0.08] backdrop-blur-md shadow-xl flex flex-col overflow-hidden">
+        <div className="lg:col-span-5 rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] flex flex-col overflow-hidden">
           {/* Panel Header */}
-          <div className="p-4 border-b border-white/[0.08] space-y-3">
+          <div className="p-4 border-b border-[var(--ds-border)] space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-[#F8F5F1]">Select Recipient Student</h3>
-                <p className="text-[11px] text-[#897B70]">Pick a candidate to personalize messaging</p>
+                <h3 className="text-sm font-bold text-[var(--ds-text)]">Select Recipient Student</h3>
+                <p className="text-[11px] text-[var(--ds-text-secondary)]">Pick a candidate to personalize messaging</p>
               </div>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#271A12] border border-orange-500/20 font-bold text-[#FF8A35]">
+              <span className="text-xs px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-accent)] font-bold text-[var(--ds-accent)]">
                 {filteredLeads.length} Available
               </span>
             </div>
 
             {/* Recipient Search */}
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#897B70]" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--ds-text-secondary)]" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by name, phone, or course..."
-                className="w-full h-8 pl-8 pr-3 rounded-xl bg-[#1D1510] border border-white/[0.08] text-xs text-[#F8F5F1] placeholder:text-[#897B70] outline-none focus:border-orange-500/50"
+                className="w-full h-8 pl-8 pr-3 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] text-xs text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] outline-none focus:border-[var(--ds-accent)]"
               />
             </div>
 
@@ -243,30 +243,30 @@ export function CommunicationsClientView() {
             <div className="flex items-center gap-1.5 text-[11px]">
               <button
                 onClick={() => setChannelFilter("all")}
-                className={`px-2.5 py-1 rounded-lg font-medium transition-colors ${
+                className={`px-2.5 py-1 rounded-[4px] font-medium transition-colors ${
                   channelFilter === "all"
-                    ? "bg-[#271A12] text-[#FF8A35] border border-orange-500/30"
-                    : "text-[#897B70] hover:text-[#F8F5F1]"
+                    ? "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-accent)]"
+                    : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)]"
                 }`}
               >
                 All
               </button>
               <button
                 onClick={() => setChannelFilter("phone")}
-                className={`px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 transition-colors ${
+                className={`px-2.5 py-1 rounded-[4px] font-medium flex items-center gap-1 transition-colors ${
                   channelFilter === "phone"
-                    ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
-                    : "text-[#897B70] hover:text-[#F8F5F1]"
+                    ? "bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)]"
+                    : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)]"
                 }`}
               >
                 <Phone className="h-3 w-3" /> Has Phone
               </button>
               <button
                 onClick={() => setChannelFilter("email")}
-                className={`px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 transition-colors ${
+                className={`px-2.5 py-1 rounded-[4px] font-medium flex items-center gap-1 transition-colors ${
                   channelFilter === "email"
-                    ? "bg-sky-500/15 text-sky-300 border border-sky-500/30"
-                    : "text-[#897B70] hover:text-[#F8F5F1]"
+                    ? "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-border)]"
+                    : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)]"
                 }`}
               >
                 <Mail className="h-3 w-3" /> Has Email
@@ -277,7 +277,7 @@ export function CommunicationsClientView() {
           {/* Recipient List with Fixed Scroll Area */}
           <div className="p-3 space-y-2 max-h-[580px] overflow-y-auto custom-scrollbar flex-1">
             {filteredLeads.length === 0 ? (
-              <div className="text-center py-8 px-4 text-xs text-[#897B70]">
+              <div className="text-center py-8 px-4 text-xs text-[var(--ds-text-secondary)]">
                 No students match your filter.
               </div>
             ) : (
@@ -294,44 +294,44 @@ export function CommunicationsClientView() {
                         if (tpl) handleApplyTemplate(tpl)
                       }
                     }}
-                    className={`w-full text-left p-3 rounded-xl border transition-all duration-150 ${
+                    className={`w-full text-left p-3 rounded-[8px] border transition-all duration-150 ${
                       isSelected
-                        ? "bg-[#271A12] border-orange-500/50 shadow-md shadow-orange-950/20"
-                        : "bg-[#1D1510]/60 border-white/[0.06] hover:bg-[#1D1510] hover:border-white/[0.12]"
+                        ? "bg-[var(--ds-accent-subtle)] border-[var(--ds-accent)]"
+                        : "bg-[var(--ds-bg)] border-[var(--ds-border)] hover:bg-[var(--ds-bg)] hover:border-[var(--ds-border)]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div
-                          className={`h-7 w-7 rounded-lg flex items-center justify-center font-bold text-[11px] shrink-0 ${
+                          className={`h-7 w-7 rounded-[4px] flex items-center justify-center font-bold text-[11px] shrink-0 ${
                             isSelected
-                              ? "bg-orange-500/20 text-[#FF8A35] border border-orange-500/40"
-                              : "bg-[#271A12] text-[#BDB0A4]"
+                              ? "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-accent)]"
+                              : "bg-[var(--ds-accent-subtle)] text-[var(--ds-text-secondary)]"
                           }`}
                         >
                           {lead.avatar || lead.name.slice(0, 2).toUpperCase()}
                         </div>
-                        <span className="font-bold text-xs text-[#F8F5F1] truncate">{lead.name}</span>
+                        <span className="font-bold text-xs text-[var(--ds-text)] truncate">{lead.name}</span>
                       </div>
-                      <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-black/40 text-orange-400 shrink-0">
+                      <span className="text-[10px] tabular-nums font-semibold px-1.5 py-0.5 rounded bg-[var(--ds-bg)] text-[var(--ds-accent)] shrink-0">
                         {lead.leadCode}
                       </span>
                     </div>
 
-                    <p className="text-[11px] text-[#BDB0A4] mt-1.5 truncate flex items-center gap-1.5">
+                    <p className="text-[11px] text-[var(--ds-text-secondary)] mt-1.5 truncate flex items-center gap-1.5">
                       <span className="truncate">{lead.course}</span>
-                      <span className="text-[#897B70]">•</span>
-                      <span className="text-[#897B70] shrink-0">{lead.preferredDestination}</span>
+                      <span className="text-[var(--ds-text-secondary)]">•</span>
+                      <span className="text-[var(--ds-text-secondary)] shrink-0">{lead.preferredDestination}</span>
                     </p>
 
-                    <div className="flex items-center justify-between text-[10px] text-[#897B70] mt-1">
-                      <span className="font-mono">{lead.phone || "No phone"}</span>
+                    <div className="flex items-center justify-between text-[10px] text-[var(--ds-text-secondary)] mt-1">
+                      <span className="tabular-nums">{lead.phone || "No phone"}</span>
                       <div className="flex items-center gap-1.5">
                         {lead.phone && lead.phone !== "Not specified" && (
-                          <MessageCircle className="h-3 w-3 text-emerald-400" />
+                          <MessageCircle className="h-3 w-3 text-[var(--ds-success)]" />
                         )}
                         {lead.email && lead.email.includes("@") && (
-                          <Mail className="h-3 w-3 text-sky-400" />
+                          <Mail className="h-3 w-3 text-[var(--ds-accent)]" />
                         )}
                       </div>
                     </div>
@@ -345,25 +345,25 @@ export function CommunicationsClientView() {
         {/* Right Column (7 of 12 cols): Active Communication Workspace */}
         <div className="lg:col-span-7 space-y-5">
           {/* Target Student Header Bar */}
-          <div className="rounded-2xl bg-[#15100D]/85 border border-white/[0.08] p-5 backdrop-blur-md shadow-xl">
+          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] p-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
-                <div className="h-12 w-12 rounded-2xl bg-[#271A12] border border-orange-500/30 flex items-center justify-center font-extrabold text-[#FF8A35] text-base shrink-0">
+                <div className="h-12 w-12 rounded-[8px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-accent)] flex items-center justify-center font-extrabold text-[var(--ds-accent)] text-base shrink-0">
                   {selectedLead.avatar || selectedLead.name.slice(0, 2).toUpperCase()}
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-base font-extrabold text-[#F8F5F1]">{selectedLead.name}</h3>
-                    <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-[#271A12] text-[#FF8A35] border border-orange-500/20">
+                    <h3 className="text-base font-extrabold text-[var(--ds-text)]">{selectedLead.name}</h3>
+                    <span className="text-[10px] tabular-nums font-semibold px-2 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-accent)]">
                       {selectedLead.leadCode}
                     </span>
                   </div>
-                  <p className="text-xs text-[#BDB0A4] mt-0.5 flex flex-wrap items-center gap-2">
+                  <p className="text-xs text-[var(--ds-text-secondary)] mt-0.5 flex flex-wrap items-center gap-2">
                     <span>{selectedLead.course}</span>
-                    <span className="text-[#897B70]">•</span>
-                    <span className="text-orange-400 font-medium">{selectedLead.preferredDestination}</span>
-                    <span className="text-[#897B70]">•</span>
-                    <span className="font-mono">{selectedLead.phone}</span>
+                    <span className="text-[var(--ds-text-secondary)]">•</span>
+                    <span className="text-[var(--ds-accent)] font-medium">{selectedLead.preferredDestination}</span>
+                    <span className="text-[var(--ds-text-secondary)]">•</span>
+                    <span className="tabular-nums">{selectedLead.phone}</span>
                   </p>
                 </div>
               </div>
@@ -373,10 +373,10 @@ export function CommunicationsClientView() {
                 <button
                   type="button"
                   onClick={() => setSelectedChannel("whatsapp")}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                  className={`px-3.5 py-2 rounded-[8px] text-xs font-semibold flex items-center gap-1.5 transition-all ${
                     selectedChannel === "whatsapp"
-                      ? "bg-emerald-500 text-white shadow-lg shadow-emerald-950/40 border border-emerald-400/40"
-                      : "bg-[#1D1510] text-[#BDB0A4] hover:text-[#F8F5F1] border border-white/[0.08]"
+                      ? "bg-emerald-500 text-white border border-emerald-400/40"
+                      : "bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] border border-[var(--ds-border)]"
                   }`}
                 >
                   <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
@@ -384,10 +384,10 @@ export function CommunicationsClientView() {
                 <button
                   type="button"
                   onClick={() => setSelectedChannel("email")}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                  className={`px-3.5 py-2 rounded-[8px] text-xs font-semibold flex items-center gap-1.5 transition-all ${
                     selectedChannel === "email"
-                      ? "bg-sky-500 text-white shadow-lg shadow-sky-950/40 border border-sky-400/40"
-                      : "bg-[#1D1510] text-[#BDB0A4] hover:text-[#F8F5F1] border border-white/[0.08]"
+                      ? "bg-sky-500 text-white border border-sky-400/40"
+                      : "bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] border border-[var(--ds-border)]"
                   }`}
                 >
                   <Mail className="h-3.5 w-3.5" /> Email
@@ -397,14 +397,14 @@ export function CommunicationsClientView() {
 
             {/* Validation warnings */}
             {selectedChannel === "whatsapp" && !hasPhone && (
-              <div className="mt-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center gap-2 text-xs text-amber-300">
-                <AlertCircle className="h-4 w-4 shrink-0 text-amber-400" />
+              <div className="mt-4 p-3 rounded-[8px] bg-[var(--ds-warning-subtle)] border border-[var(--ds-border)] flex items-center gap-2 text-xs text-[var(--ds-warning)]">
+                <AlertCircle className="h-4 w-4 shrink-0 text-[var(--ds-warning)]" />
                 <span>Notice: This lead does not have a confirmed phone number for direct WhatsApp dispatch.</span>
               </div>
             )}
             {selectedChannel === "email" && !hasEmail && (
-              <div className="mt-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center gap-2 text-xs text-amber-300">
-                <AlertCircle className="h-4 w-4 shrink-0 text-amber-400" />
+              <div className="mt-4 p-3 rounded-[8px] bg-[var(--ds-warning-subtle)] border border-[var(--ds-border)] flex items-center gap-2 text-xs text-[var(--ds-warning)]">
+                <AlertCircle className="h-4 w-4 shrink-0 text-[var(--ds-warning)]" />
                 <span>Notice: This lead does not have a verified email address for mailto dispatch.</span>
               </div>
             )}
@@ -413,10 +413,10 @@ export function CommunicationsClientView() {
           {/* Templates Carousel / Selector */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#F8F5F1] uppercase tracking-wider flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-[#FF8A35]" /> Pre-Approved Consultancy Templates
+              <span className="text-xs font-bold text-[var(--ds-text)] flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-[var(--ds-accent)]" /> Pre-Approved Consultancy Templates
               </span>
-              <span className="text-[11px] text-[#897B70]">Click any template to auto-fill</span>
+              <span className="text-[11px] text-[var(--ds-text-secondary)]">Click any template to auto-fill</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -426,21 +426,21 @@ export function CommunicationsClientView() {
                   <button
                     key={tpl.id}
                     onClick={() => handleApplyTemplate(tpl)}
-                    className={`p-3.5 text-left rounded-xl border transition-all space-y-1.5 group ${
+                    className={`p-3.5 text-left rounded-[8px] border transition-all space-y-1.5 group ${
                       isActive
-                        ? "bg-[#271A12] border-orange-500/50 shadow-md shadow-orange-950/20"
-                        : "bg-[#15100D]/80 border-white/[0.08] hover:border-orange-500/30 hover:bg-[#1D1510]"
+                        ? "bg-[var(--ds-accent-subtle)] border-[var(--ds-accent)]"
+                        : "bg-[var(--ds-surface)] border-[var(--ds-border)] hover:border-[var(--ds-accent)] hover:bg-[var(--ds-bg)]"
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#F8F5F1] group-hover:text-[#FF8A35] transition-colors">
+                      <span className="text-xs font-bold text-[var(--ds-text)] group-hover:text-[var(--ds-accent)] transition-colors">
                         {tpl.name}
                       </span>
-                      <span className="text-[10px] text-[#897B70] font-mono px-1.5 py-0.5 rounded bg-black/40">
+                      <span className="text-[10px] text-[var(--ds-text-secondary)] tabular-nums px-1.5 py-0.5 rounded bg-[var(--ds-bg)]">
                         {tpl.channel}
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#BDB0A4] line-clamp-1">{tpl.subject}</p>
+                    <p className="text-[11px] text-[var(--ds-text-secondary)] line-clamp-1">{tpl.subject}</p>
                   </button>
                 )
               })}
@@ -448,21 +448,21 @@ export function CommunicationsClientView() {
           </div>
 
           {/* Message Composer Area */}
-          <div className="rounded-2xl bg-[#15100D]/85 border border-white/[0.08] p-5 space-y-4 backdrop-blur-md shadow-xl">
+          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-xs font-bold text-[#F8F5F1]">Message Editor & Preview</span>
-                <p className="text-[11px] text-[#897B70]">Customise greeting, documents list, or meeting notes</p>
+                <span className="text-xs font-bold text-[var(--ds-text)]">Message Editor & Preview</span>
+                <p className="text-[11px] text-[var(--ds-text-secondary)]">Customise greeting, documents list, or meeting notes</p>
               </div>
 
               {composedMessage && (
                 <button
                   onClick={() => handleCopy(composedMessage, "preview")}
-                  className="text-xs text-orange-400 hover:text-orange-300 flex items-center gap-1 transition-colors px-2.5 py-1 rounded-lg bg-orange-500/10 border border-orange-500/20 font-medium"
+                  className="text-xs text-[var(--ds-accent)] hover:text-[var(--ds-accent)] flex items-center gap-1 transition-colors px-2.5 py-1 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-accent)] font-medium"
                 >
                   {copiedId === "preview" ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-emerald-400" /> Copied!
+                      <Check className="h-3.5 w-3.5 text-[var(--ds-success)]" /> Copied!
                     </>
                   ) : (
                     <>
@@ -475,13 +475,13 @@ export function CommunicationsClientView() {
 
             {/* Quick Tag Insert Chips */}
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="text-[#897B70] text-[10px] uppercase font-semibold mr-1">Insert:</span>
+              <span className="text-[var(--ds-text-secondary)] text-[10px] font-semibold mr-1">Insert:</span>
               {["{{name}}", "{{course}}", "{{destination}}", "{{intake}}", "{{counsellor}}"].map((tag) => (
                 <button
                   key={tag}
                   type="button"
                   onClick={() => handleInsertTag(tag)}
-                  className="px-2 py-0.5 rounded-md bg-[#1D1510] hover:bg-[#271A12] text-[#BDB0A4] hover:text-[#FF8A35] border border-white/[0.06] font-mono transition-colors"
+                  className="px-2 py-0.5 rounded-[4px] bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text-secondary)] hover:text-[var(--ds-accent)] border border-[var(--ds-border)] tabular-nums transition-colors"
                 >
                   +{tag.replace(/[{}]/g, "")}
                 </button>
@@ -493,20 +493,20 @@ export function CommunicationsClientView() {
               onChange={(e) => setComposedMessage(e.target.value)}
               placeholder="Click any template above or type your personalized message here to dispatch to the student..."
               rows={8}
-              className="w-full rounded-xl border border-white/[0.1] bg-[#1D1510] p-4 text-xs text-[#F8F5F1] placeholder:text-[#897B70] outline-none font-sans leading-relaxed focus:border-orange-500/50 focus:ring-1 focus:ring-orange-500/20 custom-scrollbar"
+              className="w-full rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] p-4 text-xs text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] outline-none font-sans leading-relaxed focus:border-[var(--ds-accent)] focus:ring-1 focus:ring-[var(--ds-accent)]/25 custom-scrollbar"
             />
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-white/[0.06]">
-              <div className="text-[11px] text-[#897B70]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[var(--ds-border)]">
+              <div className="text-[11px] text-[var(--ds-text-secondary)]">
                 {composedMessage.length} characters • {composedMessage.split(/\s+/).filter(Boolean).length} words
               </div>
 
               <Button
                 onClick={handleSend}
                 disabled={!composedMessage.trim()}
-                className={`text-xs font-bold rounded-xl flex items-center gap-2 h-10 px-5 shadow-lg transition-all ${
+                className={`text-xs font-bold rounded-[8px] flex items-center gap-2 h-10 px-5 transition-all ${
                   selectedChannel === "whatsapp"
-                    ? "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-emerald-950/40"
+                    ? "bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white shadow-emerald-950/40"
                     : "bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-sky-950/40"
                 }`}
               >

@@ -150,15 +150,15 @@ export function DashboardClientView() {
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
             <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-[4px] bg-emerald-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
             </span>
-            <span className="text-[11px] font-semibold text-primary uppercase tracking-wider">
+            <span className="text-[11px] font-semibold text-primary">
               Consultancy Live Operations
             </span>
           </div>
           <DashboardGreeting />
-          <p className="text-xs text-[#897B70]" suppressHydrationWarning>
+          <p className="text-xs text-[var(--ds-text-secondary)]" suppressHydrationWarning>
             Pathway Education Consultancy • {format(currentDate, "EEEE, MMMM do, yyyy")}.
           </p>
         </div>
@@ -168,7 +168,7 @@ export function DashboardClientView() {
             variant="outline"
             size="sm"
             asChild
-            className="rounded-xl border-white/10 bg-[#16100B]/80 text-xs text-[#F8F5F1] hover:bg-white/[0.06] hover:border-white/20 h-9"
+            className="rounded-[8px] border-[var(--ds-border)] bg-[var(--ds-surface)] text-xs text-[var(--ds-text)] hover:bg-[var(--ds-bg)] hover:border-[var(--ds-border)] h-9"
           >
             <Link href="/appointments" className="flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5 text-primary" />
@@ -190,26 +190,26 @@ export function DashboardClientView() {
         <div className="lg:col-span-8 flex flex-col gap-6">
           
           {/* 1. PRIMARY HERO CHART CARD (Liquid Glass obsidian surface) */}
-          <div className="rounded-3xl liquid-glass-hero p-6 relative overflow-hidden group">
+          <div className="rounded-[8px] liquid-glass-hero p-6 relative overflow-hidden group">
             {/* Fine top hairline glow */}
-            <div className="absolute top-0 left-1/4 right-1/4 h-[1px] bg-gradient-to-r from-transparent via-[#FF6B00]/40 to-transparent" />
+            <div className="absolute top-0 left-1/4 right-1/4 h-[1px] bg-gradient-to-r from-transparent /40 to-transparent" />
 
             {/* Header: Metric + Segmented Pills */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
-                <span className="text-[11.5px] font-semibold text-[#897B70] uppercase tracking-wider block">
+                <span className="text-[11.5px] font-semibold text-[var(--ds-text-secondary)] block">
                   Total Pipeline Volume
                 </span>
                 <div className="flex items-baseline gap-2.5 mt-1">
-                  <span className="text-3xl font-extrabold text-[#F8F5F1] tracking-tight font-mono">
+                  <span className="text-3xl font-extrabold text-[var(--ds-text)] tracking-tight tabular-nums">
                     {totalLeads > 0 ? `${totalLeads} Inquiries` : "0 Inquiries"}
                   </span>
                   {totalLeads > 0 ? (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                    <span className="px-2 py-0.5 rounded-[4px] text-[11px] font-bold bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)]">
                       {totalLeads} Active Leads
                     </span>
                   ) : (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-primary/15 text-primary border border-primary/30">
+                    <span className="px-2 py-0.5 rounded-[4px] text-[11px] font-bold bg-primary/15 text-primary border border-primary/30">
                       Live Sync Active
                     </span>
                   )}
@@ -217,15 +217,15 @@ export function DashboardClientView() {
               </div>
 
               {/* Segmented Period Tabs */}
-              <div className="flex items-center gap-1 p-1 rounded-full bg-black/50 border border-white/[0.08] self-start sm:self-auto backdrop-blur-md">
+              <div className="flex items-center gap-1 p-1 rounded-[4px] bg-[var(--ds-bg)] border border-[var(--ds-border)] self-start sm:self-auto">
                 {(["Day", "Week", "Month", "Year"] as const).map((p) => (
                   <button
                     key={p}
                     onClick={() => setPeriod(p)}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold transition-all ${
+                    className={`px-3 py-1 rounded-[4px] text-xs font-semibold transition-all ${
                       period === p
-                        ? "bg-white/[0.14] text-white shadow-sm"
-                        : "text-[#897B70] hover:text-[#F8F5F1]"
+                        ? "bg-white/[0.14] text-white"
+                        : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)]"
                     }`}
                   >
                     {p}
@@ -242,13 +242,13 @@ export function DashboardClientView() {
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-5">
             
             {/* Card A: RADIANT BURNT-ORANGE FEATURE CARD */}
-            <div className="sm:col-span-5 rounded-3xl liquid-glass-orange p-6 text-white relative overflow-hidden flex flex-col justify-between min-h-[250px] group">
+            <div className="sm:col-span-5 rounded-[8px] liquid-glass-orange p-6 text-white relative overflow-hidden flex flex-col justify-between min-h-[250px] group">
               {/* Glossy atmospheric lighting accents */}
-              <div className="absolute -right-8 -bottom-8 w-44 h-44 rounded-full bg-black/30 blur-2xl pointer-events-none" />
-              <div className="absolute top-0 right-0 w-36 h-36 rounded-full bg-white/15 blur-2xl pointer-events-none" />
+              <div className="absolute -right-8 -bottom-8 w-44 h-44 rounded-[4px] bg-[var(--ds-bg)] blur-2xl pointer-events-none" />
+              <div className="absolute top-0 right-0 w-36 h-36 rounded-[4px] bg-white/15 blur-2xl pointer-events-none" />
 
               <div className="relative z-10 space-y-2">
-                <span className="px-2.5 py-0.5 rounded-full bg-black/25 text-white/95 text-[10.5px] font-semibold border border-white/25 inline-block uppercase tracking-wider backdrop-blur-sm">
+                <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-bg)] text-white/95 text-[10.5px] font-semibold border border-[var(--ds-border)] inline-block">
                   Direct Institutional Desk
                 </span>
                 <h3 className="text-xl font-extrabold leading-tight tracking-tight text-white">
@@ -277,7 +277,7 @@ export function DashboardClientView() {
                       <div
                         key={d}
                         title={d}
-                        className="h-7 px-2.5 rounded-lg bg-black/35 border border-white/25 flex items-center justify-center text-[10px] font-bold text-white shadow-sm backdrop-blur-sm"
+                        className="h-7 px-2.5 rounded-[4px] bg-[var(--ds-bg)] border border-[var(--ds-border)] flex items-center justify-center text-[10px] font-bold text-white"
                       >
                         {code}
                       </div>
@@ -290,7 +290,7 @@ export function DashboardClientView() {
 
                 <Link
                   href="/universities"
-                  className="w-full py-2.5 px-4 rounded-full bg-white hover:bg-white/95 text-zinc-950 text-xs font-bold shadow-xl shadow-black/25 flex items-center justify-center gap-1.5 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                  className="w-full py-2.5 px-4 rounded-[4px] bg-white hover:bg-white/95 text-zinc-950 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
                 >
                   <span>Explore Universities</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -299,32 +299,32 @@ export function DashboardClientView() {
             </div>
 
             {/* Card B: ENROLMENTS BAR CHART CARD */}
-            <div className="sm:col-span-7 rounded-3xl liquid-glass-card p-6 flex flex-col justify-between relative overflow-hidden">
+            <div className="sm:col-span-7 rounded-[8px] liquid-glass-card p-6 flex flex-col justify-between relative overflow-hidden">
               {/* Header: Real metric + Segmented Pills */}
               <div className="flex items-center justify-between mb-2">
                 <div>
-                  <span className="text-[11px] font-semibold text-[#897B70] uppercase tracking-wider block">
+                  <span className="text-[11px] font-semibold text-[var(--ds-text-secondary)] block">
                     Enrolments
                   </span>
                   <div className="flex items-baseline gap-2 mt-0.5">
-                    <span className="text-2xl font-extrabold text-[#F8F5F1] tracking-tight font-mono">
+                    <span className="text-2xl font-extrabold text-[var(--ds-text)] tracking-tight tabular-nums">
                       {enrolmentRate}%
                     </span>
-                    <span className="px-1.5 py-0.2 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
+                    <span className="px-1.5 py-0.2 rounded-[4px] text-[10px] font-bold bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)]">
                       {enrolledCount > 0 ? `${enrolledCount} Enrolled` : "0 Enrolled"}
                     </span>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1 p-0.5 rounded-full bg-black/50 border border-white/[0.08] backdrop-blur-md">
+                <div className="flex items-center gap-1 p-0.5 rounded-[4px] bg-[var(--ds-bg)] border border-[var(--ds-border)]">
                   {(["Monthly", "Term"] as const).map((t) => (
                     <button
                       key={t}
                       onClick={() => setBarTab(t)}
-                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all ${
+                      className={`px-2.5 py-0.5 rounded-[4px] text-[11px] font-semibold transition-all ${
                         barTab === t
-                          ? "bg-white/[0.14] text-white shadow-sm"
-                          : "text-[#897B70] hover:text-[#F8F5F1]"
+                          ? "bg-white/[0.14] text-white"
+                          : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)]"
                       }`}
                     >
                       {t}
@@ -344,10 +344,10 @@ export function DashboardClientView() {
         <div className="lg:col-span-4 flex flex-col gap-6">
           
           {/* 3. ACTIVE PORTFOLIOS / STACKED CARDS */}
-          <div className="rounded-3xl liquid-glass-card p-6 space-y-5 relative overflow-hidden">
+          <div className="rounded-[8px] liquid-glass-card p-6 space-y-5 relative overflow-hidden">
             {/* Header */}
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#F8F5F1] tracking-tight">
+              <h3 className="text-sm font-bold text-[var(--ds-text)] tracking-tight">
                 My Portfolios
               </h3>
               <Link
@@ -358,43 +358,36 @@ export function DashboardClientView() {
               </Link>
             </div>
 
-            {/* Layered 3D Stacked Card Effect */}
+            {/* Layered Portfolio Card Summary */}
             <div className="relative pt-3 pb-1">
-              {/* Layer 3 */}
-              <div className="h-3 rounded-2xl bg-gradient-to-r from-orange-600/35 to-amber-600/35 border-t border-orange-400/40 mx-6 -mb-2 shadow-sm" />
-              {/* Layer 2 */}
-              <div className="h-3 rounded-2xl bg-[#20140D] border-t border-white/[0.12] mx-3 -mb-2 shadow-md" />
-              {/* Front Main Card */}
-              <div className="rounded-2xl bg-gradient-to-br from-[#26170E] via-[#170E08] to-[#0D0704] border border-white/[0.12] p-5 text-white shadow-2xl relative overflow-hidden">
-                {/* Top subtle highlight shimmer */}
-                <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#FF6B00]/60 to-transparent" />
+              <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] p-5 text-[var(--ds-text)]">
 
                 <div className="flex items-center justify-between mb-4">
-                  <span className="text-[11px] font-bold text-amber-300 uppercase tracking-wider">
+                  <span className="text-[12px] font-semibold text-[var(--ds-accent)]">
                     {primaryDestination}
                   </span>
-                  <div className="h-5 px-2 rounded bg-amber-400/20 border border-amber-400/40 flex items-center justify-center">
-                    <span className="text-[9px] font-mono font-bold text-amber-300 uppercase">PORTFOLIO</span>
+                  <div className="h-5 px-2 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] flex items-center justify-center">
+                    <span className="text-[12px] tabular-nums font-medium text-[var(--ds-accent)]">Portfolio</span>
                   </div>
                 </div>
 
                 <div className="space-y-1 mb-5">
-                  <span className="text-[10px] text-[#897B70] uppercase tracking-wider block">
+                  <span className="text-[12px] text-[var(--ds-text-secondary)] block">
                     Active Admissions Caseload
                   </span>
                   <div className="flex items-baseline justify-between">
-                    <span className="text-2xl font-extrabold text-[#F8F5F1] tracking-tight font-mono">
+                    <span className="text-[24px] font-semibold text-[var(--ds-text)] tracking-tight tabular-nums">
                       {appsCount} Applications
                     </span>
-                    <span className="text-[11px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/25">
+                    <span className="text-[12px] font-medium text-[var(--ds-success)] bg-[var(--ds-success-subtle)] px-2 py-0.5 rounded-[4px] border border-[var(--ds-border)]">
                       {studentsCount} Enrolled
                     </span>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] text-[#897B70] pt-2 border-t border-white/[0.08]">
+                <div className="flex items-center justify-between text-[12px] text-[var(--ds-text-secondary)] pt-2 border-t border-[var(--ds-border)]">
                   <span>Adviser: {profile?.name || "Director Desk"}</span>
-                  <span className="font-mono text-[#BDB0A4]">Fall 2026 Term</span>
+                  <span className="tabular-nums text-[var(--ds-text-secondary)]">Fall 2026 Term</span>
                 </div>
               </div>
             </div>
@@ -403,7 +396,8 @@ export function DashboardClientView() {
             <div className="grid grid-cols-2 gap-3 pt-1">
               <Button
                 asChild
-                className="rounded-2xl bg-[#20140D] hover:bg-[#2A1B12] border border-white/[0.08] text-xs font-semibold text-[#F8F5F1] h-10 shadow-sm"
+                variant="outline"
+                className="rounded-[4px] h-9"
               >
                 <Link href="/applications" className="flex items-center justify-center gap-1.5">
                   <FileText className="h-3.5 w-3.5 text-primary" />
@@ -413,7 +407,7 @@ export function DashboardClientView() {
 
               <Button
                 asChild
-                className="rounded-2xl bg-gradient-to-r from-primary to-[#E05300] hover:opacity-90 text-xs font-semibold text-white h-10 shadow-lg shadow-primary/25"
+                className="rounded-[8px] bg-[var(--ds-accent)] text-white text-xs font-semibold text-white h-10"
               >
                 <Link href="/leads" className="flex items-center justify-center gap-1.5">
                   <Plus className="h-4 w-4" />
@@ -424,10 +418,10 @@ export function DashboardClientView() {
           </div>
 
           {/* 4. RECENT INQUIRIES (100% Real Supabase Data & Empty State) */}
-          <div className="rounded-3xl liquid-glass-card p-6 space-y-4 relative overflow-hidden">
+          <div className="rounded-[8px] liquid-glass-card p-6 space-y-4 relative overflow-hidden">
             {/* Header */}
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#F8F5F1] tracking-tight">
+              <h3 className="text-sm font-bold text-[var(--ds-text)] tracking-tight">
                 Recent Inquiries
               </h3>
               <Link
@@ -440,20 +434,20 @@ export function DashboardClientView() {
 
             {/* Inquiries List or Empty State */}
             {displayInquiries.length === 0 ? (
-              <div className="p-6 rounded-2xl liquid-glass-pill border border-white/[0.06] text-center space-y-3">
-                <div className="h-10 w-10 mx-auto rounded-xl bg-primary/10 border border-primary/25 flex items-center justify-center text-primary shadow-inner">
+              <div className="p-6 rounded-[8px] liquid-glass-pill border border-[var(--ds-border)] text-center space-y-3">
+                <div className="h-10 w-10 mx-auto rounded-[8px] bg-primary/10 border border-primary/25 flex items-center justify-center text-primary shadow-inner">
                   <Users className="h-5 w-5" />
                 </div>
                 <div className="space-y-1">
-                  <p className="text-xs font-bold text-[#F8F5F1]">No Inquiries Logged Yet</p>
-                  <p className="text-[11px] text-[#897B70] leading-relaxed max-w-[240px] mx-auto">
+                  <p className="text-xs font-bold text-[var(--ds-text)]">No Inquiries Logged Yet</p>
+                  <p className="text-[11px] text-[var(--ds-text-secondary)] leading-relaxed max-w-[240px] mx-auto">
                     Incoming leads from the portal and walk-in applicants will appear here in real time.
                   </p>
                 </div>
                 <Button
                   asChild
                   size="sm"
-                  className="h-8 rounded-xl bg-gradient-to-r from-primary to-[#E05300] hover:opacity-95 text-white text-xs font-semibold px-3 shadow-md shadow-primary/20"
+                  className="h-8 rounded-[8px] bg-[var(--ds-accent)] text-white hover:opacity-95 text-white text-xs font-semibold px-3"
                 >
                   <Link href="/leads" className="flex items-center gap-1.5">
                     <Plus className="h-3.5 w-3.5" />
@@ -473,27 +467,27 @@ export function DashboardClientView() {
                   return (
                     <div
                       key={inq.id}
-                      className="p-3 rounded-2xl liquid-glass-pill flex items-center justify-between gap-3 group"
+                      className="p-3 rounded-[8px] liquid-glass-pill flex items-center justify-between gap-3 group"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="h-9 w-9 rounded-xl bg-[#22150D] border border-primary/30 flex items-center justify-center font-bold text-xs text-primary shrink-0 group-hover:border-primary/60 transition-colors">
+                        <div className="h-9 w-9 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] flex items-center justify-center font-semibold text-xs text-[var(--ds-accent)] shrink-0">
                           {initials}
                         </div>
                         <div className="min-w-0 leading-snug">
-                          <span className="font-bold text-xs text-[#F8F5F1] block truncate group-hover:text-primary transition-colors">
+                          <span className="font-bold text-xs text-[var(--ds-text)] block truncate group-hover:text-primary transition-colors">
                             {inq.name}
                           </span>
-                          <span className="text-[10.5px] text-[#897B70] block truncate">
+                          <span className="text-[10.5px] text-[var(--ds-text-secondary)] block truncate">
                             {inq.course || inq.destination}
                           </span>
                         </div>
                       </div>
 
                       <div className="text-right shrink-0">
-                        <span className="text-xs font-bold text-emerald-400 block font-mono">
+                        <span className="text-xs font-bold text-[var(--ds-success)] block tabular-nums">
                           {inq.status}
                         </span>
-                        <span className="text-[10px] text-[#7E7065] block">
+                        <span className="text-[12px] text-[var(--ds-text-secondary)] block">
                           {timeFormatted}
                         </span>
                       </div>

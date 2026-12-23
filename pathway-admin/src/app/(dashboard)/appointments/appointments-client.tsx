@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { NativeSelect } from "@/components/ui/select"
 import {
   Calendar as CalendarIcon,
   Video,
@@ -271,7 +272,7 @@ export function AppointmentsClientView() {
   if (!hydrated) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Loader2 className="h-6 w-6 animate-spin text-orange-400" />
+        <Loader2 className="h-6 w-6 animate-spin text-[var(--ds-accent)]" />
       </div>
     )
   }
@@ -282,29 +283,29 @@ export function AppointmentsClientView() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[#F8F5F1]">
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--ds-text)]">
               Appointments &amp; Schedule
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full bg-orange-500/15 text-[#FF8A35] text-xs font-bold border border-orange-500/30">
+            <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] text-xs font-bold border border-[var(--ds-accent)]">
               {appointments.length} Consultations Booked
             </span>
           </div>
-          <p className="text-xs md:text-sm text-[#BDB0A4] mt-1">
+          <p className="text-xs md:text-sm text-[var(--ds-text-secondary)] mt-1">
             Manage discovery consultations, university choice reviews, visa briefings, and parent meetings.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
           {/* Calendar view selector */}
-          <div className="flex items-center rounded-xl bg-[#15100D] border border-white/[0.08] p-1">
+          <div className="flex items-center rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] p-1">
             {(["list", "month", "week", "day"] as const).map((mode) => (
               <button
                 key={mode}
                 onClick={() => setViewMode(mode)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all ${
+                className={`px-3 py-1.5 rounded-[4px] text-xs font-semibold capitalize transition-all ${
                   viewMode === mode
-                    ? "bg-gradient-to-r from-[#FF6B00] to-[#FF8A35] text-white shadow-md shadow-orange-950/40"
-                    : "text-[#897B70] hover:text-[#F8F5F1]"
+                    ? "bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white"
+                    : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)]"
                 }`}
               >
                 {mode}
@@ -314,7 +315,7 @@ export function AppointmentsClientView() {
 
           <Button
             onClick={() => setShowAddModal(true)}
-            className="bg-gradient-to-r from-[#FF6B00] to-[#FF8A35] text-white font-semibold rounded-xl text-xs flex items-center gap-1.5 shadow-md shadow-orange-950/40 h-9 px-4"
+            className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white font-semibold rounded-[8px] text-xs flex items-center gap-1.5 h-9 px-4"
           >
             <Plus className="h-4 w-4" /> Book Session
           </Button>
@@ -322,52 +323,52 @@ export function AppointmentsClientView() {
       </div>
 
       {/* Filter and Mode Bar */}
-      <div className="rounded-2xl border border-white/[0.08] bg-[#15100D]/85 p-4 backdrop-blur-md shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <select
+          <NativeSelect
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            className="h-9 rounded-xl border border-white/[0.08] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] font-medium outline-none cursor-pointer"
+            className="h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-medium outline-none cursor-pointer"
           >
-            <option value="ALL" className="bg-[#1D1510]">All Session Types</option>
-            <option value="Initial counselling" className="bg-[#1D1510]">Initial counselling</option>
-            <option value="Follow-up" className="bg-[#1D1510]">Follow-up</option>
-            <option value="University counselling" className="bg-[#1D1510]">University counselling</option>
-            <option value="Visa counselling" className="bg-[#1D1510]">Visa counselling</option>
-            <option value="Document review" className="bg-[#1D1510]">Document review</option>
-            <option value="Parent meeting" className="bg-[#1D1510]">Parent meeting</option>
-          </select>
+            <option value="ALL" className="bg-[var(--ds-bg)]">All Session Types</option>
+            <option value="Initial counselling" className="bg-[var(--ds-bg)]">Initial counselling</option>
+            <option value="Follow-up" className="bg-[var(--ds-bg)]">Follow-up</option>
+            <option value="University counselling" className="bg-[var(--ds-bg)]">University counselling</option>
+            <option value="Visa counselling" className="bg-[var(--ds-bg)]">Visa counselling</option>
+            <option value="Document review" className="bg-[var(--ds-bg)]">Document review</option>
+            <option value="Parent meeting" className="bg-[var(--ds-bg)]">Parent meeting</option>
+          </NativeSelect>
         </div>
 
-        <div className="flex items-center gap-3 text-xs text-[#897B70]">
+        <div className="flex items-center gap-3 text-xs text-[var(--ds-text-secondary)]">
           <span className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" /> Office In-Person
+            <span className="h-2 w-2 rounded-[4px] bg-emerald-400" /> Office In-Person
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-sky-400" /> Zoom Video
+            <span className="h-2 w-2 rounded-[4px] bg-sky-400" /> Zoom Video
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-amber-400" /> Phone Call
+            <span className="h-2 w-2 rounded-[4px] bg-amber-400" /> Phone Call
           </span>
         </div>
       </div>
 
       {/* Empty state */}
       {filteredAppts.length === 0 && (
-        <div className="flex flex-col items-center justify-center py-20 gap-4 text-center rounded-2xl border border-dashed border-white/[0.1] bg-[#15100D]/50">
-          <div className="w-14 h-14 rounded-2xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-orange-400">
+        <div className="flex flex-col items-center justify-center py-20 gap-4 text-center rounded-[8px] border border-dashed border-[var(--ds-border)] bg-[var(--ds-surface)]">
+          <div className="w-14 h-14 rounded-[8px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-accent)] flex items-center justify-center text-[var(--ds-accent)]">
             <CalendarIcon className="h-6 w-6" />
           </div>
           <div>
-            <p className="font-bold text-[#F8F5F1] text-sm">No appointments scheduled</p>
-            <p className="text-xs text-[#897B70] mt-1 max-w-sm">
+            <p className="font-bold text-[var(--ds-text)] text-sm">No appointments scheduled</p>
+            <p className="text-xs text-[var(--ds-text-secondary)] mt-1 max-w-sm">
               Click &ldquo;Book Session&rdquo; to schedule a student discovery or visa counselling appointment.
             </p>
           </div>
           <Button
             onClick={() => setShowAddModal(true)}
             size="sm"
-            className="bg-gradient-to-r from-[#FF6B00] to-[#FF8A35] text-white rounded-xl text-xs font-semibold shadow-md"
+            className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white rounded-[8px] text-xs font-semibold"
           >
             <Plus className="h-3.5 w-3.5 mr-1" /> Book Session
           </Button>
@@ -383,67 +384,67 @@ export function AppointmentsClientView() {
           return (
             <div
               key={apt.id}
-              className={`rounded-2xl border transition-all duration-200 p-5 space-y-3.5 backdrop-blur-md shadow-lg ${
+              className={`rounded-[8px] border transition-all duration-200 p-5 space-y-3.5 ${
                 isDone
-                  ? "border-white/[0.04] bg-[#15100D]/50 opacity-60"
+                  ? "border-[var(--ds-border)] bg-[var(--ds-surface)] opacity-60"
                   : isCancelled
-                  ? "border-rose-500/20 bg-rose-500/5 opacity-80"
-                  : "border-white/[0.08] bg-[#15100D]/85 hover:border-orange-500/40 hover:bg-[#1D1510]"
+                  ? "border-[var(--ds-danger)]/40 bg-[var(--ds-danger-subtle)] opacity-80"
+                  : "border-[var(--ds-border)] bg-[var(--ds-surface)] hover:border-[var(--ds-accent)] hover:bg-[var(--ds-bg)]"
               }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-bold text-[#F8F5F1] leading-snug">{apt.studentName}</h3>
-                  <p className="text-xs text-orange-400 font-medium mt-0.5">{apt.type}</p>
+                  <h3 className="text-sm font-bold text-[var(--ds-text)] leading-snug">{apt.studentName}</h3>
+                  <p className="text-xs text-[var(--ds-accent)] font-medium mt-0.5">{apt.type}</p>
                 </div>
                 <StatusBadge status={apt.status} />
               </div>
 
-              <div className="space-y-1.5 text-xs text-[#BDB0A4] pt-2 border-t border-white/[0.06]">
+              <div className="space-y-1.5 text-xs text-[var(--ds-text-secondary)] pt-2 border-t border-[var(--ds-border)]">
                 <div className="flex items-center gap-2">
-                  <CalendarIcon className="h-3.5 w-3.5 text-orange-400" />
-                  <span className="font-semibold text-[#F8F5F1]">{apt.date} at {apt.time}</span>
+                  <CalendarIcon className="h-3.5 w-3.5 text-[var(--ds-accent)]" />
+                  <span className="font-semibold text-[var(--ds-text)]">{apt.date} at {apt.time}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   {apt.mode === "Zoom Video" ? (
-                    <Video className="h-3.5 w-3.5 text-sky-400" />
+                    <Video className="h-3.5 w-3.5 text-[var(--ds-accent)]" />
                   ) : apt.mode === "Phone Call" ? (
-                    <Phone className="h-3.5 w-3.5 text-amber-400" />
+                    <Phone className="h-3.5 w-3.5 text-[var(--ds-warning)]" />
                   ) : (
-                    <Building2 className="h-3.5 w-3.5 text-emerald-400" />
+                    <Building2 className="h-3.5 w-3.5 text-[var(--ds-success)]" />
                   )}
                   <span>{apt.mode}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <User className="h-3.5 w-3.5 text-[#897B70]" />
-                  <span>Counsellor: <strong className="text-[#F8F5F1]">{apt.counsellor}</strong></span>
+                  <User className="h-3.5 w-3.5 text-[var(--ds-text-secondary)]" />
+                  <span>Counsellor: <strong className="text-[var(--ds-text)]">{apt.counsellor}</strong></span>
                 </div>
               </div>
 
               {apt.notes && (
-                <p className="text-[11px] text-[#BDB0A4] italic bg-[#1D1510] p-2.5 rounded-xl border border-white/[0.06] leading-relaxed">
+                <p className="text-[11px] text-[var(--ds-text-secondary)] italic bg-[var(--ds-bg)] p-2.5 rounded-[8px] border border-[var(--ds-border)] leading-relaxed">
                   &ldquo;{apt.notes}&rdquo;
                 </p>
               )}
 
               {/* Actions */}
-              <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2">
-                <select
+              <div className="pt-2 border-t border-[var(--ds-border)] flex items-center justify-between gap-2">
+                <NativeSelect
                   value={apt.status}
                   onChange={(e) => handleStatusChange(apt.id, e.target.value as Appointment["status"])}
-                  className="h-7 rounded-lg border border-white/[0.1] bg-[#1D1510] px-2 text-[11px] text-[#F8F5F1] font-medium outline-none cursor-pointer"
+                  className="h-7 rounded-[4px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-2 text-[11px] text-[var(--ds-text)] font-medium outline-none cursor-pointer"
                 >
-                  <option value="Scheduled" className="bg-[#1D1510]">Scheduled</option>
-                  <option value="Completed" className="bg-[#1D1510]">Completed</option>
-                  <option value="Cancelled" className="bg-[#1D1510]">Cancelled</option>
-                  <option value="No-Show" className="bg-[#1D1510]">No Show</option>
-                </select>
+                  <option value="Scheduled" className="bg-[var(--ds-bg)]">Scheduled</option>
+                  <option value="Completed" className="bg-[var(--ds-bg)]">Completed</option>
+                  <option value="Cancelled" className="bg-[var(--ds-bg)]">Cancelled</option>
+                  <option value="No-Show" className="bg-[var(--ds-bg)]">No Show</option>
+                </NativeSelect>
 
                 <Button
                   size="sm"
                   variant="ghost"
                   onClick={() => handleStatusChange(apt.id, "Completed")}
-                  className="h-7 text-xs text-emerald-400 hover:bg-emerald-500/10 rounded-lg px-2"
+                  className="h-7 text-xs text-[var(--ds-success)] hover:bg-[var(--ds-success-subtle)] rounded-[4px] px-2"
                 >
                   Mark Done
                 </Button>
@@ -452,7 +453,7 @@ export function AppointmentsClientView() {
                   size="sm"
                   variant="ghost"
                   onClick={() => handleDeleteAppointment(apt.id, apt.studentName)}
-                  className="h-7 w-7 p-0 text-[#897B70] hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors"
+                  className="h-7 w-7 p-0 text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] rounded-[4px] transition-colors"
                   title="Delete Appointment"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -465,23 +466,23 @@ export function AppointmentsClientView() {
 
       {/* Booking Modal */}
       <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-        <DialogContent className="max-w-md bg-[#15100D] border border-white/[0.12] text-[#F8F5F1] rounded-2xl shadow-2xl">
+        <DialogContent className="max-w-md bg-[var(--ds-surface)] border border-[var(--ds-border)] text-[var(--ds-text)] rounded-[8px]">
           <form onSubmit={handleAddSubmit}>
             <DialogHeader>
-              <DialogTitle className="text-[#F8F5F1] flex items-center gap-2 text-base font-bold">
-                <CalendarIcon className="h-5 w-5 text-[#FF6B00]" /> Book Counselling Appointment
+              <DialogTitle className="text-[var(--ds-text)] flex items-center gap-2 text-base font-bold">
+                <CalendarIcon className="h-5 w-5 text-[var(--ds-accent)]" /> Book Counselling Appointment
               </DialogTitle>
-              <DialogDescription className="text-xs text-[#897B70]">
+              <DialogDescription className="text-xs text-[var(--ds-text-secondary)]">
                 Schedule a consultation session in the office or on Zoom.
               </DialogDescription>
             </DialogHeader>
 
             <div className="grid gap-4 py-4 text-xs">
               <div className="space-y-1.5">
-                <Label htmlFor="aPerson" className="text-xs font-semibold text-[#BDB0A4]">Link Student / Lead *</Label>
-                <select
+                <Label htmlFor="aPerson" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Link Student / Lead *</Label>
+                <NativeSelect
                   id="aPerson"
-                  className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] outline-none cursor-pointer"
+                  className="w-full h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] outline-none cursor-pointer"
                   value={newApt.linkedPerson || ""}
                   onChange={(e) => {
                     const selected = people.find((p) => p.value === e.target.value)
@@ -492,13 +493,13 @@ export function AppointmentsClientView() {
                     })
                   }}
                 >
-                  <option value="" className="bg-[#1D1510]">Select a Student or Lead (or type below)...</option>
+                  <option value="" className="bg-[var(--ds-bg)]">Select a Student or Lead (or type below)...</option>
                   {people.map((p) => (
-                    <option key={p.value} value={p.value} className="bg-[#1D1510]">
+                    <option key={p.value} value={p.value} className="bg-[var(--ds-bg)]">
                       {p.label}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
                 {!newApt.linkedPerson && (
                   <Input
                     id="aStudent"
@@ -506,95 +507,95 @@ export function AppointmentsClientView() {
                     placeholder="Or enter guest / inquiry name"
                     value={newApt.studentName || ""}
                     onChange={(e) => setNewApt({ ...newApt, studentName: e.target.value })}
-                    className="bg-[#1D1510] border-white/[0.1] text-xs text-[#F8F5F1] rounded-xl h-9 mt-1.5"
+                    className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs text-[var(--ds-text)] rounded-[8px] h-9 mt-1.5"
                   />
                 )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="aDate" className="text-xs font-semibold text-[#BDB0A4]">Date *</Label>
+                  <Label htmlFor="aDate" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Date *</Label>
                   <Input
                     id="aDate"
                     type="date"
                     required
                     value={newApt.date || ""}
                     onChange={(e) => setNewApt({ ...newApt, date: e.target.value })}
-                    className="font-mono bg-[#1D1510] border-white/[0.1] text-xs text-[#F8F5F1] rounded-xl h-9"
+                    className="tabular-nums bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs text-[var(--ds-text)] rounded-[8px] h-9"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="aTime" className="text-xs font-semibold text-[#BDB0A4]">Time *</Label>
+                  <Label htmlFor="aTime" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Time *</Label>
                   <Input
                     id="aTime"
                     type="time"
                     required
                     value={newApt.time || ""}
                     onChange={(e) => setNewApt({ ...newApt, time: e.target.value })}
-                    className="font-mono bg-[#1D1510] border-white/[0.1] text-xs text-[#F8F5F1] rounded-xl h-9"
+                    className="tabular-nums bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs text-[var(--ds-text)] rounded-[8px] h-9"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="aType" className="text-xs font-semibold text-[#BDB0A4]">Meeting Type</Label>
-                  <select
+                  <Label htmlFor="aType" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Meeting Type</Label>
+                  <NativeSelect
                     id="aType"
-                    className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] outline-none cursor-pointer"
+                    className="w-full h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] outline-none cursor-pointer"
                     value={newApt.type || "Initial counselling"}
                     onChange={(e) => setNewApt({ ...newApt, type: e.target.value as Appointment["type"] })}
                   >
                     {APPOINTMENT_TYPES.map((t) => (
-                      <option key={t} value={t} className="bg-[#1D1510]">
+                      <option key={t} value={t} className="bg-[var(--ds-bg)]">
                         {t}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="aMode" className="text-xs font-semibold text-[#BDB0A4]">Format / Mode</Label>
-                  <select
+                  <Label htmlFor="aMode" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Format / Mode</Label>
+                  <NativeSelect
                     id="aMode"
-                    className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] outline-none cursor-pointer"
+                    className="w-full h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] outline-none cursor-pointer"
                     value={newApt.mode || "Office In-Person"}
                     onChange={(e) => setNewApt({ ...newApt, mode: e.target.value as Appointment["mode"] })}
                   >
-                    <option value="Office In-Person" className="bg-[#1D1510]">Office In-Person</option>
-                    <option value="Zoom Video" className="bg-[#1D1510]">Zoom Video</option>
-                    <option value="Phone Call" className="bg-[#1D1510]">Phone Call</option>
-                  </select>
+                    <option value="Office In-Person" className="bg-[var(--ds-bg)]">Office In-Person</option>
+                    <option value="Zoom Video" className="bg-[var(--ds-bg)]">Zoom Video</option>
+                    <option value="Phone Call" className="bg-[var(--ds-bg)]">Phone Call</option>
+                  </NativeSelect>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="aCounsellor" className="text-xs font-semibold text-[#BDB0A4]">Assigned Counsellor</Label>
-                <select
+                <Label htmlFor="aCounsellor" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Assigned Counsellor</Label>
+                <NativeSelect
                   id="aCounsellor"
-                  className="w-full h-9 rounded-xl border border-white/[0.1] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] outline-none cursor-pointer"
+                  className="w-full h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] outline-none cursor-pointer"
                   value={newApt.counsellorId || owners[0]?.id || ""}
                   onChange={(e) => setNewApt({ ...newApt, counsellorId: e.target.value })}
                 >
                   {owners.length === 0 ? (
-                    <option value="" className="bg-[#1D1510]">Owner</option>
+                    <option value="" className="bg-[var(--ds-bg)]">Owner</option>
                   ) : (
                     owners.map((o) => (
-                      <option key={o.id} value={o.id} className="bg-[#1D1510]">
+                      <option key={o.id} value={o.id} className="bg-[var(--ds-bg)]">
                         {o.name}
                       </option>
                     ))
                   )}
-                </select>
+                </NativeSelect>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="aNotes" className="text-xs font-semibold text-[#BDB0A4]">Agenda / Discussion Notes</Label>
+                <Label htmlFor="aNotes" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Agenda / Discussion Notes</Label>
                 <Input
                   id="aNotes"
                   placeholder="e.g. Review UK scholarship eligibility"
                   value={newApt.notes || ""}
                   onChange={(e) => setNewApt({ ...newApt, notes: e.target.value })}
-                  className="bg-[#1D1510] border-white/[0.1] text-xs text-[#F8F5F1] rounded-xl h-9"
+                  className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs text-[var(--ds-text)] rounded-[8px] h-9"
                 />
               </div>
             </div>
@@ -604,13 +605,13 @@ export function AppointmentsClientView() {
                 type="button"
                 variant="ghost"
                 onClick={() => setShowAddModal(false)}
-                className="text-xs text-[#897B70] hover:text-[#F8F5F1] rounded-xl"
+                className="text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] rounded-[8px]"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="bg-gradient-to-r from-[#FF6B00] to-[#FF8A35] text-white text-xs font-semibold rounded-xl shadow-md"
+                className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white text-xs font-semibold rounded-[8px]"
               >
                 Confirm Booking
               </Button>

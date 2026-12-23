@@ -196,12 +196,12 @@ export function NotificationDropdown() {
 
   const getIcon = (type: LiveNotification["type"]) => {
     switch (type) {
-      case "inquiry":  return <Inbox className="h-4 w-4 text-amber-400" />
+      case "inquiry":  return <Inbox className="h-4 w-4 text-[var(--ds-warning)]" />
       case "lead":     return <UserPlus className="h-4 w-4 text-primary" />
       case "followup": return <Clock className="h-4 w-4 text-destructive" />
-      case "document": return <FileText className="h-4 w-4 text-blue-400" />
-      case "deadline": return <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-      case "payment":  return <AlertTriangle className="h-4 w-4 text-purple-400" />
+      case "document": return <FileText className="h-4 w-4 text-[var(--ds-accent)]" />
+      case "deadline": return <CheckCircle2 className="h-4 w-4 text-[var(--ds-success)]" />
+      case "payment":  return <AlertTriangle className="h-4 w-4 text-[var(--ds-accent)]" />
       default:         return <Bell className="h-4 w-4 text-muted-foreground" />
     }
   }
@@ -212,12 +212,12 @@ export function NotificationDropdown() {
         variant="ghost"
         size="icon"
         onClick={() => setIsOpen(!isOpen)}
-        className="relative h-9 w-9 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] text-[#BDB0A4] hover:text-[#F8F5F1] hover:border-primary/40 transition-all"
+        className="relative h-9 w-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] hover:bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:border-primary/40 transition-all"
         aria-label="View notifications"
       >
         <Bell className="h-4 w-4" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-white shadow-sm shadow-primary/40 animate-pulse">
+          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-[4px] bg-primary text-[9px] font-bold text-white animate-pulse">
             {unreadCount}
           </span>
         )}
@@ -227,27 +227,23 @@ export function NotificationDropdown() {
         <>
           {/* Full-screen Backdrop Blur & Dim Overlay */}
           <div
-            className="fixed inset-0 bg-black/80 backdrop-blur-md z-[9998] animate-in fade-in-0 duration-200"
+            className="fixed inset-0 bg-[var(--ds-bg)] z-[9998] animate-in fade-in-0 duration-200"
             onClick={() => setIsOpen(false)}
             aria-hidden="true"
           />
 
-          {/* Liquid Glass Notification Panel */}
           <div
             ref={dropdownRef}
-            className="fixed top-16 right-2 sm:right-6 md:right-8 w-[calc(100vw-1rem)] sm:w-[420px] max-w-[420px] rounded-2xl border border-orange-500/35 bg-[#140F0C] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.95),0_0_35px_rgba(255,107,0,0.2)] z-[9999] overflow-hidden animate-in fade-in-0 zoom-in-95 duration-150"
+            className="fixed top-16 right-2 sm:right-6 md:right-8 w-[calc(100vw-1rem)] sm:w-[420px] max-w-[420px] rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] shadow-overlay z-[9999] overflow-hidden"
             role="dialog"
             aria-label="Notifications panel"
           >
-            {/* Top liquid reflective ambient highlight */}
-            <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-orange-400/50 to-transparent pointer-events-none" />
-
             {/* Header */}
-            <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/[0.08] bg-gradient-to-r from-orange-500/15 via-[#1D1612] to-[#140F0C]">
+            <div className="flex items-center justify-between px-4 py-3.5 border-b border-[var(--ds-border)] bg-[var(--ds-bg)]">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-white tracking-wide">Notifications</span>
+                <span className="text-[14px] font-semibold text-[var(--ds-text)]">Notifications</span>
                 {unreadCount > 0 && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500/25 text-orange-400 border border-orange-500/40 shadow-[0_0_8px_rgba(255,107,0,0.3)]">
+                  <span className="text-[12px] font-medium px-2 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-border)]">
                     {unreadCount} new
                   </span>
                 )}
@@ -256,14 +252,14 @@ export function NotificationDropdown() {
                 {unreadCount > 0 && (
                   <button
                     onClick={markAllRead}
-                    className="text-xs text-orange-400 hover:text-orange-300 font-semibold flex items-center gap-1 transition-colors"
+                    className="text-[12px] text-[var(--ds-accent)] font-semibold flex items-center gap-1"
                   >
                     <Check className="h-3 w-3" /> Mark all read
                   </button>
                 )}
                 <button
                   onClick={() => setIsOpen(false)}
-                  className="h-7 w-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-[#BDB0A4] hover:text-white flex items-center justify-center transition-colors ml-1"
+                  className="h-7 w-7 rounded-[4px] bg-[var(--ds-surface)] border border-[var(--ds-border)] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] flex items-center justify-center ml-1"
                   aria-label="Close notifications"
                 >
                   <X className="h-4 w-4" />
@@ -272,13 +268,13 @@ export function NotificationDropdown() {
             </div>
 
             {/* Mobile Phone Push Notification Action Bar */}
-            <div className="px-3.5 py-2.5 bg-gradient-to-r from-orange-500/10 via-[#1A130F] to-[#140F0C] border-b border-white/[0.06] flex items-center justify-between gap-2">
+            <div className="px-3.5 py-2.5 bg-[var(--ds-bg)] border-b border-[var(--ds-border)] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <span className={cn(
                   "h-2 w-2 rounded-full shrink-0",
-                  pushStatus === "granted" ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]" : "bg-orange-500 animate-pulse shadow-[0_0_8px_rgba(255,107,0,0.6)]"
+                  pushStatus === "granted" ? "bg-[var(--ds-success)]" : "bg-[var(--ds-warning)]"
                 )} />
-                <span className="text-[11.5px] font-medium text-[#F8F5F1] truncate">
+                <span className="text-[12px] font-medium text-[var(--ds-text)] truncate">
                   {pushStatus === "granted" ? "Phone Alerts Active" : "Get Phone Push Alerts"}
                 </span>
               </div>
@@ -287,7 +283,7 @@ export function NotificationDropdown() {
                 <button
                   type="button"
                   onClick={handleTestPush}
-                  className="shrink-0 text-[10.5px] font-semibold px-2.5 py-1 rounded-lg bg-orange-500/20 text-orange-400 hover:bg-orange-500/30 transition-colors border border-orange-500/30"
+                  className="shrink-0 text-[12px] font-medium px-2.5 py-1 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-border)]"
                   title="Send a sample notification to your phone"
                 >
                   Send Test Alert
@@ -296,7 +292,7 @@ export function NotificationDropdown() {
                 <button
                   type="button"
                   onClick={handleEnablePush}
-                  className="shrink-0 text-[10.5px] font-semibold px-3 py-1 rounded-lg bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-sm shadow-orange-500/30 hover:opacity-90 transition-opacity"
+                  className="shrink-0 text-[12px] font-medium px-3 py-1 rounded-[4px] bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white"
                 >
                   Turn On
                 </button>
@@ -304,14 +300,14 @@ export function NotificationDropdown() {
             </div>
 
             {/* Notifications List */}
-            <div className="max-h-[380px] overflow-y-auto custom-scrollbar divide-y divide-white/[0.06] bg-[#140F0C]">
+            <div className="max-h-[380px] overflow-y-auto custom-scrollbar divide-y divide-[var(--ds-border)] bg-[var(--ds-surface)]">
               {allNotifications.length === 0 ? (
                 <div className="py-12 px-4 text-center flex flex-col items-center justify-center space-y-2">
-                  <div className="h-10 w-10 rounded-2xl bg-white/[0.03] border border-white/[0.08] flex items-center justify-center text-muted-foreground/50">
+                  <div className="h-10 w-10 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] flex items-center justify-center text-muted-foreground/50">
                     <Inbox className="h-5 w-5" />
                   </div>
-                  <p className="text-xs font-semibold text-[#F8F5F1]">No notifications right now</p>
-                  <p className="text-[11px] text-[#897B70]">New website inquiries and lead updates will appear here live.</p>
+                  <p className="text-xs font-semibold text-[var(--ds-text)]">No notifications right now</p>
+                  <p className="text-[11px] text-[var(--ds-text-secondary)]">New website inquiries and lead updates will appear here live.</p>
                 </div>
               ) : (
                 allNotifications.map((notif) => (
@@ -326,30 +322,30 @@ export function NotificationDropdown() {
                       "flex items-start gap-3 p-3.5 transition-all text-left block relative group",
                       !notif.read
                         ? "bg-gradient-to-r from-orange-500/[0.09] via-white/[0.02] to-transparent hover:from-orange-500/[0.14]"
-                        : "hover:bg-white/[0.04]"
+                        : "hover:bg-[var(--ds-bg)]"
                     )}
                   >
                     {!notif.read && (
-                      <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-orange-500 shadow-[0_0_8px_rgba(255,107,0,0.8)]" />
+                      <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-orange-500" />
                     )}
-                    <div className="p-2 rounded-xl bg-black/60 border border-white/[0.08] shrink-0 mt-0.5 group-hover:border-orange-500/40 transition-colors">
+                    <div className="p-2 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] shrink-0 mt-0.5 group-hover:border-[var(--ds-accent)] transition-colors">
                       {getIcon(notif.type)}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
-                        <p className={cn("text-xs font-semibold truncate", !notif.read ? "text-white" : "text-[#BDB0A4]")}>
+                        <p className={cn("text-xs font-semibold truncate", !notif.read ? "text-[var(--ds-text)]" : "text-[var(--ds-text-secondary)]")}>
                           {notif.title}
                         </p>
-                        <span className="text-[10px] text-[#897B70] shrink-0 whitespace-nowrap">
+                        <span className="text-[12px] text-[var(--ds-text-secondary)] shrink-0 whitespace-nowrap">
                           {relativeTime(notif.createdAt)}
                         </span>
                       </div>
-                      <p className="text-[11.5px] text-[#D8CDC3] mt-0.5 leading-relaxed line-clamp-2">
+                      <p className="text-[12px] text-[var(--ds-text-secondary)] mt-0.5 leading-relaxed line-clamp-2">
                         {notif.message}
                       </p>
                     </div>
                     {!notif.read && (
-                      <div className="h-2 w-2 rounded-full bg-orange-500 shrink-0 self-center shadow-[0_0_8px_rgba(255,107,0,0.9)]" />
+                      <div className="h-2 w-2 rounded-full bg-[var(--ds-accent)] shrink-0 self-center" />
                     )}
                   </Link>
                 ))

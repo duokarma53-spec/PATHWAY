@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { NativeSelect } from "@/components/ui/select"
 import {
   ArrowLeft,
   Mail,
@@ -401,17 +402,17 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
             variant="ghost"
             size="sm"
             asChild
-            className="rounded-xl bg-[#1D1510] hover:bg-[#271A12] text-[#F8F5F1] hover:text-[#FF6B00] border border-white/[0.08] text-xs h-8 px-3"
+            className="rounded-[8px] bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text)] hover:text-[var(--ds-accent)] border border-[var(--ds-border)] text-xs h-8 px-3"
           >
             <Link href="/leads" className="flex items-center gap-1.5">
               <ArrowLeft className="h-3.5 w-3.5" /> Back to Leads
             </Link>
           </Button>
-          <span className="text-[#897B70]/50">•</span>
-          <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-md bg-[#271A12] text-[#FF8A35] border border-orange-500/20">
+          <span className="text-[var(--ds-text-secondary)]">•</span>
+          <span className="text-xs tabular-nums font-semibold px-2 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-accent)]">
             {lead.leadCode}
           </span>
-          <span className="text-xs text-[#897B70] hidden sm:inline">
+          <span className="text-xs text-[var(--ds-text-secondary)] hidden sm:inline">
             Created on {lead.createdDate}
           </span>
         </div>
@@ -421,7 +422,7 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
             variant="outline"
             size="sm"
             onClick={handleDeleteLead}
-            className="border-rose-500/25 bg-rose-500/5 text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 rounded-xl text-xs h-8 px-3 flex items-center gap-1.5 transition-colors"
+            className="border-[var(--ds-danger)]/40 bg-[var(--ds-danger-subtle)] text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] hover:text-[var(--ds-danger)] rounded-[8px] text-xs h-8 px-3 flex items-center gap-1.5 transition-colors"
           >
             <Trash2 className="h-3.5 w-3.5" /> Delete Lead
           </Button>
@@ -429,40 +430,40 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
       </div>
 
       {/* Profile Header Banner: Warm Obsidian with Amber Accent */}
-      <div className="relative rounded-2xl bg-[#15100D]/90 border border-white/[0.08] p-6 md:p-8 backdrop-blur-xl shadow-2xl overflow-hidden">
+      <div className="relative rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] p-6 md:p-8 overflow-hidden">
         {/* Subtle radial glow */}
-        <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-bl from-orange-500/[0.07] via-transparent to-transparent pointer-events-none" />
+        <div className="absolute top-0 right-0 w-96 h-96 hidden pointer-events-none" />
 
         <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           {/* Left: Avatar & Identity */}
           <div className="flex items-start md:items-center gap-5">
-            <div className="h-16 w-16 md:h-20 md:w-20 rounded-2xl bg-[#271A12] border-2 border-orange-500/30 flex items-center justify-center font-extrabold text-xl md:text-2xl text-[#FF8A35] shrink-0 shadow-lg shadow-orange-950/40">
+            <div className="h-16 w-16 md:h-20 md:w-20 rounded-[8px] bg-[var(--ds-accent-subtle)] border-2 border-[var(--ds-accent)] flex items-center justify-center font-extrabold text-xl md:text-2xl text-[var(--ds-accent)] shrink-0">
               {lead.avatar || lead.name.slice(0, 2).toUpperCase()}
             </div>
 
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[#F8F5F1]">
+                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--ds-text)]">
                   {lead.name}
                 </h1>
                 <StatusBadge status={lead.status} />
                 <PriorityBadge priority={lead.priority} />
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/[0.05] text-[#BDB0A4] border border-white/[0.08]">
+                <span className="px-2.5 py-0.5 rounded-[4px] text-[11px] font-medium bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] border border-[var(--ds-border)]">
                   Source: {lead.leadSource}
                 </span>
               </div>
 
-              <div className="text-xs md:text-sm text-[#BDB0A4] flex flex-wrap items-center gap-2">
-                <span>Target: <strong className="text-[#F8F5F1] font-semibold">{lead.course}</strong></span>
-                <span className="text-[#897B70]">•</span>
-                <span className="inline-flex items-center gap-1 text-[#F8F5F1]">
-                  <Globe className="h-3.5 w-3.5 text-orange-400" />
+              <div className="text-xs md:text-sm text-[var(--ds-text-secondary)] flex flex-wrap items-center gap-2">
+                <span>Target: <strong className="text-[var(--ds-text)] font-semibold">{lead.course}</strong></span>
+                <span className="text-[var(--ds-text-secondary)]">•</span>
+                <span className="inline-flex items-center gap-1 text-[var(--ds-text)]">
+                  <Globe className="h-3.5 w-3.5 text-[var(--ds-accent)]" />
                   {lead.preferredDestination}
                 </span>
-                <span className="text-[#897B70]">•</span>
-                <span>Intake: <strong className="text-[#FF8A35] font-semibold">{lead.intake}</strong></span>
-                <span className="text-[#897B70]">•</span>
-                <span>Assigned: <strong className="text-[#F8F5F1]">{lead.assignedCounsellor}</strong></span>
+                <span className="text-[var(--ds-text-secondary)]">•</span>
+                <span>Intake: <strong className="text-[var(--ds-accent)] font-semibold">{lead.intake}</strong></span>
+                <span className="text-[var(--ds-text-secondary)]">•</span>
+                <span>Assigned: <strong className="text-[var(--ds-text)]">{lead.assignedCounsellor}</strong></span>
               </div>
             </div>
           </div>
@@ -473,15 +474,15 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
               <>
                 <a
                   href={`tel:${lead.phone}`}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#1D1510] hover:bg-[#271A12] text-[#F8F5F1] border border-white/[0.08] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] text-xs font-semibold bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text)] border border-[var(--ds-border)] transition-colors"
                 >
-                  <Phone className="h-3.5 w-3.5 text-sky-400" /> Call
+                  <Phone className="h-3.5 w-3.5 text-[var(--ds-accent)]" /> Call
                 </a>
                 <a
                   href={`https://wa.me/${lead.phone.replace(/[^0-9]/g, "")}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] text-xs font-semibold bg-[var(--ds-success-subtle)] hover:bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)] transition-colors"
                 >
                   <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
                 </a>
@@ -491,21 +492,21 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
             {lead.email && lead.email !== "Not specified" && (
               <a
                 href={`mailto:${lead.email}`}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#1D1510] hover:bg-[#271A12] text-[#F8F5F1] border border-white/[0.08] transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] text-xs font-semibold bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text)] border border-[var(--ds-border)] transition-colors"
               >
-                <Mail className="h-3.5 w-3.5 text-amber-400" /> Email
+                <Mail className="h-3.5 w-3.5 text-[var(--ds-warning)]" /> Email
               </a>
             )}
 
             {lead.status !== "Converted to Student" ? (
               <Button
                 onClick={handleConvertToStudent}
-                className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-semibold shadow-lg shadow-emerald-950/40 flex items-center gap-1.5 h-9 px-4"
+                className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white rounded-[8px] text-xs font-semibold flex items-center gap-1.5 h-9 px-4"
               >
                 <UserPlus className="h-4 w-4" /> Convert to Student
               </Button>
             ) : (
-              <span className="px-3.5 py-2 rounded-xl bg-emerald-500/15 text-emerald-400 text-xs font-semibold border border-emerald-500/30 flex items-center gap-1.5">
+              <span className="px-3.5 py-2 rounded-[8px] bg-[var(--ds-success-subtle)] text-[var(--ds-success)] text-xs font-semibold border border-[var(--ds-border)] flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4" /> Converted Student
               </span>
             )}
@@ -518,141 +519,141 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
         {/* Left Column (2 Cols wide on desktop): Information Sections */}
         <div className="lg:col-span-2 space-y-6">
           {/* Section 1: Personal Details */}
-          <div className="rounded-2xl bg-[#15100D]/80 border border-white/[0.08] backdrop-blur-md shadow-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between">
+          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] overflow-hidden">
+            <div className="px-6 py-4 border-b border-[var(--ds-border)] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-orange-500/10 text-orange-400">
+                <div className="p-1.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)]">
                   <Globe className="h-4 w-4" />
                 </div>
-                <h3 className="text-sm font-bold text-[#F8F5F1]">Personal Information</h3>
+                <h3 className="text-sm font-bold text-[var(--ds-text)]">Personal Information</h3>
               </div>
-              <span className="text-[11px] text-[#897B70]">Candidate Demographics</span>
+              <span className="text-[11px] text-[var(--ds-text-secondary)]">Candidate Demographics</span>
             </div>
             <div className="p-6 grid grid-cols-2 sm:grid-cols-3 gap-5 text-xs md:text-sm">
               <div className="space-y-1">
-                <p className="text-[#897B70] text-[11px] uppercase tracking-wider font-semibold">Full Name</p>
-                <p className="font-semibold text-[#F8F5F1]">{lead.name}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Full Name</p>
+                <p className="font-semibold text-[var(--ds-text)]">{lead.name}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-[#897B70] text-[11px] uppercase tracking-wider font-semibold">Phone Number</p>
-                <p className="font-medium text-[#F8F5F1] font-mono">{lead.phone || "—"}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Phone Number</p>
+                <p className="font-medium text-[var(--ds-text)] tabular-nums">{lead.phone || "—"}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-[#897B70] text-[11px] uppercase tracking-wider font-semibold">Email Address</p>
-                <p className="font-medium text-[#F8F5F1] truncate">{lead.email || "—"}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Email Address</p>
+                <p className="font-medium text-[var(--ds-text)] truncate">{lead.email || "—"}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-[#897B70] text-[11px] uppercase tracking-wider font-semibold">Date of Birth</p>
-                <p className="font-medium text-[#F8F5F1]">{lead.dob || "Not specified"}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Date of Birth</p>
+                <p className="font-medium text-[var(--ds-text)]">{lead.dob || "Not specified"}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-[#897B70] text-[11px] uppercase tracking-wider font-semibold">City</p>
-                <p className="font-medium text-[#F8F5F1]">{lead.city || "Not specified"}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">City</p>
+                <p className="font-medium text-[var(--ds-text)]">{lead.city || "Not specified"}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-[#897B70] text-[11px] uppercase tracking-wider font-semibold">Country of Origin</p>
-                <p className="font-medium text-[#F8F5F1]">{lead.country || "India"}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Country of Origin</p>
+                <p className="font-medium text-[var(--ds-text)]">{lead.country || "India"}</p>
               </div>
             </div>
           </div>
 
           {/* Section 2: Academic & Education */}
-          <div className="rounded-2xl bg-[#15100D]/80 border border-white/[0.08] backdrop-blur-md shadow-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between">
+          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] overflow-hidden">
+            <div className="px-6 py-4 border-b border-[var(--ds-border)] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+                <div className="p-1.5 rounded-[4px] bg-[var(--ds-success-subtle)] text-[var(--ds-success)]">
                   <GraduationCap className="h-4 w-4" />
                 </div>
-                <h3 className="text-sm font-bold text-[#F8F5F1]">Academic Background</h3>
+                <h3 className="text-sm font-bold text-[var(--ds-text)]">Academic Background</h3>
               </div>
-              <span className="text-[11px] text-[#897B70]">Prior Qualifications</span>
+              <span className="text-[11px] text-[var(--ds-text-secondary)]">Prior Qualifications</span>
             </div>
             <div className="p-6 grid grid-cols-2 sm:grid-cols-3 gap-5 text-xs md:text-sm">
               <div className="space-y-1">
-                <p className="text-[#897B70] text-[11px] uppercase tracking-wider font-semibold">Highest Qualification</p>
-                <p className="font-semibold text-[#F8F5F1]">{lead.qualification || "Not specified"}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Highest Qualification</p>
+                <p className="font-semibold text-[var(--ds-text)]">{lead.qualification || "Not specified"}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-[#897B70] text-[11px] uppercase tracking-wider font-semibold">Institution</p>
-                <p className="font-medium text-[#F8F5F1]">{lead.institution || "To be discussed"}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Institution</p>
+                <p className="font-medium text-[var(--ds-text)]">{lead.institution || "To be discussed"}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-[#897B70] text-[11px] uppercase tracking-wider font-semibold">GPA / Percentage</p>
-                <p className="font-bold text-emerald-400">{lead.gpaOrScore || "Pending review"}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">GPA / Percentage</p>
+                <p className="font-bold text-[var(--ds-success)]">{lead.gpaOrScore || "Pending review"}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-[#897B70] text-[11px] uppercase tracking-wider font-semibold">English Proficiency</p>
-                <p className="font-medium text-[#F8F5F1]">{lead.englishTest || "Pending / Not Taken"}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">English Proficiency</p>
+                <p className="font-medium text-[var(--ds-text)]">{lead.englishTest || "Pending / Not Taken"}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-[#897B70] text-[11px] uppercase tracking-wider font-semibold">Test Score</p>
-                <p className="font-bold text-[#FF8A35]">{lead.englishScore || "—"}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Test Score</p>
+                <p className="font-bold text-[var(--ds-accent)]">{lead.englishScore || "—"}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-[#897B70] text-[11px] uppercase tracking-wider font-semibold">Study Level</p>
-                <p className="font-medium text-[#F8F5F1]">{lead.studyLevel || "Higher Education"}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Study Level</p>
+                <p className="font-medium text-[var(--ds-text)]">{lead.studyLevel || "Higher Education"}</p>
               </div>
             </div>
           </div>
 
           {/* Section 3: Study Preferences */}
-          <div className="rounded-2xl bg-[#15100D]/80 border border-white/[0.08] backdrop-blur-md shadow-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between">
+          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] overflow-hidden">
+            <div className="px-6 py-4 border-b border-[var(--ds-border)] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-sky-500/10 text-sky-400">
+                <div className="p-1.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)]">
                   <Briefcase className="h-4 w-4" />
                 </div>
-                <h3 className="text-sm font-bold text-[#F8F5F1]">Study Abroad Preferences</h3>
+                <h3 className="text-sm font-bold text-[var(--ds-text)]">Study Abroad Preferences</h3>
               </div>
-              <span className="text-[11px] text-[#897B70]">Intake & Course Target</span>
+              <span className="text-[11px] text-[var(--ds-text-secondary)]">Intake & Course Target</span>
             </div>
             <div className="p-6 grid grid-cols-2 sm:grid-cols-3 gap-5 text-xs md:text-sm">
               <div className="space-y-1">
-                <p className="text-[#897B70] text-[11px] uppercase tracking-wider font-semibold">Destination</p>
-                <p className="font-semibold text-[#F8F5F1]">{lead.preferredDestination || "Not specified"}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Destination</p>
+                <p className="font-semibold text-[var(--ds-text)]">{lead.preferredDestination || "Not specified"}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-[#897B70] text-[11px] uppercase tracking-wider font-semibold">Program / Major</p>
-                <p className="font-semibold text-[#F8F5F1]">{lead.course || "General Counselling"}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Program / Major</p>
+                <p className="font-semibold text-[var(--ds-text)]">{lead.course || "General Counselling"}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-[#897B70] text-[11px] uppercase tracking-wider font-semibold">Target Intake</p>
-                <p className="font-bold text-[#FF8A35]">{lead.intake || "Upcoming intake"}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Target Intake</p>
+                <p className="font-bold text-[var(--ds-accent)]">{lead.intake || "Upcoming intake"}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-[#897B70] text-[11px] uppercase tracking-wider font-semibold">Annual Budget</p>
-                <p className="font-medium text-[#F8F5F1]">{lead.budget || "To be discussed"}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Annual Budget</p>
+                <p className="font-medium text-[var(--ds-text)]">{lead.budget || "To be discussed"}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-[#897B70] text-[11px] uppercase tracking-wider font-semibold">Lead Source</p>
-                <p className="font-medium text-[#F8F5F1]">{lead.leadSource}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Lead Source</p>
+                <p className="font-medium text-[var(--ds-text)]">{lead.leadSource}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-[#897B70] text-[11px] uppercase tracking-wider font-semibold">Next Follow-up Due</p>
-                <p className="font-bold text-amber-400">{lead.nextFollowUp}</p>
+                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Next Follow-up Due</p>
+                <p className="font-bold text-[var(--ds-warning)]">{lead.nextFollowUp}</p>
               </div>
             </div>
             {lead.message && (
-              <div className="mx-6 mb-6 p-4 rounded-xl bg-[#1D1510] border border-orange-500/20 text-xs">
+              <div className="mx-6 mb-6 p-4 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-accent)] text-xs">
                 <div className="flex items-center gap-2 mb-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-orange-400" />
-                  <span className="font-semibold text-[#F8F5F1]">Initial Website Inquiry Submission:</span>
+                  <Sparkles className="h-3.5 w-3.5 text-[var(--ds-accent)]" />
+                  <span className="font-semibold text-[var(--ds-text)]">Initial Website Inquiry Submission:</span>
                 </div>
-                <p className="text-[#BDB0A4] italic leading-relaxed">&ldquo;{lead.message}&rdquo;</p>
+                <p className="text-[var(--ds-text-secondary)] italic leading-relaxed">&ldquo;{lead.message}&rdquo;</p>
               </div>
             )}
           </div>
 
           {/* Section 4: Chronological Journey Timeline */}
-          <div className="rounded-2xl bg-[#15100D]/80 border border-white/[0.08] backdrop-blur-md shadow-lg overflow-hidden">
-            <div className="px-6 py-4 border-b border-white/[0.08] flex items-center justify-between">
+          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] overflow-hidden">
+            <div className="px-6 py-4 border-b border-[var(--ds-border)] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-purple-500/10 text-purple-400">
+                <div className="p-1.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)]">
                   <Clock className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-[#F8F5F1]">Student Journey Pipeline & Milestones</h3>
-                  <p className="text-[11px] text-[#897B70]">
+                  <h3 className="text-sm font-bold text-[var(--ds-text)]">Student Journey Pipeline & Milestones</h3>
+                  <p className="text-[11px] text-[var(--ds-text-secondary)]">
                     Progression tracking from initial contact to visa issuance
                   </p>
                 </div>
@@ -661,7 +662,7 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
                 size="sm"
                 variant="outline"
                 onClick={() => setShowAddTimelineModal(true)}
-                className="text-xs rounded-xl h-8 px-3 border-white/[0.08] bg-[#1D1510] hover:bg-[#271A12] text-[#F8F5F1] hover:text-[#FF6B00]"
+                className="text-xs rounded-[8px] h-8 px-3 border-[var(--ds-border)] bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text)] hover:text-[var(--ds-accent)]"
               >
                 <Plus className="h-3.5 w-3.5 mr-1" /> Add Milestone
               </Button>
@@ -669,7 +670,7 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
 
             <div className="p-6">
               {/* Visual Pipeline Bar */}
-              <div className="pb-6 mb-6 border-b border-white/[0.08] overflow-x-auto custom-scrollbar">
+              <div className="pb-6 mb-6 border-b border-[var(--ds-border)] overflow-x-auto custom-scrollbar">
                 <div className="flex items-center min-w-[650px] gap-2">
                   {standardStages.map((stage, i) => {
                     const isPassed =
@@ -681,16 +682,16 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
                     return (
                       <div key={stage} className="flex items-center gap-2 flex-1">
                         <div
-                          className={`flex items-center justify-center h-7 px-3 rounded-full text-[10px] font-bold whitespace-nowrap border transition-all ${
+                          className={`flex items-center justify-center h-7 px-3 rounded-[4px] text-[10px] font-bold whitespace-nowrap border transition-all ${
                             isPassed
-                              ? "bg-orange-500/20 text-[#FF8A35] border-orange-500/40 shadow-sm shadow-orange-950/20"
-                              : "bg-[#1D1510] text-[#897B70] border-white/[0.06]"
+                              ? "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border-[var(--ds-accent)]"
+                              : "bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] border-[var(--ds-border)]"
                           }`}
                         >
                           {i + 1}. {stage}
                         </div>
                         {i < standardStages.length - 1 && (
-                          <ChevronRight className="h-3.5 w-3.5 text-[#897B70]/40 shrink-0" />
+                          <ChevronRight className="h-3.5 w-3.5 text-[var(--ds-text-secondary)] shrink-0" />
                         )}
                       </div>
                     )
@@ -699,19 +700,19 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
               </div>
 
               {/* Chronological Timeline items */}
-              <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-white/[0.08]">
+              <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-[var(--ds-bg)]">
                 {timeline.map((item) => (
                   <div key={item.id} className="relative group">
-                    <div className="absolute -left-[27px] top-1 h-3.5 w-3.5 rounded-full bg-[#FF6B00] ring-4 ring-[#15100D] border border-orange-300" />
+                    <div className="absolute -left-[27px] top-1 h-3.5 w-3.5 rounded-[4px] bg-[var(--ds-accent)] ring-4 ring-[var(--ds-surface)] border border-[var(--ds-border)]" />
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <h4 className="text-sm font-bold text-[#F8F5F1]">{item.title}</h4>
-                        <span className="text-[11px] text-[#897B70] font-mono">{item.timestamp}</span>
+                        <h4 className="text-sm font-bold text-[var(--ds-text)]">{item.title}</h4>
+                        <span className="text-[11px] text-[var(--ds-text-secondary)] tabular-nums">{item.timestamp}</span>
                       </div>
-                      <p className="text-xs text-[#BDB0A4] mt-1 leading-relaxed">{item.description}</p>
-                      <p className="text-[10px] text-orange-400/90 mt-1.5 font-medium flex items-center gap-1">
+                      <p className="text-xs text-[var(--ds-text-secondary)] mt-1 leading-relaxed">{item.description}</p>
+                      <p className="text-[10px] text-[var(--ds-accent)]/90 mt-1.5 font-medium flex items-center gap-1">
                         <span>Logged by:</span>
-                        <strong className="text-[#F8F5F1]">{item.actor}</strong>
+                        <strong className="text-[var(--ds-text)]">{item.actor}</strong>
                       </p>
                     </div>
                   </div>
@@ -724,46 +725,46 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
         {/* Right Column: Internal Notes & Status Management */}
         <div className="space-y-6">
           {/* Status Change Selector */}
-          <div className="rounded-2xl bg-[#15100D]/80 border border-white/[0.08] backdrop-blur-md shadow-lg overflow-hidden">
-            <div className="px-5 py-4 border-b border-white/[0.08]">
-              <h3 className="text-sm font-bold text-[#F8F5F1]">Update Lead Status</h3>
-              <p className="text-[11px] text-[#897B70] mt-0.5">Control progression through CRM lifecycle</p>
+          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] overflow-hidden">
+            <div className="px-5 py-4 border-b border-[var(--ds-border)]">
+              <h3 className="text-sm font-bold text-[var(--ds-text)]">Update Lead Status</h3>
+              <p className="text-[11px] text-[var(--ds-text-secondary)] mt-0.5">Control progression through CRM lifecycle</p>
             </div>
             <div className="p-5 space-y-3">
-              <select
+              <NativeSelect
                 value={lead.status}
                 onChange={(e) => handleStatusChange(e.target.value as LeadStatus)}
-                className="w-full h-10 rounded-xl border border-white/[0.12] bg-[#1D1510] px-3 text-xs text-[#F8F5F1] font-semibold outline-none focus:ring-1 focus:ring-orange-500/50"
+                className="w-full h-10 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-semibold outline-none focus:ring-1 focus:ring-[var(--ds-accent)]/25"
               >
-                <option value="New" className="bg-[#1D1510] text-[#F8F5F1]">New</option>
-                <option value="Contacted" className="bg-[#1D1510] text-[#F8F5F1]">Contacted</option>
-                <option value="Counselling Scheduled" className="bg-[#1D1510] text-[#F8F5F1]">Counselling Scheduled</option>
-                <option value="Counselling Completed" className="bg-[#1D1510] text-[#F8F5F1]">Counselling Completed</option>
-                <option value="Interested" className="bg-[#1D1510] text-[#F8F5F1]">Interested</option>
-                <option value="Application Started" className="bg-[#1D1510] text-[#F8F5F1]">Application Started</option>
-                <option value="Converted to Student" className="bg-[#1D1510] text-[#F8F5F1]">Converted to Student</option>
-                <option value="Not Interested" className="bg-[#1D1510] text-[#F8F5F1]">Not Interested</option>
-                <option value="Lost" className="bg-[#1D1510] text-[#F8F5F1]">Lost</option>
-              </select>
+                <option value="New" className="bg-[var(--ds-bg)] text-[var(--ds-text)]">New</option>
+                <option value="Contacted" className="bg-[var(--ds-bg)] text-[var(--ds-text)]">Contacted</option>
+                <option value="Counselling Scheduled" className="bg-[var(--ds-bg)] text-[var(--ds-text)]">Counselling Scheduled</option>
+                <option value="Counselling Completed" className="bg-[var(--ds-bg)] text-[var(--ds-text)]">Counselling Completed</option>
+                <option value="Interested" className="bg-[var(--ds-bg)] text-[var(--ds-text)]">Interested</option>
+                <option value="Application Started" className="bg-[var(--ds-bg)] text-[var(--ds-text)]">Application Started</option>
+                <option value="Converted to Student" className="bg-[var(--ds-bg)] text-[var(--ds-text)]">Converted to Student</option>
+                <option value="Not Interested" className="bg-[var(--ds-bg)] text-[var(--ds-text)]">Not Interested</option>
+                <option value="Lost" className="bg-[var(--ds-bg)] text-[var(--ds-text)]">Lost</option>
+              </NativeSelect>
 
-              <div className="text-[11px] text-[#897B70] leading-relaxed pt-1">
-                Moving this lead to <strong className="text-emerald-400">&ldquo;Converted to Student&rdquo;</strong> will automatically generate an active student record for admission tracking.
+              <div className="text-[11px] text-[var(--ds-text-secondary)] leading-relaxed pt-1">
+                Moving this lead to <strong className="text-[var(--ds-success)]">&ldquo;Converted to Student&rdquo;</strong> will automatically generate an active student record for admission tracking.
               </div>
             </div>
           </div>
 
           {/* Internal Notes System */}
-          <div className="rounded-2xl bg-[#15100D]/80 border border-white/[0.08] backdrop-blur-md shadow-lg overflow-hidden">
-            <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between">
+          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] overflow-hidden">
+            <div className="px-5 py-4 border-b border-[var(--ds-border)] flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-[#F8F5F1] flex items-center gap-1.5">
-                  <FileText className="h-4 w-4 text-orange-400" /> Counsellor Internal Notes
+                <h3 className="text-sm font-bold text-[var(--ds-text)] flex items-center gap-1.5">
+                  <FileText className="h-4 w-4 text-[var(--ds-accent)]" /> Counsellor Internal Notes
                 </h3>
-                <p className="text-[11px] text-[#897B70] mt-0.5">
+                <p className="text-[11px] text-[var(--ds-text-secondary)] mt-0.5">
                   Private team discussion & log
                 </p>
               </div>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#271A12] border border-orange-500/20 font-bold text-[#FF8A35]">
+              <span className="text-xs px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-accent)] font-bold text-[var(--ds-accent)]">
                 {notes.length}
               </span>
             </div>
@@ -776,13 +777,13 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
                   onChange={(e) => setNewNote(e.target.value)}
                   placeholder="Add confidential discussion note, meeting summary, or follow-up notes..."
                   rows={3}
-                  className="w-full rounded-xl border border-white/[0.1] bg-[#1D1510] p-3 text-xs text-[#F8F5F1] placeholder:text-[#897B70] outline-none focus:border-orange-500/50 focus:ring-1 focus:ring-orange-500/20"
+                  className="w-full rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] p-3 text-xs text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] outline-none focus:border-[var(--ds-accent)] focus:ring-1 focus:ring-[var(--ds-accent)]/25"
                 />
                 <div className="flex justify-end">
                   <Button
                     type="submit"
                     size="sm"
-                    className="h-8 text-xs font-semibold rounded-xl bg-gradient-to-r from-[#FF6B00] to-[#FF8A35] hover:opacity-90 text-white shadow-md shadow-orange-950/30"
+                    className="h-8 text-xs font-semibold rounded-[8px] bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white"
                   >
                     <Send className="h-3 w-3 mr-1.5" /> Post Note
                   </Button>
@@ -792,7 +793,7 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
               {/* Notes List */}
               <div className="space-y-3 pt-2">
                 {notes.length === 0 ? (
-                  <p className="text-xs text-[#897B70] text-center py-4 italic">
+                  <p className="text-xs text-[var(--ds-text-secondary)] text-center py-4 italic">
                     No notes recorded yet. Add initial discussion summary above.
                   </p>
                 ) : (
@@ -801,22 +802,22 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
                     .map((note) => (
                       <div
                         key={note.id}
-                        className={`p-3.5 rounded-xl border transition-all text-xs space-y-2 ${
+                        className={`p-3.5 rounded-[8px] border transition-all text-xs space-y-2 ${
                           note.isPinned
-                            ? "bg-orange-500/[0.08] border-orange-500/30 shadow-sm"
-                            : "bg-[#1D1510] border-white/[0.06]"
+                            ? "bg-[var(--ds-accent-subtle)] border-[var(--ds-accent)]"
+                            : "bg-[var(--ds-bg)] border-[var(--ds-border)]"
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-1.5 font-bold text-[#F8F5F1]">
+                          <div className="flex items-center gap-1.5 font-bold text-[var(--ds-text)]">
                             <span>{note.author}</span>
-                            <span className="text-[10px] text-[#897B70] font-normal">({note.role})</span>
+                            <span className="text-[10px] text-[var(--ds-text-secondary)] font-normal">({note.role})</span>
                           </div>
                           <div className="flex items-center gap-1">
                             <button
                               onClick={() => handleTogglePin(note.id)}
-                              className={`p-1 rounded hover:bg-white/[0.06] transition-colors ${
-                                note.isPinned ? "text-[#FF8A35]" : "text-[#897B70]"
+                              className={`p-1 rounded hover:bg-[var(--ds-bg)] transition-colors ${
+                                note.isPinned ? "text-[var(--ds-accent)]" : "text-[var(--ds-text-secondary)]"
                               }`}
                               title={note.isPinned ? "Unpin note" : "Pin note to top"}
                             >
@@ -824,15 +825,15 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
                             </button>
                             <button
                               onClick={() => handleDeleteNote(note.id)}
-                              className="p-1 rounded text-[#897B70] hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                              className="p-1 rounded text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] transition-colors"
                               title="Delete note"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           </div>
                         </div>
-                        <p className="text-[#BDB0A4] leading-relaxed whitespace-pre-wrap">{note.content}</p>
-                        <div className="text-[10px] text-[#897B70]">{note.timestamp}</div>
+                        <p className="text-[var(--ds-text-secondary)] leading-relaxed whitespace-pre-wrap">{note.content}</p>
+                        <div className="text-[10px] text-[var(--ds-text-secondary)]">{note.timestamp}</div>
                       </div>
                     ))
                 )}
@@ -844,10 +845,10 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
 
       {/* Manual Timeline Event Modal */}
       {showAddTimelineModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-[#15100D] border border-white/[0.12] rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
-            <h3 className="text-base font-bold text-[#F8F5F1]">Add Custom Timeline Milestone</h3>
-            <p className="text-xs text-[#BDB0A4]">
+        <div className="fixed inset-0 z-50 bg-[var(--ds-bg)] flex items-center justify-center p-4">
+          <div className="bg-[var(--ds-surface)] border border-[var(--ds-border)] rounded-[8px] p-6 max-w-md w-full space-y-4">
+            <h3 className="text-base font-bold text-[var(--ds-text)]">Add Custom Timeline Milestone</h3>
+            <p className="text-xs text-[var(--ds-text-secondary)]">
               Record a significant action, student meeting, or document submission.
             </p>
             <input
@@ -855,7 +856,7 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
               value={newTimelineTitle}
               onChange={(e) => setNewTimelineTitle(e.target.value)}
               placeholder="e.g. Conducted mock visa interview with student"
-              className="w-full rounded-xl border border-white/[0.12] bg-[#1D1510] p-3 text-xs text-[#F8F5F1] placeholder:text-[#897B70] outline-none focus:border-orange-500/50"
+              className="w-full rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] p-3 text-xs text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] outline-none focus:border-[var(--ds-accent)]"
               autoFocus
             />
             <div className="flex justify-end gap-2.5 pt-2">
@@ -863,14 +864,14 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
                 variant="ghost"
                 size="sm"
                 onClick={() => setShowAddTimelineModal(false)}
-                className="text-xs text-[#BDB0A4] hover:text-[#F8F5F1] hover:bg-white/[0.06] rounded-xl"
+                className="text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)] rounded-[8px]"
               >
                 Cancel
               </Button>
               <Button
                 size="sm"
                 onClick={handleAddTimeline}
-                className="bg-gradient-to-r from-[#FF6B00] to-[#FF8A35] hover:opacity-90 text-white rounded-xl text-xs font-semibold shadow-md shadow-orange-950/40"
+                className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white rounded-[8px] text-xs font-semibold"
               >
                 Save Milestone
               </Button>
