@@ -1,10 +1,5 @@
-import { InquiriesClientView } from "./inquiries-client"
+import { redirect } from "next/navigation"
 
-export const metadata = {
-  title: "Website Inquiries | Pathway CRM",
-  description: "Live incoming student inquiries submitted via Pathway website forms.",
-}
-
-export default function InquiriesPage() {
-  return <InquiriesClientView />
+export default function InquiriesRedirectPage() {
+  redirect("/leads?tab=enquiries")
 }

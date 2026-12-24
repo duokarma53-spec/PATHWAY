@@ -1,10 +1,5 @@
-import { DestinationsClientView } from "./destinations-client"
+import { redirect } from "next/navigation"
 
-export const metadata = {
-  title: "Destinations | Pathway CRM",
-  description: "Study abroad country requirements, immigration policies, living costs, and intake dates.",
-}
-
-export default function DestinationsPage() {
-  return <DestinationsClientView />
+export default function DestinationsRedirectPage() {
+  redirect("/universities?tab=destinations")
 }

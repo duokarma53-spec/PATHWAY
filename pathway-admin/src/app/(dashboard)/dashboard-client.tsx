@@ -1,506 +1,786 @@
-"use client";
+"use client"
 
-import * as React from "react";
+import * as React from "react"
+import Link from "next/link"
+import { formatDistanceToNow } from "date-fns"
 import {
-  Users,
-  GraduationCap,
-  FileText,
-  Sparkles,
   Calendar,
-  Clock,
-  ArrowRight,
-  Plus,
-  Compass,
-  CreditCard,
   CheckCircle2,
-  ExternalLink,
-  ChevronRight,
-  TrendingUp,
-  ShieldCheck,
-  Globe2,
-  Inbox
-} from "lucide-react";
-import {
-  LeadTrendChart,
-  EnrolmentsBarChart
-} from "@/components/dashboard/crm-dashboard-charts";
-import { CRMQuickActions } from "@/components/actions/crm-quick-actions";
-import { DashboardGreeting } from "@/components/dashboard/dashboard-greeting";
-import Link from "next/link";
-import { format, formatDistanceToNow } from "date-fns";
-import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
-import { useAdminProfile } from "@/lib/profile/use-admin-profile";
+  Clock,
+  CreditCard,
+  FileWarning,
+  Inbox,
+  AlertCircle,
+  Loader2,
+} from "lucide-react"
+import { toast } from "sonner"
+import { createClient } from "@/lib/supabase/client"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { EmptyState } from "@/components/ui/empty-state"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { recalculateStudentDocumentProgress } from "@/lib/local-vault/documents-service"
 
-interface RealLead {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  destination: string;
-  course: string;
-  status: string;
-  leadSource: string;
-  intake: string;
-  createdAt: string;
+function toIstDateKey(input: string | Date): string {
+  const d = typeof input === "string" ? new Date(input) : input
+  if (Number.isNaN(d.getTime())) return ""
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d)
+}
+
+function formatIstDate(input: string | Date): string {
+  const d = typeof input === "string" ? new Date(input) : input
+  if (Number.isNaN(d.getTime())) return "—"
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(d)
+}
+
+function formatIstTime(input: string | Date): string {
+  const d = typeof input === "string" ? new Date(input) : input
+  if (Number.isNaN(d.getTime())) return "—"
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).format(d)
+}
+
+function formatAge(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return "—"
+  try {
+    return formatDistanceToNow(d, { addSuffix: true })
+  } catch {
+    return "—"
+  }
+}
+
+interface TodayTaskItem {
+  id: string
+  title: string
+  dueDate: string
+  dueKey: string
+  isOverdue: boolean
+  category: string
+  entityName: string
+  href: string
+  assignedTo: string | null
+}
+
+interface TodayAppointmentItem {
+  id: string
+  scheduledAt: string
+  timeLabel: string
+  studentName: string
+  counsellorName: string
+  counsellorId: string | null
+  mode: string
+  status: string
+  href: string
+}
+
+interface TodayEnquiryItem {
+  id: string
+  name: string
+  destination: string
+  course: string
+  createdAt: string
+  ageLabel: string
+  assignedTo: string | null
+  href: string
+}
+
+interface TodayDocOrPaymentItem {
+  kind: "document" | "payment"
+  id: string
+  title: string
+  subtitle: string
+  statusLabel: string
+  statusVariant: "warning" | "destructive" | "secondary"
+  canQuickAction: boolean
+  studentId: string | null
+  counsellorId: string | null
+  totalAmount?: number
+  href: string
+}
+
+const TASK_CATEGORY_LABELS: Record<string, string> = {
+  follow_up: "Call follow-up",
+  whatsapp_follow_up: "WhatsApp follow-up",
+  email_follow_up: "Email follow-up",
+  document_collection: "Document reminder",
+  application_submission: "Application reminder",
+  interview_prep: "Interview prep",
+  visa_filing: "Visa reminder",
+  fee_reminder: "Fee reminder",
+  custom: "Task",
+}
+
+const DOC_STATUS_LABELS: Record<string, string> = {
+  requested: "Requested",
+  under_review: "Needs review",
+  rejected: "Rejected",
 }
 
 export function DashboardClientView() {
-  const currentDate = new Date();
-  const { profile } = useAdminProfile();
-  const [leads, setLeads] = React.useState<RealLead[]>([]);
-  const [studentsCount, setStudentsCount] = React.useState(0);
-  const [appsCount, setAppsCount] = React.useState(0);
-  const [destinationsList, setDestinationsList] = React.useState<string[]>([]);
-  const [loading, setLoading] = React.useState(true);
-  const [period, setPeriod] = React.useState<"Day" | "Week" | "Month" | "Year">("Month");
-  const [barTab, setBarTab] = React.useState<"Monthly" | "Term">("Monthly");
+  const [loading, setLoading] = React.useState(true)
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null)
+  const [userId, setUserId] = React.useState<string | null>(null)
+  const [isOwner, setIsOwner] = React.useState(true)
+  const [scope, setScope] = React.useState<"mine" | "all">("all")
+  const [todayLabel, setTodayLabel] = React.useState("")
+  const [busyKey, setBusyKey] = React.useState<string | null>(null)
+
+  const [tasks, setTasks] = React.useState<TodayTaskItem[]>([])
+  const [appointments, setAppointments] = React.useState<TodayAppointmentItem[]>([])
+  const [enquiries, setEnquiries] = React.useState<TodayEnquiryItem[]>([])
+  const [pendingDocsAndPayments, setPendingDocsAndPayments] = React.useState<TodayDocOrPaymentItem[]>([])
+
+  const loadTodayData = React.useCallback(async () => {
+    setErrorMsg(null)
+    const supabase = createClient()
+    const todayKey = toIstDateKey(new Date())
+    setTodayLabel(formatIstDate(new Date()))
+
+    try {
+      const { data: userData } = await supabase.auth.getUser()
+      const currentUid = userData?.user?.id || null
+      setUserId(currentUid)
+
+      if (currentUid) {
+        const { data: profileRow } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", currentUid)
+          .maybeSingle()
+        const roleLower = (profileRow?.role || "").toLowerCase()
+        const ownerCheck = roleLower === "super admin" || roleLower === "admin" || roleLower === "owner" || !roleLower
+        setIsOwner(ownerCheck)
+        if (!ownerCheck) setScope("mine")
+      }
+
+      const [tasksRes, apptsRes, leadsRes, docsRes, paymentsRes] = await Promise.all([
+        supabase
+          .from("tasks")
+          .select("id, title, due_date, status, category, assigned_to, student_id, lead_id, students(first_name, last_name), leads(full_name)")
+          .neq("status", "completed")
+          .order("due_date", { ascending: true }),
+        supabase
+          .from("appointments")
+          .select("id, scheduled_at, appointment_type, mode, status, notes, counsellor_id, student_id, lead_id, profiles(full_name), students(first_name, last_name), leads(full_name)")
+          .neq("status", "cancelled")
+          .order("scheduled_at", { ascending: true }),
+        supabase
+          .from("leads")
+          .select("id, full_name, destination, course, created_at, assigned_to, status")
+          .eq("status", "new")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("documents")
+          .select("id, file_name, category, status, student_id, created_at, students(first_name, last_name, counsellor_id)")
+          .eq("pending_local_delete", false)
+          .in("status", ["requested", "under_review", "rejected"])
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("payments")
+          .select("id, invoice_ref, service_description, total_amount, paid_amount, status, student_id, students(first_name, last_name, counsellor_id)")
+          .in("status", ["pending", "partial", "overdue"])
+          .order("created_at", { ascending: false }),
+      ])
+
+      const firstError =
+        tasksRes.error || apptsRes.error || leadsRes.error || docsRes.error || paymentsRes.error
+      if (firstError) {
+        setErrorMsg(firstError.message)
+      }
+
+      // 1. Overdue and today's follow-ups and tasks
+      const mappedTasks: TodayTaskItem[] = []
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      for (const t of (tasksRes.data || []) as any[]) {
+        if (!t.due_date) continue
+        const dueKey = toIstDateKey(t.due_date)
+        if (!dueKey || dueKey > todayKey) continue
+        const studentName = t.students
+          ? `${t.students.first_name || ""} ${t.students.last_name || ""}`.trim()
+          : ""
+        const entityName = studentName || t.leads?.full_name || "General"
+        mappedTasks.push({
+          id: t.id,
+          title: t.title || "Task",
+          dueDate: t.due_date,
+          dueKey,
+          isOverdue: dueKey < todayKey,
+          category: TASK_CATEGORY_LABELS[t.category] || "Task",
+          entityName,
+          href: t.student_id ? `/students/${t.student_id}` : t.lead_id ? `/leads/${t.lead_id}` : "/tasks",
+          assignedTo: t.assigned_to || null,
+        })
+      }
+      setTasks(mappedTasks)
+
+      // 2. Today's appointments
+      const mappedAppts: TodayAppointmentItem[] = []
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      for (const a of (apptsRes.data || []) as any[]) {
+        if (!a.scheduled_at) continue
+        const aptKey = toIstDateKey(a.scheduled_at)
+        if (aptKey !== todayKey) continue
+        const studentName = a.students
+          ? `${a.students.first_name || ""} ${a.students.last_name || ""}`.trim()
+          : a.leads?.full_name || a.notes?.split(" — ")[0] || "Unlinked client"
+        mappedAppts.push({
+          id: a.id,
+          scheduledAt: a.scheduled_at,
+          timeLabel: formatIstTime(a.scheduled_at),
+          studentName,
+          counsellorName: a.profiles?.full_name || "Unassigned",
+          counsellorId: a.counsellor_id || null,
+          mode: a.mode || "Office In-Person",
+          status: a.status || "scheduled",
+          href: a.student_id ? `/students/${a.student_id}` : a.lead_id ? `/leads/${a.lead_id}` : "/appointments",
+        })
+      }
+      setAppointments(mappedAppts)
+
+      // 3. New uncontacted enquiries
+      const mappedLeads: TodayEnquiryItem[] = (leadsRes.data || []).map((l) => ({
+        id: l.id,
+        name: l.full_name || "Prospective Student",
+        destination: l.destination || "Destination TBD",
+        course: l.course || "Course TBD",
+        createdAt: l.created_at,
+        ageLabel: formatAge(l.created_at),
+        assignedTo: l.assigned_to || null,
+        href: `/leads/${l.id}`,
+      }))
+      setEnquiries(mappedLeads)
+
+      // 4. Pending documents and payments due
+      const combined: TodayDocOrPaymentItem[] = []
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      for (const d of (docsRes.data || []) as any[]) {
+        const studentName = d.students
+          ? `${d.students.first_name || ""} ${d.students.last_name || ""}`.trim()
+          : "Student"
+        combined.push({
+          kind: "document",
+          id: d.id,
+          title: d.file_name || d.category || "Document",
+          subtitle: `${studentName} • Document`,
+          statusLabel: DOC_STATUS_LABELS[d.status] || "Pending",
+          statusVariant: d.status === "rejected" ? "destructive" : "warning",
+          canQuickAction: d.status === "under_review",
+          studentId: d.student_id || null,
+          counsellorId: d.students?.counsellor_id || null,
+          href: d.student_id ? `/students/${d.student_id}` : "/students?tab=pending-documents",
+        })
+      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      for (const p of (paymentsRes.data || []) as any[]) {
+        const total = Number(p.total_amount || 0)
+        const paid = Number(p.paid_amount || 0)
+        const remaining = Math.max(0, total - paid)
+        const studentName = p.students
+          ? `${p.students.first_name || ""} ${p.students.last_name || ""}`.trim()
+          : "Unlinked student"
+        combined.push({
+          kind: "payment",
+          id: p.id,
+          title: p.service_description || p.invoice_ref || "Consultancy Fee",
+          subtitle: `${studentName} • ₹${remaining.toLocaleString("en-IN")} due`,
+          statusLabel: p.status === "overdue" ? "Overdue" : p.status === "partial" ? "Partial" : "Due",
+          statusVariant: p.status === "overdue" ? "destructive" : "warning",
+          canQuickAction: true,
+          studentId: p.student_id || null,
+          counsellorId: p.students?.counsellor_id || null,
+          totalAmount: total,
+          href: "/payments",
+        })
+      }
+      setPendingDocsAndPayments(combined)
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to load today's work")
+    } finally {
+      setLoading(false)
+    }
+  }, [])
 
   React.useEffect(() => {
-    const supabase = createClient();
+    loadTodayData()
+  }, [loadTodayData])
 
-    async function fetchDashboardData() {
-      try {
-        // 1. Fetch real leads
-        const { data: rawLeads } = await supabase
-          .from("leads")
-          .select("*")
-          .order("created_at", { ascending: false });
+  const effectiveScope = isOwner ? scope : "mine"
 
-        if (rawLeads) {
-          const mapped: RealLead[] = rawLeads.map((r) => ({
-            id: r.id,
-            name: r.full_name || "Prospective Student",
-            email: r.email || "—",
-            phone: r.phone || "—",
-            destination: r.destination || "United Kingdom",
-            course: r.course || r.qualification || "Higher Education",
-            status: r.status || "New",
-            leadSource: r.lead_source || "Website Inquiry",
-            intake: r.intake || "Sep 2026 Intake",
-            createdAt: r.created_at,
-          }));
-          setLeads(mapped);
-        }
+  const visibleTasks = React.useMemo(
+    () =>
+      effectiveScope === "all" || !userId
+        ? tasks
+        : tasks.filter((t) => t.assignedTo === userId),
+    [tasks, effectiveScope, userId]
+  )
 
-        // 2. Fetch real students count
-        const { count: sCount } = await supabase
-          .from("students")
-          .select("*", { count: "exact", head: true });
-        setStudentsCount(sCount || 0);
+  const visibleAppointments = React.useMemo(
+    () =>
+      effectiveScope === "all" || !userId
+        ? appointments
+        : appointments.filter((a) => a.counsellorId === userId),
+    [appointments, effectiveScope, userId]
+  )
 
-        // 3. Fetch real applications count
-        const { count: aCount } = await supabase
-          .from("applications")
-          .select("*", { count: "exact", head: true });
-        setAppsCount(aCount || 0);
+  const visibleEnquiries = React.useMemo(
+    () =>
+      effectiveScope === "all" || !userId
+        ? enquiries
+        : enquiries.filter((e) => e.assignedTo === userId),
+    [enquiries, effectiveScope, userId]
+  )
 
-        // 4. Fetch registered destinations
-        const { data: rawDests } = await supabase
-          .from("destinations")
-          .select("name")
-          .order("created_at", { ascending: true });
+  const visibleDocsPayments = React.useMemo(
+    () =>
+      effectiveScope === "all" || !userId
+        ? pendingDocsAndPayments
+        : pendingDocsAndPayments.filter((item) => item.counsellorId === userId),
+    [pendingDocsAndPayments, effectiveScope, userId]
+  )
 
-        if (rawDests && rawDests.length > 0) {
-          setDestinationsList(rawDests.map((d) => d.name || "Destination"));
-        } else {
-          setDestinationsList([]);
-        }
-      } catch (err) {
-        console.error("Dashboard real data fetch error:", err);
-      } finally {
-        setLoading(false);
-      }
+  const handleCompleteTask = async (taskId: string) => {
+    setBusyKey(`task:${taskId}`)
+    const supabase = createClient()
+    const { error } = await supabase
+      .from("tasks")
+      .update({ status: "completed", updated_at: new Date().toISOString() })
+      .eq("id", taskId)
+    setBusyKey(null)
+    if (error) {
+      toast.error("Failed to complete task: " + error.message)
+      return
     }
+    setTasks((prev) => prev.filter((t) => t.id !== taskId))
+    toast.success("Task marked as completed")
+  }
 
-    fetchDashboardData();
+  const handleCompleteAppointment = async (aptId: string) => {
+    setBusyKey(`apt:${aptId}`)
+    const supabase = createClient()
+    const { error } = await supabase
+      .from("appointments")
+      .update({ status: "completed", updated_at: new Date().toISOString() })
+      .eq("id", aptId)
+    setBusyKey(null)
+    if (error) {
+      toast.error("Failed to update appointment: " + error.message)
+      return
+    }
+    setAppointments((prev) =>
+      prev.map((a) => (a.id === aptId ? { ...a, status: "completed" } : a))
+    )
+    toast.success("Appointment marked completed")
+  }
 
-    // Supabase Realtime: re-fetch on any leads / students / applications change
-    const channel = supabase
-      .channel("dashboard-realtime-live")
-      .on("postgres_changes", { event: "*", schema: "public", table: "leads" }, () => fetchDashboardData())
-      .on("postgres_changes", { event: "*", schema: "public", table: "students" }, () => fetchDashboardData())
-      .on("postgres_changes", { event: "*", schema: "public", table: "applications" }, () => fetchDashboardData())
-      .subscribe();
+  const handleMarkContacted = async (leadId: string) => {
+    setBusyKey(`lead:${leadId}`)
+    const supabase = createClient()
+    const now = new Date().toISOString()
+    const { error } = await supabase
+      .from("leads")
+      .update({ status: "contacted", last_contacted_at: now, updated_at: now })
+      .eq("id", leadId)
+    setBusyKey(null)
+    if (error) {
+      toast.error("Failed to update enquiry: " + error.message)
+      return
+    }
+    setEnquiries((prev) => prev.filter((l) => l.id !== leadId))
+    toast.success("Enquiry marked as contacted")
+  }
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
+  const handleApproveDoc = async (doc: TodayDocOrPaymentItem) => {
+    setBusyKey(`doc:${doc.id}`)
+    const supabase = createClient()
+    const { error } = await supabase
+      .from("documents")
+      .update({ status: "approved", updated_at: new Date().toISOString() })
+      .eq("id", doc.id)
+    if (error) {
+      setBusyKey(null)
+      toast.error("Failed to approve document: " + error.message)
+      return
+    }
+    if (doc.studentId) {
+      await recalculateStudentDocumentProgress(doc.studentId)
+    }
+    setBusyKey(null)
+    setPendingDocsAndPayments((prev) => prev.filter((item) => !(item.kind === "document" && item.id === doc.id)))
+    toast.success("Document approved")
+  }
 
-  const totalLeads = leads.length;
-
-  // Real enrolments calculation
-  const enrolledCount = leads.filter((l) =>
-    ["enrolled", "completed", "offer_accepted"].includes((l.status || "").toLowerCase())
-  ).length;
-
-  const enrolmentRate = totalLeads > 0 ? ((enrolledCount / totalLeads) * 100).toFixed(1) : "0.0";
-
-  // Real inquiries (no mock arrays)
-  const displayInquiries = leads.slice(0, 4);
-
-  // Primary active destination from database
-  const primaryDestination = destinationsList[0] || "United Kingdom";
+  const handleMarkPaid = async (pay: TodayDocOrPaymentItem) => {
+    setBusyKey(`pay:${pay.id}`)
+    const supabase = createClient()
+    const todayIso = toIstDateKey(new Date())
+    const { error } = await supabase
+      .from("payments")
+      .update({
+        status: "paid",
+        paid_amount: pay.totalAmount ?? 0,
+        payment_date: todayIso,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", pay.id)
+    setBusyKey(null)
+    if (error) {
+      toast.error("Failed to mark payment paid: " + error.message)
+      return
+    }
+    setPendingDocsAndPayments((prev) => prev.filter((item) => !(item.kind === "payment" && item.id === pay.id)))
+    toast.success("Payment marked as paid")
+  }
 
   return (
-    <div className="flex flex-col gap-6 max-w-7xl mx-auto pb-16 min-w-0">
-      {/* ── Welcome Greeting (Compact, Integrated) ─────────────── */}
+    <div className="flex flex-col gap-6 max-w-7xl mx-auto pb-12 min-w-0">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-2">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-[4px] bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-            </span>
-            <span className="text-[11px] font-semibold text-primary">
-              Consultancy Live Operations
-            </span>
-          </div>
-          <DashboardGreeting />
-          <p className="text-xs text-[var(--ds-text-secondary)]" suppressHydrationWarning>
-            Pathway Education Consultancy • {format(currentDate, "EEEE, MMMM do, yyyy")}.
+        <div>
+          <h1 className="text-[24px] font-bold text-[var(--ds-text)]">Today</h1>
+          <p className="text-[14px] text-[var(--ds-text-secondary)] mt-0.5 tabular-nums">
+            {todayLabel || "India Standard Time"}
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 self-start sm:self-auto">
-          <Button
-            variant="outline"
-            size="sm"
-            asChild
-            className="rounded-[8px] border-[var(--ds-border)] bg-[var(--ds-surface)] text-xs text-[var(--ds-text)] hover:bg-[var(--ds-bg)] hover:border-[var(--ds-border)] h-9"
-          >
-            <Link href="/appointments" className="flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5 text-primary" />
-              <span>Today&apos;s Calendar</span>
-            </Link>
+        <div className="flex items-center gap-3">
+          {isOwner && (
+            <Tabs
+              value={scope}
+              onValueChange={(val) => setScope(val as "mine" | "all")}
+              className="w-auto"
+            >
+              <TabsList>
+                <TabsTrigger value="mine">My work</TabsTrigger>
+                <TabsTrigger value="all">All team</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/reports">View Reports</Link>
           </Button>
-          <CRMQuickActions />
         </div>
       </div>
 
-      {/* ═════════════════════════════════════════════════════════
-          LIQUID GLASS ASYMMETRIC GRID
-          Left 8 Cols (Hero Trajectory Chart + 2 Feature Cards)
-          Right 4 Cols (Stacked Portfolios Deck + Recent Inquiries)
-      ══════════════════════════════════════════════════════════ */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
-        {/* ── LEFT COLUMN (67% Width) ─────────────────────────── */}
-        <div className="lg:col-span-8 flex flex-col gap-6">
-          
-          {/* 1. PRIMARY HERO CHART CARD (Liquid Glass obsidian surface) */}
-          <div className="rounded-[8px] liquid-glass-hero p-6 relative overflow-hidden group">
-            {/* Fine top hairline glow */}
-            <div className="absolute top-0 left-1/4 right-1/4 h-[1px] bg-gradient-to-r from-transparent /40 to-transparent" />
-
-            {/* Header: Metric + Segmented Pills */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-              <div>
-                <span className="text-[11.5px] font-semibold text-[var(--ds-text-secondary)] block">
-                  Total Pipeline Volume
-                </span>
-                <div className="flex items-baseline gap-2.5 mt-1">
-                  <span className="text-3xl font-extrabold text-[var(--ds-text)] tracking-tight tabular-nums">
-                    {totalLeads > 0 ? `${totalLeads} Inquiries` : "0 Inquiries"}
-                  </span>
-                  {totalLeads > 0 ? (
-                    <span className="px-2 py-0.5 rounded-[4px] text-[11px] font-bold bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)]">
-                      {totalLeads} Active Leads
-                    </span>
-                  ) : (
-                    <span className="px-2 py-0.5 rounded-[4px] text-[11px] font-bold bg-primary/15 text-primary border border-primary/30">
-                      Live Sync Active
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* Segmented Period Tabs */}
-              <div className="flex items-center gap-1 p-1 rounded-[4px] bg-[var(--ds-bg)] border border-[var(--ds-border)] self-start sm:self-auto">
-                {(["Day", "Week", "Month", "Year"] as const).map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => setPeriod(p)}
-                    className={`px-3 py-1 rounded-[4px] text-xs font-semibold transition-all ${
-                      period === p
-                        ? "bg-white/[0.14] text-white"
-                        : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)]"
-                    }`}
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Real Lead & Pipeline Trajectory Curve */}
-            <LeadTrendChart />
+      {errorMsg && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-[8px] border border-[var(--ds-danger)] bg-[var(--ds-danger-subtle)] px-4 py-3 text-[14px] text-[var(--ds-danger)]"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span className="truncate">{errorMsg}</span>
           </div>
+          <Button variant="outline" size="sm" onClick={loadTodayData}>
+            Retry
+          </Button>
+        </div>
+      )}
 
-          {/* 2. SUB-ROW: 2 DISTINCTIVE CARDS (Feature Banner + Bar Chart) */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-5">
-            
-            {/* Card A: RADIANT BURNT-ORANGE FEATURE CARD */}
-            <div className="sm:col-span-5 rounded-[8px] liquid-glass-orange p-6 text-white relative overflow-hidden flex flex-col justify-between min-h-[250px] group">
-              {/* Glossy atmospheric lighting accents */}
-              <div className="absolute -right-8 -bottom-8 w-44 h-44 rounded-[4px] bg-[var(--ds-bg)] blur-2xl pointer-events-none" />
-              <div className="absolute top-0 right-0 w-36 h-36 rounded-[4px] bg-white/15 blur-2xl pointer-events-none" />
-
-              <div className="relative z-10 space-y-2">
-                <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-bg)] text-white/95 text-[10.5px] font-semibold border border-[var(--ds-border)] inline-block">
-                  Direct Institutional Desk
-                </span>
-                <h3 className="text-xl font-extrabold leading-tight tracking-tight text-white">
-                  Global Admissions Excellence
-                </h3>
-                <p className="text-xs text-white/85 leading-relaxed max-w-[220px]">
-                  Direct accredited representation across UK, Canada, Australia &amp; USA partner institutions.
-                </p>
+      {loading ? (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {[1, 2, 3, 4].map((idx) => (
+            <Card key={idx}>
+              <CardHeader className="border-b border-[var(--ds-border)] py-3 px-4">
+                <div className="h-5 w-48 rounded-[4px] bg-[var(--ds-bg)]" />
+              </CardHeader>
+              <CardContent className="p-6 flex items-center justify-center text-[14px] text-[var(--ds-text-secondary)]">
+                <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading...
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          {/* 1. Overdue and today's follow-ups and tasks */}
+          <Card>
+            <CardHeader className="border-b border-[var(--ds-border)] py-3 px-4 flex flex-row items-center justify-between">
+              <div className="flex items-center gap-2 min-w-0">
+                <CardTitle className="text-[16px]">Follow-ups &amp; Tasks</CardTitle>
+                <Badge variant="secondary">{visibleTasks.length}</Badge>
               </div>
-
-              {/* Verified Study Destination Hubs & CTA */}
-              <div className="relative z-10 pt-4 space-y-3">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {destinationsList.slice(0, 4).map((d) => {
-                    const lower = d.toLowerCase();
-                    const code = lower.includes("kingdom")
-                      ? "UK"
-                      : lower.includes("state")
-                      ? "US"
-                      : lower.includes("canada")
-                      ? "CA"
-                      : lower.includes("australia")
-                      ? "AU"
-                      : d.slice(0, 2).toUpperCase();
-                    return (
-                      <div
-                        key={d}
-                        title={d}
-                        className="h-7 px-2.5 rounded-[4px] bg-[var(--ds-bg)] border border-[var(--ds-border)] flex items-center justify-center text-[10px] font-bold text-white"
+              <Link
+                href="/tasks"
+                className="text-[12px] font-medium text-[var(--ds-accent)] hover:underline shrink-0"
+              >
+                All tasks
+              </Link>
+            </CardHeader>
+            <CardContent className="p-0">
+              {visibleTasks.length === 0 ? (
+                <div className="p-4">
+                  <EmptyState
+                    icon={CheckCircle2}
+                    title="No tasks due today"
+                    description="You have no overdue or today follow-ups remaining."
+                  />
+                </div>
+              ) : (
+                <ul className="divide-y divide-[var(--ds-border)]">
+                  {visibleTasks.map((t) => (
+                    <li
+                      key={t.id}
+                      className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--ds-bg)] transition-colors"
+                    >
+                      <Link href={t.href} className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[14px] font-medium text-[var(--ds-text)] truncate">
+                            {t.title}
+                          </span>
+                          <Badge variant={t.isOverdue ? "destructive" : "warning"}>
+                            {t.isOverdue ? "Overdue" : "Today"}
+                          </Badge>
+                        </div>
+                        <p className="text-[12px] text-[var(--ds-text-secondary)] mt-0.5 truncate tabular-nums">
+                          {t.entityName} • {t.category} • {formatIstDate(t.dueDate)}
+                        </p>
+                      </Link>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busyKey === `task:${t.id}`}
+                        onClick={() => handleCompleteTask(t.id)}
+                        className="shrink-0"
                       >
-                        {code}
-                      </div>
-                    );
-                  })}
-                  <span className="text-[11px] font-semibold text-white/95 pl-1.5">
-                    {destinationsList.length} Global Hubs
-                  </span>
-                </div>
-
-                <Link
-                  href="/universities"
-                  className="w-full py-2.5 px-4 rounded-[4px] bg-white hover:bg-white/95 text-zinc-950 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
-                >
-                  <span>Explore Universities</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </div>
-
-            {/* Card B: ENROLMENTS BAR CHART CARD */}
-            <div className="sm:col-span-7 rounded-[8px] liquid-glass-card p-6 flex flex-col justify-between relative overflow-hidden">
-              {/* Header: Real metric + Segmented Pills */}
-              <div className="flex items-center justify-between mb-2">
-                <div>
-                  <span className="text-[11px] font-semibold text-[var(--ds-text-secondary)] block">
-                    Enrolments
-                  </span>
-                  <div className="flex items-baseline gap-2 mt-0.5">
-                    <span className="text-2xl font-extrabold text-[var(--ds-text)] tracking-tight tabular-nums">
-                      {enrolmentRate}%
-                    </span>
-                    <span className="px-1.5 py-0.2 rounded-[4px] text-[10px] font-bold bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)]">
-                      {enrolledCount > 0 ? `${enrolledCount} Enrolled` : "0 Enrolled"}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1 p-0.5 rounded-[4px] bg-[var(--ds-bg)] border border-[var(--ds-border)]">
-                  {(["Monthly", "Term"] as const).map((t) => (
-                    <button
-                      key={t}
-                      onClick={() => setBarTab(t)}
-                      className={`px-2.5 py-0.5 rounded-[4px] text-[11px] font-semibold transition-all ${
-                        barTab === t
-                          ? "bg-white/[0.14] text-white"
-                          : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)]"
-                      }`}
-                    >
-                      {t}
-                    </button>
+                        {busyKey === `task:${t.id}` ? "Saving..." : "Mark done"}
+                      </Button>
+                    </li>
                   ))}
-                </div>
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* 2. Today's appointments */}
+          <Card>
+            <CardHeader className="border-b border-[var(--ds-border)] py-3 px-4 flex flex-row items-center justify-between">
+              <div className="flex items-center gap-2 min-w-0">
+                <CardTitle className="text-[16px]">Today&apos;s Appointments</CardTitle>
+                <Badge variant="secondary">{visibleAppointments.length}</Badge>
               </div>
-
-              {/* Bar Chart with 100% Real Database Queries */}
-              <EnrolmentsBarChart />
-            </div>
-
-          </div>
-        </div>
-
-        {/* ── RIGHT COLUMN (33% Width) ────────────────────────── */}
-        <div className="lg:col-span-4 flex flex-col gap-6">
-          
-          {/* 3. ACTIVE PORTFOLIOS / STACKED CARDS */}
-          <div className="rounded-[8px] liquid-glass-card p-6 space-y-5 relative overflow-hidden">
-            {/* Header */}
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[var(--ds-text)] tracking-tight">
-                My Portfolios
-              </h3>
               <Link
-                href="/destinations"
-                className="text-[11.5px] font-semibold text-primary hover:text-primary/80 transition-colors"
+                href="/appointments"
+                className="text-[12px] font-medium text-[var(--ds-accent)] hover:underline shrink-0"
               >
-                + View All
+                Calendar
               </Link>
-            </div>
-
-            {/* Layered Portfolio Card Summary */}
-            <div className="relative pt-3 pb-1">
-              <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] p-5 text-[var(--ds-text)]">
-
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-[12px] font-semibold text-[var(--ds-accent)]">
-                    {primaryDestination}
-                  </span>
-                  <div className="h-5 px-2 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] flex items-center justify-center">
-                    <span className="text-[12px] tabular-nums font-medium text-[var(--ds-accent)]">Portfolio</span>
-                  </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              {visibleAppointments.length === 0 ? (
+                <div className="p-4">
+                  <EmptyState
+                    icon={Calendar}
+                    title="No appointments today"
+                    description="No counselling sessions are scheduled for today."
+                  />
                 </div>
-
-                <div className="space-y-1 mb-5">
-                  <span className="text-[12px] text-[var(--ds-text-secondary)] block">
-                    Active Admissions Caseload
-                  </span>
-                  <div className="flex items-baseline justify-between">
-                    <span className="text-[24px] font-semibold text-[var(--ds-text)] tracking-tight tabular-nums">
-                      {appsCount} Applications
-                    </span>
-                    <span className="text-[12px] font-medium text-[var(--ds-success)] bg-[var(--ds-success-subtle)] px-2 py-0.5 rounded-[4px] border border-[var(--ds-border)]">
-                      {studentsCount} Enrolled
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-[12px] text-[var(--ds-text-secondary)] pt-2 border-t border-[var(--ds-border)]">
-                  <span>Adviser: {profile?.name || "Director Desk"}</span>
-                  <span className="tabular-nums text-[var(--ds-text-secondary)]">Fall 2026 Term</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Quick Action Buttons */}
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <Button
-                asChild
-                variant="outline"
-                className="rounded-[4px] h-9"
-              >
-                <Link href="/applications" className="flex items-center justify-center gap-1.5">
-                  <FileText className="h-3.5 w-3.5 text-primary" />
-                  <span>Pipeline</span>
-                </Link>
-              </Button>
-
-              <Button
-                asChild
-                className="rounded-[8px] bg-[var(--ds-accent)] text-white text-xs font-semibold text-white h-10"
-              >
-                <Link href="/leads" className="flex items-center justify-center gap-1.5">
-                  <Plus className="h-4 w-4" />
-                  <span>Add Lead</span>
-                </Link>
-              </Button>
-            </div>
-          </div>
-
-          {/* 4. RECENT INQUIRIES (100% Real Supabase Data & Empty State) */}
-          <div className="rounded-[8px] liquid-glass-card p-6 space-y-4 relative overflow-hidden">
-            {/* Header */}
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[var(--ds-text)] tracking-tight">
-                Recent Inquiries
-              </h3>
-              <Link
-                href="/leads"
-                className="text-[11.5px] font-semibold text-primary hover:text-primary/80 transition-colors"
-              >
-                View All &rarr;
-              </Link>
-            </div>
-
-            {/* Inquiries List or Empty State */}
-            {displayInquiries.length === 0 ? (
-              <div className="p-6 rounded-[8px] liquid-glass-pill border border-[var(--ds-border)] text-center space-y-3">
-                <div className="h-10 w-10 mx-auto rounded-[8px] bg-primary/10 border border-primary/25 flex items-center justify-center text-primary shadow-inner">
-                  <Users className="h-5 w-5" />
-                </div>
-                <div className="space-y-1">
-                  <p className="text-xs font-bold text-[var(--ds-text)]">No Inquiries Logged Yet</p>
-                  <p className="text-[11px] text-[var(--ds-text-secondary)] leading-relaxed max-w-[240px] mx-auto">
-                    Incoming leads from the portal and walk-in applicants will appear here in real time.
-                  </p>
-                </div>
-                <Button
-                  asChild
-                  size="sm"
-                  className="h-8 rounded-[8px] bg-[var(--ds-accent)] text-white hover:opacity-95 text-white text-xs font-semibold px-3"
-                >
-                  <Link href="/leads" className="flex items-center gap-1.5">
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>Add First Lead</span>
-                  </Link>
-                </Button>
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {displayInquiries.map((inq) => {
-                  const initials = inq.name
-                    ? inq.name.split(" ").map((w: string) => w[0]).slice(0, 2).join("").toUpperCase()
-                    : "ST";
-                  const createdDate = inq.createdAt ? new Date(inq.createdAt) : new Date();
-                  const timeFormatted = formatDistanceToNow(createdDate, { addSuffix: true });
-
-                  return (
-                    <div
-                      key={inq.id}
-                      className="p-3 rounded-[8px] liquid-glass-pill flex items-center justify-between gap-3 group"
+              ) : (
+                <ul className="divide-y divide-[var(--ds-border)]">
+                  {visibleAppointments.map((a) => (
+                    <li
+                      key={a.id}
+                      className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--ds-bg)] transition-colors"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="h-9 w-9 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] flex items-center justify-center font-semibold text-xs text-[var(--ds-accent)] shrink-0">
-                          {initials}
-                        </div>
-                        <div className="min-w-0 leading-snug">
-                          <span className="font-bold text-xs text-[var(--ds-text)] block truncate group-hover:text-primary transition-colors">
-                            {inq.name}
+                      <Link href={a.href} className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[14px] font-semibold text-[var(--ds-text)] tabular-nums shrink-0">
+                            {a.timeLabel}
                           </span>
-                          <span className="text-[10.5px] text-[var(--ds-text-secondary)] block truncate">
-                            {inq.course || inq.destination}
+                          <span className="text-[14px] font-medium text-[var(--ds-text)] truncate">
+                            {a.studentName}
                           </span>
                         </div>
-                      </div>
+                        <p className="text-[12px] text-[var(--ds-text-secondary)] mt-0.5 truncate">
+                          {a.counsellorName} • {a.mode}
+                        </p>
+                      </Link>
+                      {a.status === "completed" ? (
+                        <Badge variant="success">Completed</Badge>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={busyKey === `apt:${a.id}`}
+                          onClick={() => handleCompleteAppointment(a.id)}
+                          className="shrink-0"
+                        >
+                          {busyKey === `apt:${a.id}` ? "Saving..." : "Complete"}
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
 
-                      <div className="text-right shrink-0">
-                        <span className="text-xs font-bold text-[var(--ds-success)] block tabular-nums">
-                          {inq.status}
-                        </span>
-                        <span className="text-[12px] text-[var(--ds-text-secondary)] block">
-                          {timeFormatted}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
+          {/* 3. New uncontacted enquiries */}
+          <Card>
+            <CardHeader className="border-b border-[var(--ds-border)] py-3 px-4 flex flex-row items-center justify-between">
+              <div className="flex items-center gap-2 min-w-0">
+                <CardTitle className="text-[16px]">New Uncontacted Enquiries</CardTitle>
+                <Badge variant="secondary">{visibleEnquiries.length}</Badge>
               </div>
-            )}
-          </div>
+              <Link
+                href="/leads?tab=uncontacted"
+                className="text-[12px] font-medium text-[var(--ds-accent)] hover:underline shrink-0"
+              >
+                All uncontacted
+              </Link>
+            </CardHeader>
+            <CardContent className="p-0">
+              {visibleEnquiries.length === 0 ? (
+                <div className="p-4">
+                  <EmptyState
+                    icon={Inbox}
+                    title="No uncontacted enquiries"
+                    description="All incoming website enquiries and leads have been contacted."
+                  />
+                </div>
+              ) : (
+                <ul className="divide-y divide-[var(--ds-border)]">
+                  {visibleEnquiries.map((lead) => (
+                    <li
+                      key={lead.id}
+                      className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--ds-bg)] transition-colors"
+                    >
+                      <Link href={lead.href} className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[14px] font-medium text-[var(--ds-text)] truncate">
+                            {lead.name}
+                          </span>
+                          <Badge variant="warning" className="gap-1">
+                            <Clock className="h-3 w-3" />
+                            {lead.ageLabel}
+                          </Badge>
+                        </div>
+                        <p className="text-[12px] text-[var(--ds-text-secondary)] mt-0.5 truncate">
+                          {lead.destination} • {lead.course}
+                        </p>
+                      </Link>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busyKey === `lead:${lead.id}`}
+                        onClick={() => handleMarkContacted(lead.id)}
+                        className="shrink-0"
+                      >
+                        {busyKey === `lead:${lead.id}` ? "Saving..." : "Mark contacted"}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
 
+          {/* 4. Pending documents and payments due */}
+          <Card>
+            <CardHeader className="border-b border-[var(--ds-border)] py-3 px-4 flex flex-row items-center justify-between">
+              <div className="flex items-center gap-2 min-w-0">
+                <CardTitle className="text-[16px]">Pending Documents &amp; Payments Due</CardTitle>
+                <Badge variant="secondary">{visibleDocsPayments.length}</Badge>
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                <Link
+                  href="/students?tab=pending-documents"
+                  className="text-[12px] font-medium text-[var(--ds-accent)] hover:underline"
+                >
+                  Docs
+                </Link>
+                <Link
+                  href="/payments"
+                  className="text-[12px] font-medium text-[var(--ds-accent)] hover:underline"
+                >
+                  Payments
+                </Link>
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              {visibleDocsPayments.length === 0 ? (
+                <div className="p-4">
+                  <EmptyState
+                    icon={FileWarning}
+                    title="No pending documents or payments"
+                    description="All student documents are verified and no payments are outstanding."
+                  />
+                </div>
+              ) : (
+                <ul className="divide-y divide-[var(--ds-border)]">
+                  {visibleDocsPayments.map((item) => (
+                    <li
+                      key={`${item.kind}-${item.id}`}
+                      className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--ds-bg)] transition-colors"
+                    >
+                      <Link href={item.href} className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          {item.kind === "payment" ? (
+                            <CreditCard className="h-3.5 w-3.5 text-[var(--ds-warning)] shrink-0" />
+                          ) : (
+                            <FileWarning className="h-3.5 w-3.5 text-[var(--ds-accent)] shrink-0" />
+                          )}
+                          <span className="text-[14px] font-medium text-[var(--ds-text)] truncate">
+                            {item.title}
+                          </span>
+                          <Badge variant={item.statusVariant}>{item.statusLabel}</Badge>
+                        </div>
+                        <p className="text-[12px] text-[var(--ds-text-secondary)] mt-0.5 truncate tabular-nums">
+                          {item.subtitle}
+                        </p>
+                      </Link>
+                      {item.kind === "payment" ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={busyKey === `pay:${item.id}`}
+                          onClick={() => handleMarkPaid(item)}
+                          className="shrink-0"
+                        >
+                          {busyKey === `pay:${item.id}` ? "Saving..." : "Mark paid"}
+                        </Button>
+                      ) : item.canQuickAction ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={busyKey === `doc:${item.id}`}
+                          onClick={() => handleApproveDoc(item)}
+                          className="shrink-0"
+                        >
+                          {busyKey === `doc:${item.id}` ? "Saving..." : "Approve"}
+                        </Button>
+                      ) : (
+                        <Button variant="outline" size="sm" asChild className="shrink-0">
+                          <Link href={item.href}>Open</Link>
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
         </div>
-
-      </div>
+      )}
     </div>
-  );
+  )
 }

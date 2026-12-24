@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import { NativeSelect } from "@/components/ui/select"
 import {
   Search,
@@ -8,17 +9,24 @@ import {
   Phone,
   MessageCircle,
   Calendar,
-  Sparkles,
   Trash2,
+  Users,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent } from "@/components/ui/card"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { PriorityBadge } from "@/components/ui/status-badge"
+import { EmptyState } from "@/components/ui/empty-state"
+import {
+  ClearFiltersButton,
+  ListPagination,
+  SortableHead,
+  SortState,
+  toggleSort,
+} from "@/components/ui/data-table-controls"
 import type { Lead } from "@/lib/crm-types"
-import Link from "next/link"
 import { toast } from "sonner"
-import { CRMQuickActions } from "@/components/actions/crm-quick-actions"
 import { createClient } from "@/lib/supabase/client"
 import {
   LEAD_STATUS_UI_TO_DB,
@@ -26,92 +34,130 @@ import {
   mapDbLeadToLead,
 } from "@/lib/leads/lead-mapper"
 
-export function LeadsClientView() {
+type LeadSortKey = "name" | "destination" | "source" | "counsellor" | "status" | "priority" | "createdDate"
+
+const PRIORITY_RANK: Record<string, number> = {
+  Urgent: 4,
+  High: 3,
+  Medium: 2,
+  Low: 1,
+}
+
+const PAGE_SIZE = 15
+
+export function LeadsClientView({
+  initialTab = "all",
+}: {
+  initialTab?: "all" | "enquiries" | "uncontacted"
+}) {
+  const [activeTab, setActiveTab] = React.useState<"all" | "enquiries" | "uncontacted">(initialTab)
   const [leads, setLeads] = React.useState<Lead[]>([])
+  const [loading, setLoading] = React.useState(true)
   const [search, setSearch] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState("ALL")
   const [priorityFilter, setPriorityFilter] = React.useState("ALL")
   const [destFilter, setDestFilter] = React.useState("ALL")
   const [sourceFilter, setSourceFilter] = React.useState("ALL")
   const [selectedLeads, setSelectedLeads] = React.useState<string[]>([])
-  const [sortField] = React.useState<"name" | "createdDate" | "priority">("createdDate")
-  const [sortOrder] = React.useState<"asc" | "desc">("desc")
+  const [sort, setSort] = React.useState<SortState<LeadSortKey>>({
+    key: "createdDate",
+    direction: "desc",
+  })
+  const [page, setPage] = React.useState(1)
 
-  // Live Supabase Leads Sync & Real-time Subscriptions (INSERT / UPDATE / DELETE)
   React.useEffect(() => {
-    const supabase = createClient();
+    setActiveTab(initialTab)
+  }, [initialTab])
+
+  React.useEffect(() => {
+    const supabase = createClient()
 
     async function fetchLiveLeads() {
       try {
         const { data, error } = await supabase
           .from("leads")
           .select("*, profiles(full_name)")
-          .order("created_at", { ascending: false });
+          .order("created_at", { ascending: false })
 
         if (error) {
-          console.error("Error fetching leads:", error);
-          toast.error("Failed to load leads: " + error.message);
-          return;
+          toast.error("Failed to load leads: " + error.message)
+          return
         }
         if (data !== null) {
-          setLeads(data.map((row) => mapDbLeadToLead(row, "LD")));
+          setLeads(data.map((row) => mapDbLeadToLead(row, "LD")))
         }
-      } catch (err) {
-        console.error("Unexpected error fetching leads:", err);
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Failed to load leads")
+      } finally {
+        setLoading(false)
       }
     }
 
-    fetchLiveLeads();
+    fetchLiveLeads()
 
-    // Subscribe to ALL changes on the leads table (INSERT, UPDATE, DELETE)
     const channel = supabase
       .channel("leads_client_sync")
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "leads" },
-        (payload) => {
-          const newLead = mapDbLeadToLead(payload.new);
-          setLeads((prev) => [newLead, ...prev.filter((p) => p.id !== newLead.id)]);
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "leads" }, (payload) => {
+        const newLead = mapDbLeadToLead(payload.new)
+        setLeads((prev) => [newLead, ...prev.filter((p) => p.id !== newLead.id)])
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "leads" }, (payload) => {
+        const updatedLead = mapDbLeadToLead(payload.new)
+        setLeads((prev) => prev.map((l) => (l.id === updatedLead.id ? updatedLead : l)))
+      })
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "leads" }, (payload) => {
+        const deletedId = payload.old?.id
+        if (deletedId) {
+          setLeads((prev) => prev.filter((l) => l.id !== deletedId))
+          setSelectedLeads((prev) => prev.filter((selId) => selId !== deletedId))
         }
-      )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "leads" },
-        (payload) => {
-          const updatedLead = mapDbLeadToLead(payload.new);
-          setLeads((prev) =>
-            prev.map((l) => (l.id === updatedLead.id ? updatedLead : l))
-          );
-        }
-      )
-      .on(
-        "postgres_changes",
-        { event: "DELETE", schema: "public", table: "leads" },
-        (payload) => {
-          const deletedId = payload.old?.id;
-          if (deletedId) {
-            setLeads((prev) => prev.filter((l) => l.id !== deletedId));
-            setSelectedLeads((prev) => prev.filter((selId) => selId !== deletedId));
-          }
-        }
-      )
-      .subscribe();
+      })
+      .subscribe()
 
     return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
+      supabase.removeChannel(channel)
+    }
+  }, [])
 
-  // Filter & Search logic
+  React.useEffect(() => {
+    setPage(1)
+  }, [activeTab, search, statusFilter, priorityFilter, destFilter, sourceFilter, sort])
+
+  const tabLeads = React.useMemo(() => {
+    if (activeTab === "enquiries") return leads.filter((l) => l.leadSource === "Website")
+    if (activeTab === "uncontacted") return leads.filter((l) => l.status === "New")
+    return leads
+  }, [leads, activeTab])
+
+  const hasActiveFilters =
+    search !== "" ||
+    statusFilter !== "ALL" ||
+    priorityFilter !== "ALL" ||
+    destFilter !== "ALL" ||
+    sourceFilter !== "ALL"
+
+  const clearFilters = () => {
+    setSearch("")
+    setStatusFilter("ALL")
+    setPriorityFilter("ALL")
+    setDestFilter("ALL")
+    setSourceFilter("ALL")
+  }
+
+  const countries = React.useMemo(() => {
+    return Array.from(new Set(leads.map((l) => l.preferredDestination).filter(Boolean))).sort()
+  }, [leads])
+
   const filteredLeads = React.useMemo(() => {
-    return leads.filter((lead) => {
+    const q = search.toLowerCase().trim()
+    const filtered = tabLeads.filter((lead) => {
       const matchesSearch =
-        search === "" ||
-        lead.name.toLowerCase().includes(search.toLowerCase()) ||
-        lead.email.toLowerCase().includes(search.toLowerCase()) ||
-        lead.phone.includes(search) ||
-        lead.leadCode.toLowerCase().includes(search.toLowerCase()) ||
-        lead.course.toLowerCase().includes(search.toLowerCase())
+        !q ||
+        lead.name.toLowerCase().includes(q) ||
+        lead.email.toLowerCase().includes(q) ||
+        lead.phone.toLowerCase().includes(q) ||
+        lead.leadCode.toLowerCase().includes(q) ||
+        lead.course.toLowerCase().includes(q)
 
       const matchesStatus = statusFilter === "ALL" || lead.status === statusFilter
       const matchesPriority = priorityFilter === "ALL" || lead.priority === priorityFilter
@@ -119,23 +165,40 @@ export function LeadsClientView() {
       const matchesSource = sourceFilter === "ALL" || lead.leadSource === sourceFilter
 
       return matchesSearch && matchesStatus && matchesPriority && matchesDest && matchesSource
-    }).sort((a, b) => {
-      if (sortField === "name") {
-        return sortOrder === "asc" ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name)
-      }
-      if (sortField === "createdDate") {
-        return sortOrder === "asc"
-          ? new Date(a.createdDate).getTime() - new Date(b.createdDate).getTime()
-          : new Date(b.createdDate).getTime() - new Date(a.createdDate).getTime()
-      }
-      return 0
     })
-  }, [leads, search, statusFilter, priorityFilter, destFilter, sourceFilter, sortField, sortOrder])
 
-  // Bulk selection
+    const mult = sort.direction === "asc" ? 1 : -1
+    return [...filtered].sort((a, b) => {
+      switch (sort.key) {
+        case "name":
+          return a.name.localeCompare(b.name) * mult
+        case "destination":
+          return a.preferredDestination.localeCompare(b.preferredDestination) * mult
+        case "source":
+          return a.leadSource.localeCompare(b.leadSource) * mult
+        case "counsellor":
+          return a.assignedCounsellor.localeCompare(b.assignedCounsellor) * mult
+        case "status":
+          return a.status.localeCompare(b.status) * mult
+        case "priority":
+          return ((PRIORITY_RANK[a.priority] || 0) - (PRIORITY_RANK[b.priority] || 0)) * mult
+        case "createdDate":
+        default:
+          return (
+            (new Date(a.createdDate || 0).getTime() - new Date(b.createdDate || 0).getTime()) * mult
+          )
+      }
+    })
+  }, [tabLeads, search, statusFilter, priorityFilter, destFilter, sourceFilter, sort])
+
+  const pagedLeads = React.useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE
+    return filteredLeads.slice(start, start + PAGE_SIZE)
+  }, [filteredLeads, page])
+
   const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.checked) {
-      setSelectedLeads(filteredLeads.map((l) => l.id))
+      setSelectedLeads(pagedLeads.map((l) => l.id))
     } else {
       setSelectedLeads([])
     }
@@ -147,7 +210,6 @@ export function LeadsClientView() {
     )
   }
 
-  // Quick inline status change persisted to Supabase
   const handleStatusChange = async (id: string, newStatus: Lead["status"]) => {
     const previous = leads
     const today = new Date().toISOString().split("T")[0]
@@ -179,7 +241,6 @@ export function LeadsClientView() {
     }
   }
 
-  // Bulk status update persisted to Supabase
   const handleBulkStatus = async (newStatus: Lead["status"]) => {
     if (selectedLeads.length === 0) return
     const targetIds = [...selectedLeads]
@@ -215,71 +276,72 @@ export function LeadsClientView() {
     }
   }
 
-  // Delete single lead
   const handleDeleteLead = async (id: string, name: string) => {
     if (!window.confirm(`Are you sure you want to delete lead "${name}"?`)) {
-      return;
+      return
     }
 
-    const snapshot = leads.find((l) => l.id === id);
-    setLeads((prev) => prev.filter((l) => l.id !== id));
-    setSelectedLeads((prev) => prev.filter((selId) => selId !== id));
+    const snapshot = leads.find((l) => l.id === id)
+    setLeads((prev) => prev.filter((l) => l.id !== id))
+    setSelectedLeads((prev) => prev.filter((selId) => selId !== id))
 
     try {
-      const supabase = createClient();
-      const { error } = await supabase.from("leads").delete().eq("id", id);
+      const supabase = createClient()
+      const { error } = await supabase.from("leads").delete().eq("id", id)
       if (error) {
-        console.error("Supabase delete error:", error);
-        if (snapshot) {
-          setLeads((prev) => [snapshot, ...prev.filter((l) => l.id !== id)]);
-        }
-        toast.error(`Failed to delete lead "${name}": ${error.message}`);
-        return;
+        if (snapshot) setLeads((prev) => [snapshot, ...prev.filter((l) => l.id !== id)])
+        toast.error(`Failed to delete lead "${name}": ${error.message}`)
+        return
       }
-      toast.success(`Lead "${name}" deleted`);
-    } catch (err) {
-      console.error(err);
-      if (snapshot) {
-        setLeads((prev) => [snapshot, ...prev.filter((l) => l.id !== id)]);
-      }
-      toast.error("Failed to delete lead");
+      toast.success(`Lead "${name}" deleted`)
+    } catch {
+      if (snapshot) setLeads((prev) => [snapshot, ...prev.filter((l) => l.id !== id)])
+      toast.error("Failed to delete lead")
     }
-  };
+  }
 
-  // Bulk delete leads
   const handleBulkDelete = async () => {
     if (!window.confirm(`Are you sure you want to delete ${selectedLeads.length} selected leads?`)) {
-      return;
+      return
     }
-    const toDelete = [...selectedLeads];
-    const snapshots = leads.filter((l) => toDelete.includes(l.id));
+    const toDelete = [...selectedLeads]
+    const snapshots = leads.filter((l) => toDelete.includes(l.id))
 
-    setLeads((prev) => prev.filter((l) => !toDelete.includes(l.id)));
-    setSelectedLeads([]);
+    setLeads((prev) => prev.filter((l) => !toDelete.includes(l.id)))
+    setSelectedLeads([])
 
     try {
-      const supabase = createClient();
-      const { error } = await supabase.from("leads").delete().in("id", toDelete);
+      const supabase = createClient()
+      const { error } = await supabase.from("leads").delete().in("id", toDelete)
       if (error) {
-        console.error("Supabase bulk delete error:", error);
-        setLeads((prev) => [...snapshots, ...prev]);
-        setSelectedLeads(toDelete);
-        toast.error(`Failed to delete leads: ${error.message}`);
-        return;
+        setLeads((prev) => [...snapshots, ...prev])
+        setSelectedLeads(toDelete)
+        toast.error(`Failed to delete leads: ${error.message}`)
+        return
       }
-      toast.success(`Deleted ${toDelete.length} leads`);
-    } catch (err) {
-      console.error(err);
-      setLeads((prev) => [...snapshots, ...prev]);
-      setSelectedLeads(toDelete);
-      toast.error("Failed to delete leads");
+      toast.success(`Deleted ${toDelete.length} leads`)
+    } catch {
+      setLeads((prev) => [...snapshots, ...prev])
+      setSelectedLeads(toDelete)
+      toast.error("Failed to delete leads")
     }
-  };
+  }
 
-  // Export CSV
   const handleExportCSV = () => {
-    const headers = ["Lead Code", "Name", "Email", "Phone", "Destination", "Course", "Intake", "Source", "Status", "Priority", "Counsellor"]
-    const rows = filteredLeads.map(l => [
+    const headers = [
+      "Lead Code",
+      "Name",
+      "Email",
+      "Phone",
+      "Destination",
+      "Course",
+      "Intake",
+      "Source",
+      "Status",
+      "Priority",
+      "Counsellor",
+    ]
+    const rows = filteredLeads.map((l) => [
       l.leadCode,
       `"${l.name}"`,
       l.email,
@@ -290,9 +352,10 @@ export function LeadsClientView() {
       l.leadSource,
       l.status,
       l.priority,
-      `"${l.assignedCounsellor}"`
+      `"${l.assignedCounsellor}"`,
     ])
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(r => r.join(","))].join("\n")
+    const csvContent =
+      "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n")
     const encodedUri = encodeURI(csvContent)
     const link = document.createElement("a")
     link.setAttribute("href", encodedUri)
@@ -303,131 +366,64 @@ export function LeadsClientView() {
     toast.success(`Exported ${filteredLeads.length} leads to CSV`)
   }
 
-  // Metrics
-  const totalCount = leads.length
-  const newCount = leads.filter(l => l.status === "New").length
-  const scheduledCount = leads.filter(l => l.status === "Counselling Scheduled").length
-  const appStartedCount = leads.filter(l => l.status === "Application Started").length
-  const convertedCount = leads.filter(l => l.status === "Converted to Student").length
+  const websiteCount = leads.filter((l) => l.leadSource === "Website").length
+  const uncontactedCount = leads.filter((l) => l.status === "New").length
 
   return (
     <div className="flex flex-col gap-6 max-w-7xl mx-auto pb-16 min-w-0">
-      {/* ── Top Header ────────────────────────────────────── */}
+      {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-[var(--ds-text)]">
-              Leads Directory
-            </h1>
-            <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] text-xs font-bold border border-[var(--ds-accent)]">
-              {leads.length} Active Leads
-            </span>
-          </div>
-          <p className="text-xs md:text-sm text-[var(--ds-text-secondary)] mt-1">
-            Real-time pipeline of student inquiries from website, WhatsApp, phone, and walk-ins.
+          <h1 className="text-[24px] font-bold text-[var(--ds-text)]">Leads</h1>
+          <p className="text-[14px] text-[var(--ds-text-secondary)] mt-0.5">
+            Student enquiries from website, WhatsApp, phone and walk-ins.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportCSV}
-            className="rounded-[8px] border-[var(--ds-border)] bg-[var(--ds-surface)] text-xs text-[var(--ds-text)] hover:bg-[var(--ds-bg)] hover:border-[var(--ds-border)] h-9 flex items-center gap-1.5"
-          >
-            <Download className="h-3.5 w-3.5 text-[var(--ds-accent)]" /> Export CSV
-          </Button>
-          <CRMQuickActions />
-        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={handleExportCSV}
+          className="self-start md:self-auto"
+        >
+          <Download className="h-4 w-4 mr-1.5" />
+          Export CSV
+        </Button>
       </div>
 
-      {/* ── Quick Metrics Filter Bar ──────────────────────── */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div
-          onClick={() => setStatusFilter("ALL")}
-          className={`cursor-pointer p-3.5 rounded-[8px] border transition-all ${
-            statusFilter === "ALL"
-              ? "bg-[var(--ds-accent-subtle)] border-[var(--ds-accent)]"
-              : "bg-[var(--ds-surface)] border-[var(--ds-border)] hover:border-[var(--ds-border)]"
-          }`}
-        >
-          <p className="text-[11px] font-medium text-[var(--ds-text-secondary)]">Total Leads</p>
-          <p className="text-xl md:text-2xl font-bold text-[var(--ds-text)] mt-0.5 tabular-nums">{totalCount}</p>
-        </div>
+      {/* Tabs */}
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as "all" | "enquiries" | "uncontacted")}
+      >
+        <TabsList>
+          <TabsTrigger value="all">All ({leads.length})</TabsTrigger>
+          <TabsTrigger value="enquiries">Website enquiries ({websiteCount})</TabsTrigger>
+          <TabsTrigger value="uncontacted">Uncontacted ({uncontactedCount})</TabsTrigger>
+        </TabsList>
+      </Tabs>
 
-        <div
-          onClick={() => setStatusFilter("New")}
-          className={`cursor-pointer p-3.5 rounded-[8px] border transition-all ${
-            statusFilter === "New"
-              ? "bg-[var(--ds-warning-subtle)] border-[var(--ds-border)]"
-              : "bg-[var(--ds-surface)] border-[var(--ds-border)] hover:border-[var(--ds-border)]"
-          }`}
-        >
-          <p className="text-[11px] font-medium text-[var(--ds-warning)] flex items-center gap-1">
-            <Sparkles className="h-3 w-3" /> New Inquiries
-          </p>
-          <p className="text-xl md:text-2xl font-bold text-[var(--ds-warning)] mt-0.5 tabular-nums">{newCount}</p>
-        </div>
-
-        <div
-          onClick={() => setStatusFilter("Counselling Scheduled")}
-          className={`cursor-pointer p-3.5 rounded-[8px] border transition-all ${
-            statusFilter === "Counselling Scheduled"
-              ? "bg-[var(--ds-accent-subtle)] border-[var(--ds-border)]"
-              : "bg-[var(--ds-surface)] border-[var(--ds-border)] hover:border-[var(--ds-border)]"
-          }`}
-        >
-          <p className="text-[11px] font-medium text-[var(--ds-accent)]">Counselling</p>
-          <p className="text-xl md:text-2xl font-bold text-[var(--ds-accent)] mt-0.5 tabular-nums">{scheduledCount}</p>
-        </div>
-
-        <div
-          onClick={() => setStatusFilter("Application Started")}
-          className={`cursor-pointer p-3.5 rounded-[8px] border transition-all ${
-            statusFilter === "Application Started"
-              ? "bg-[var(--ds-accent-subtle)] border-[var(--ds-border)]"
-              : "bg-[var(--ds-surface)] border-[var(--ds-border)] hover:border-[var(--ds-border)]"
-          }`}
-        >
-          <p className="text-[11px] font-medium text-[var(--ds-accent)]">App In Progress</p>
-          <p className="text-xl md:text-2xl font-bold text-[var(--ds-accent)] mt-0.5 tabular-nums">{appStartedCount}</p>
-        </div>
-
-        <div
-          onClick={() => setStatusFilter("Converted to Student")}
-          className={`cursor-pointer p-3.5 rounded-[8px] border transition-all ${
-            statusFilter === "Converted to Student"
-              ? "bg-[var(--ds-success-subtle)] border-[var(--ds-border)]"
-              : "bg-[var(--ds-surface)] border-[var(--ds-border)] hover:border-[var(--ds-border)]"
-          }`}
-        >
-          <p className="text-[11px] font-medium text-[var(--ds-success)]">Converted</p>
-          <p className="text-xl md:text-2xl font-bold text-[var(--ds-success)] mt-0.5 tabular-nums">{convertedCount}</p>
-        </div>
-      </div>
-
-      {/* ── Filter and Search Bar ─────────────────────────── */}
-      <Card className="border border-[var(--ds-border)] bg-[var(--ds-surface)] rounded-[8px]">
+      {/* Filter & Search Bar */}
+      <Card>
         <CardContent className="p-4 space-y-3">
           <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
-            {/* Search Input */}
-            <div className="relative flex-1 w-full sm:min-w-[260px]">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ds-text-secondary)]" />
+            <div className="relative flex-1 min-w-0">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ds-text-secondary)]" />
               <Input
-                placeholder="Search by name, email, phone, course, or ID (e.g. 'LD-1048')..."
+                placeholder="Search by name, email, phone, course or code..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-10 h-10 rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] text-sm text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] w-full"
+                className="pl-9"
               />
             </div>
 
-            {/* Filter Dropdowns */}
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
-              {/* Status Filter */}
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
               <NativeSelect
+                aria-label="Filter by status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="h-9.5 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] px-3 text-xs text-[var(--ds-text)] outline-none font-medium focus:border-[var(--ds-accent)] focus:ring-1 focus:ring-[var(--ds-accent)]/25"
+                className="h-9 sm:w-auto"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="New">New</option>
@@ -441,11 +437,11 @@ export function LeadsClientView() {
                 <option value="Lost">Lost</option>
               </NativeSelect>
 
-              {/* Priority Filter */}
               <NativeSelect
+                aria-label="Filter by priority"
                 value={priorityFilter}
                 onChange={(e) => setPriorityFilter(e.target.value)}
-                className="h-9.5 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] px-3 text-xs text-[var(--ds-text)] outline-none font-medium focus:border-[var(--ds-accent)] focus:ring-1 focus:ring-[var(--ds-accent)]/25"
+                className="h-9 sm:w-auto"
               >
                 <option value="ALL">All Priorities</option>
                 <option value="Urgent">Urgent</option>
@@ -454,24 +450,25 @@ export function LeadsClientView() {
                 <option value="Low">Low</option>
               </NativeSelect>
 
-              {/* Destination Filter */}
               <NativeSelect
+                aria-label="Filter by country"
                 value={destFilter}
                 onChange={(e) => setDestFilter(e.target.value)}
-                className="h-9.5 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] px-3 text-xs text-[var(--ds-text)] outline-none font-medium focus:border-[var(--ds-accent)] focus:ring-1 focus:ring-[var(--ds-accent)]/25"
+                className="h-9 sm:w-auto"
               >
                 <option value="ALL">All Countries</option>
-                <option value="United Kingdom">United Kingdom</option>
-                <option value="United States">United States</option>
-                <option value="Canada">Canada</option>
-                <option value="Australia">Australia</option>
+                {countries.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
               </NativeSelect>
 
-              {/* Source Filter */}
               <NativeSelect
+                aria-label="Filter by source"
                 value={sourceFilter}
                 onChange={(e) => setSourceFilter(e.target.value)}
-                className="h-9.5 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] px-3 text-xs text-[var(--ds-text)] outline-none font-medium focus:border-[var(--ds-accent)] focus:ring-1 focus:ring-[var(--ds-accent)]/25"
+                className="h-9 sm:w-auto"
               >
                 <option value="ALL">All Sources</option>
                 <option value="Website">Website</option>
@@ -482,62 +479,46 @@ export function LeadsClientView() {
                 <option value="Instagram">Instagram</option>
               </NativeSelect>
 
-              {(search || statusFilter !== "ALL" || priorityFilter !== "ALL" || destFilter !== "ALL" || sourceFilter !== "ALL") && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setSearch("")
-                    setStatusFilter("ALL")
-                    setPriorityFilter("ALL")
-                    setDestFilter("ALL")
-                    setSourceFilter("ALL")
-                  }}
-                  className="col-span-2 sm:col-span-1 h-9.5 text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] rounded-[8px] hover:bg-[var(--ds-bg)]"
-                >
-                  Reset
-                </Button>
-              )}
+              <ClearFiltersButton visible={hasActiveFilters} onClear={clearFilters} />
             </div>
           </div>
 
-          {/* Floating/Docked Bulk Actions Bar */}
           {selectedLeads.length > 0 && (
-            <div className="flex items-center justify-between p-2.5 px-4 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-accent)] animate-in fade-in-50 duration-150">
-              <span className="text-xs font-semibold text-[var(--ds-accent)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)]">
+              <span className="text-[12px] font-semibold text-[var(--ds-text)] tabular-nums">
                 {selectedLeads.length} lead{selectedLeads.length > 1 ? "s" : ""} selected
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
+                  type="button"
                   size="sm"
                   variant="outline"
                   onClick={() => handleBulkStatus("Contacted")}
-                  className="h-7.5 text-xs rounded-[4px] border-[var(--ds-border)] bg-[var(--ds-surface)] text-[var(--ds-text)] hover:bg-[var(--ds-bg)]"
                 >
                   Mark Contacted
                 </Button>
                 <Button
+                  type="button"
                   size="sm"
                   variant="outline"
                   onClick={() => handleBulkStatus("Counselling Scheduled")}
-                  className="h-7.5 text-xs rounded-[4px] border-[var(--ds-border)] bg-[var(--ds-surface)] text-[var(--ds-text)] hover:bg-[var(--ds-bg)]"
                 >
                   Schedule Counselling
                 </Button>
                 <Button
+                  type="button"
                   size="sm"
                   onClick={() => handleBulkStatus("Converted to Student")}
-                  className="h-7.5 text-xs rounded-[4px] bg-emerald-500 hover:bg-emerald-600 text-white"
                 >
                   Convert to Student
                 </Button>
                 <Button
+                  type="button"
                   size="sm"
-                  variant="outline"
+                  variant="destructive"
                   onClick={handleBulkDelete}
-                  className="h-7.5 text-xs rounded-[4px] text-[var(--ds-danger)] border-[var(--ds-danger)]/40 hover:bg-[var(--ds-danger-subtle)] hover:text-[var(--ds-danger)]"
                 >
-                  <Trash2 className="h-3 w-3 mr-1" />
+                  <Trash2 className="h-3.5 w-3.5 mr-1" />
                   Delete Selected
                 </Button>
               </div>
@@ -546,87 +527,152 @@ export function LeadsClientView() {
         </CardContent>
       </Card>
 
-      {/* ── Main Leads Table ──────────────────────────────── */}
-      <Card className="border border-[var(--ds-border)] bg-[var(--ds-surface)] rounded-[8px] overflow-hidden">
+      {/* Main Leads Table */}
+      <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] overflow-hidden">
         <div className="overflow-x-auto custom-scrollbar">
-          <table className="w-full text-left border-collapse text-xs md:text-sm">
+          <table className="w-full text-left border-collapse text-[14px] tabular-nums">
             <thead>
-              <tr className="border-b border-[var(--ds-border)] bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] text-[11px] tracking-wider font-semibold">
+              <tr className="border-b border-[var(--ds-border)] bg-[var(--ds-bg)]">
                 <th className="py-3 px-4 w-10">
                   <input
                     type="checkbox"
-                    checked={selectedLeads.length === filteredLeads.length && filteredLeads.length > 0}
+                    aria-label="Select all visible leads"
+                    checked={pagedLeads.length > 0 && selectedLeads.length === pagedLeads.length}
                     onChange={handleSelectAll}
                     className="rounded border-[var(--ds-border)] bg-[var(--ds-surface)] accent-[var(--ds-accent)] cursor-pointer"
                   />
                 </th>
-                <th className="py-3 px-3">Lead / Student</th>
-                <th className="py-3 px-3">Destination & Course</th>
-                <th className="py-3 px-3">Source</th>
-                <th className="py-3 px-3">Counsellor</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 px-3">Priority</th>
-                <th className="py-3 px-3">Next Follow-up</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <SortableHead
+                  label="Lead / Student"
+                  active={sort.key === "name"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "name"))}
+                />
+                <SortableHead
+                  label="Destination & Course"
+                  active={sort.key === "destination"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "destination"))}
+                />
+                <SortableHead
+                  label="Source"
+                  active={sort.key === "source"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "source"))}
+                />
+                <SortableHead
+                  label="Counsellor"
+                  active={sort.key === "counsellor"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "counsellor"))}
+                />
+                <SortableHead
+                  label="Status"
+                  active={sort.key === "status"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "status"))}
+                />
+                <SortableHead
+                  label="Priority"
+                  active={sort.key === "priority"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "priority"))}
+                />
+                <SortableHead
+                  label="Created"
+                  active={sort.key === "createdDate"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "createdDate"))}
+                />
+                <th className="py-3 px-4 text-right text-[12px] font-semibold text-[var(--ds-text-secondary)]">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--ds-border)]">
-              {filteredLeads.length === 0 ? (
+              {loading ? (
                 <tr>
-                  <td colSpan={9} className="py-16 text-center text-[var(--ds-text-secondary)]">
-                    <div className="flex flex-col items-center justify-center space-y-2">
-                      <div className="h-10 w-10 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] flex items-center justify-center text-[var(--ds-text-secondary)]">
-                        <Search className="h-5 w-5" />
-                      </div>
-                      <p className="text-sm font-semibold text-[var(--ds-text)]">No leads match your active filters</p>
-                      <p className="text-xs text-[var(--ds-text-secondary)]">Try resetting your filter criteria or searching a different term.</p>
-                    </div>
+                  <td colSpan={9} className="py-12 text-center text-[var(--ds-text-secondary)]">
+                    Loading leads...
+                  </td>
+                </tr>
+              ) : tabLeads.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="p-6">
+                    <EmptyState
+                      icon={Users}
+                      title={
+                        activeTab === "enquiries"
+                          ? "No website enquiries yet"
+                          : activeTab === "uncontacted"
+                          ? "No uncontacted enquiries"
+                          : "No leads recorded yet"
+                      }
+                      description={
+                        activeTab === "uncontacted"
+                          ? "Every lead in your pipeline has already been contacted."
+                          : "Use the New menu in the top bar to add your first lead."
+                      }
+                      className="border-0"
+                    />
+                  </td>
+                </tr>
+              ) : filteredLeads.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="p-6">
+                    <EmptyState
+                      icon={Search}
+                      title="No leads match your filters"
+                      description="Try adjusting your search query or clearing the active filters."
+                      actionLabel="Clear filters"
+                      onAction={clearFilters}
+                      className="border-0"
+                    />
                   </td>
                 </tr>
               ) : (
-                filteredLeads.map((lead) => {
+                pagedLeads.map((lead) => {
                   const isSelected = selectedLeads.includes(lead.id)
                   const isNew = lead.status === "New"
 
                   return (
                     <tr
                       key={lead.id}
-                      className={`hover:bg-[var(--ds-bg)] transition-colors group ${
+                      className={`hover:bg-[var(--ds-bg)] transition-colors ${
                         isSelected ? "bg-[var(--ds-accent-subtle)]" : ""
                       }`}
                     >
-                      {/* Checkbox */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-4">
                         <input
                           type="checkbox"
+                          aria-label={`Select ${lead.name}`}
                           checked={isSelected}
                           onChange={() => handleSelectLead(lead.id)}
                           className="rounded border-[var(--ds-border)] bg-[var(--ds-surface)] accent-[var(--ds-accent)] cursor-pointer"
                         />
                       </td>
 
-                      {/* Lead / Student Details */}
-                      <td className="py-3.5 px-3 min-w-[200px]">
-                        <div className="flex items-center gap-3">
-                          <div className="h-9 w-9 rounded-[8px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-accent)] flex items-center justify-center font-bold text-xs text-[var(--ds-accent)] shrink-0">
+                      <td className="py-3 px-3 min-w-[200px]">
+                        <div className="flex items-center gap-2.5">
+                          <div className="h-8 w-8 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] flex items-center justify-center font-semibold text-[12px] text-[var(--ds-accent)] shrink-0">
                             {lead.avatar || lead.name.slice(0, 2).toUpperCase()}
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
                               <Link
                                 href={`/leads/${lead.id}`}
-                                className="font-semibold text-[var(--ds-text)] hover:text-[var(--ds-accent)] transition-colors flex items-center gap-1"
+                                className="font-semibold text-[var(--ds-text)] hover:text-[var(--ds-accent)] truncate"
                               >
                                 {lead.name}
                               </Link>
                               {isNew && (
-                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[var(--ds-warning-subtle)] text-[var(--ds-warning)] border border-[var(--ds-border)]">
-                                  NEW
+                                <span className="px-1.5 py-0.5 rounded-[4px] text-[12px] font-medium bg-[var(--ds-warning-subtle)] text-[var(--ds-warning)] border border-[var(--ds-border)]">
+                                  New
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-[var(--ds-text-secondary)] flex items-center gap-2 mt-0.5">
-                              <span className="tabular-nums text-[var(--ds-text-secondary)]">{lead.leadCode}</span>
+                            <div className="text-[12px] text-[var(--ds-text-secondary)] flex items-center gap-1.5 mt-0.5">
+                              <span>{lead.leadCode}</span>
                               <span>•</span>
                               <span>{lead.phone}</span>
                             </div>
@@ -634,38 +680,27 @@ export function LeadsClientView() {
                         </div>
                       </td>
 
-                      {/* Destination & Course */}
-                      <td className="py-3.5 px-3 min-w-[200px]">
-                        <p className="font-medium text-[var(--ds-text)] text-xs md:text-sm">{lead.course}</p>
-                        <p className="text-[11px] text-[var(--ds-text-secondary)] mt-0.5">
-                          {lead.preferredDestination} • <span className="text-[var(--ds-accent)] font-medium">{lead.intake}</span>
+                      <td className="py-3 px-3 min-w-[180px]">
+                        <p className="font-medium text-[var(--ds-text)]">{lead.course}</p>
+                        <p className="text-[12px] text-[var(--ds-text-secondary)] mt-0.5">
+                          {lead.preferredDestination} • {lead.intake}
                         </p>
                       </td>
 
-                      {/* Source */}
-                      <td className="py-3.5 px-3 whitespace-nowrap">
-                        <span className="text-xs px-2 py-0.5 rounded-[4px] bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] border border-[var(--ds-border)] font-medium">
-                          {lead.leadSource}
-                        </span>
+                      <td className="py-3 px-3 whitespace-nowrap text-[12px] text-[var(--ds-text-secondary)]">
+                        {lead.leadSource}
                       </td>
 
-                      {/* Assigned Counsellor */}
-                      <td className="py-3.5 px-3 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <div className="h-6 w-6 rounded-[4px] bg-[var(--ds-bg)] border border-[var(--ds-border)] flex items-center justify-center text-[10px] font-semibold text-[var(--ds-text)]">
-                            {lead.counsellorAvatar || lead.assignedCounsellor.slice(0, 2).toUpperCase()}
-                          </div>
-                          <span className="text-xs font-medium text-[var(--ds-text)]">{lead.assignedCounsellor}</span>
-                        </div>
+                      <td className="py-3 px-3 whitespace-nowrap text-[12px] font-medium text-[var(--ds-text)]">
+                        {lead.assignedCounsellor}
                       </td>
 
-                      {/* Status (inline save) */}
-                      <td className="py-3.5 px-3 whitespace-nowrap">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <NativeSelect
                           aria-label={`Change status for ${lead.name}`}
                           value={lead.status}
                           onChange={(e) => handleStatusChange(lead.id, e.target.value as Lead["status"])}
-                          className="h-8 rounded-[4px] border border-[var(--ds-border)] bg-[var(--ds-surface)] px-2 text-xs text-[var(--ds-text)] outline-none font-medium focus:border-[var(--ds-accent)]"
+                          className="h-8 text-[12px]"
                         >
                           <option value="New">New</option>
                           <option value="Contacted">Contacted</option>
@@ -679,31 +714,26 @@ export function LeadsClientView() {
                         </NativeSelect>
                       </td>
 
-                      {/* Priority */}
-                      <td className="py-3.5 px-3 whitespace-nowrap">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <PriorityBadge priority={lead.priority} />
                       </td>
 
-                      {/* Next Follow-up */}
-                      <td className="py-3.5 px-3 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5 text-xs">
-                          <Calendar className="h-3.5 w-3.5 text-[var(--ds-text-secondary)]" />
-                          <span className={lead.priority === "Urgent" ? "text-[var(--ds-danger)] font-semibold" : "text-[var(--ds-text-secondary)]"}>
-                            {lead.nextFollowUp}
-                          </span>
+                      <td className="py-3 px-3 whitespace-nowrap text-[12px] text-[var(--ds-text-secondary)]">
+                        <div className="flex items-center gap-1.5">
+                          <Calendar className="h-3.5 w-3.5" />
+                          <span>{lead.createdDate || "—"}</span>
                         </div>
                       </td>
 
-                      {/* Actions */}
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {/* Quick WhatsApp call button */}
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1">
                           <a
                             href={`https://wa.me/${lead.phone.replace(/[^0-9]/g, "")}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="p-1.5 rounded-[4px] text-[var(--ds-success)] hover:bg-[var(--ds-success-subtle)] transition-colors"
                             title="Open WhatsApp Chat"
+                            aria-label={`WhatsApp ${lead.name}`}
                           >
                             <MessageCircle className="h-4 w-4" />
                           </a>
@@ -711,29 +741,23 @@ export function LeadsClientView() {
                             href={`tel:${lead.phone}`}
                             className="p-1.5 rounded-[4px] text-[var(--ds-accent)] hover:bg-[var(--ds-accent-subtle)] transition-colors"
                             title="Call Lead"
+                            aria-label={`Call ${lead.name}`}
                           >
                             <Phone className="h-4 w-4" />
                           </a>
-
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            asChild
-                            className="h-8 px-2.5 text-xs rounded-[8px] text-[var(--ds-text)] hover:text-[var(--ds-accent)] hover:bg-[var(--ds-bg)]"
-                          >
-                            <Link href={`/leads/${lead.id}`}>
-                              View Profile
-                            </Link>
+                          <Button variant="ghost" size="sm" asChild>
+                            <Link href={`/leads/${lead.id}`}>Open</Link>
                           </Button>
-
                           <Button
+                            type="button"
                             variant="ghost"
-                            size="sm"
+                            size="icon"
                             onClick={() => handleDeleteLead(lead.id, lead.name)}
-                            className="h-8 w-8 p-0 text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] rounded-[8px] transition-colors"
+                            className="h-8 w-8 text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)]"
                             title="Delete Lead"
+                            aria-label={`Delete ${lead.name}`}
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
                       </td>
@@ -744,7 +768,14 @@ export function LeadsClientView() {
             </tbody>
           </table>
         </div>
-      </Card>
+
+        <ListPagination
+          page={page}
+          pageSize={PAGE_SIZE}
+          totalItems={filteredLeads.length}
+          onPageChange={setPage}
+        />
+      </div>
     </div>
   )
 }

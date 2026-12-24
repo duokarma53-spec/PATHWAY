@@ -1,10 +1,5 @@
-import { TasksClientView } from "../tasks/tasks-client"
+import { redirect } from "next/navigation"
 
-export const metadata = {
-  title: "Client Follow-ups | Pathway CRM",
-  description: "Track phone calls, WhatsApp check-ins, and scheduled reminders.",
-}
-
-export default function FollowUpsPage() {
-  return <TasksClientView defaultCategory="ALL_FOLLOWUPS" />
+export default function FollowUpsRedirectPage() {
+  redirect("/tasks?filter=followups")
 }

@@ -1,10 +1,5 @@
-import { ReportsClientView } from "../reports/reports-client"
+import { redirect } from "next/navigation"
 
-export const metadata = {
-  title: "Performance Scorecards | Pathway CRM",
-  description: "Counsellor performance, lead conversion rates, and revenue benchmarks.",
-}
-
-export default function PerformancePage() {
-  return <ReportsClientView />
+export default function PerformanceRedirectPage() {
+  redirect("/reports")
 }

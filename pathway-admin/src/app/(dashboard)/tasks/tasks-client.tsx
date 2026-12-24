@@ -10,22 +10,28 @@ import {
   CheckCircle2,
   AlertTriangle,
   Trash2,
+  Download,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PriorityBadge } from "@/components/ui/status-badge"
+import { EmptyState } from "@/components/ui/empty-state"
+import {
+  ClearFiltersButton,
+  ListPagination,
+  SortableHead,
+  SortState,
+  toggleSort,
+} from "@/components/ui/data-table-controls"
 import type { CRMTask } from "@/lib/crm-types"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { Modal } from "@/components/ui/modal"
+import { DatePicker } from "@/components/ui/date-picker"
+import { TimePicker } from "@/components/ui/time-picker"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/input"
+import { combineIstDateTimeToIso, formatIstDate, formatIstTime, toIstDateKey } from "@/lib/date-time"
 
 const TASK_CATEGORIES = [
   "Call follow-up",
@@ -124,30 +130,49 @@ interface OwnerOption {
   name: string
 }
 
+type TaskSortKey = "title" | "entityName" | "category" | "assignedStaff" | "priority" | "dueDate" | "status"
+const TASK_PRIORITY_RANK: Record<string, number> = { Urgent: 4, High: 3, Medium: 2, Low: 1 }
+const PAGE_SIZE = 15
+
 export function TasksClientView({ defaultCategory }: { defaultCategory?: string }) {
   const [tasks, setTasks] = React.useState<CRMTask[]>([])
+  const [loading, setLoading] = React.useState(true)
   const [search, setSearch] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState("ALL")
   const [priorityFilter, setPriorityFilter] = React.useState("ALL")
   const [staffFilter, setStaffFilter] = React.useState("ALL")
   const [categoryFilter, setCategoryFilter] = React.useState(defaultCategory || "ALL")
+  const [sort, setSort] = React.useState<SortState<TaskSortKey>>({
+    key: "dueDate",
+    direction: "asc",
+  })
+  const [page, setPage] = React.useState(1)
   const [showAddModal, setShowAddModal] = React.useState(false)
-  const [newTask, setNewTask] = React.useState<Partial<CRMTask> & { assignedToId?: string; linkedPerson?: string }>({})
+  const [newTask, setNewTask] = React.useState<
+    Partial<CRMTask> & { assignedToId?: string; linkedPerson?: string; dueTimeVal?: string }
+  >({ dueDate: toIstDateKey(new Date()), dueTimeVal: "11:30" })
+  const [taskErrors, setTaskErrors] = React.useState<Record<string, string>>({})
+  const [taskDirty, setTaskDirty] = React.useState(false)
+  const [savingTask, setSavingTask] = React.useState(false)
   const [people, setPeople] = React.useState<PersonOption[]>([])
   const [owners, setOwners] = React.useState<OwnerOption[]>([])
 
   const fetchTasks = React.useCallback(async () => {
-    const supabase = createClient()
-    const { data, error } = await supabase
-      .from("tasks")
-      .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
-      .order("due_date", { ascending: true })
-    if (error) {
-      toast.error("Failed to load tasks: " + error.message)
-      return
-    }
-    if (data) {
-      setTasks(data.map(mapDbTask))
+    try {
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from("tasks")
+        .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
+        .order("due_date", { ascending: true })
+      if (error) {
+        toast.error("Failed to load tasks: " + error.message)
+        return
+      }
+      if (data) {
+        setTasks(data.map(mapDbTask))
+      }
+    } finally {
+      setLoading(false)
     }
   }, [])
 
@@ -192,12 +217,32 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
     }
   }, [fetchTasks, fetchLinkOptions])
 
+  React.useEffect(() => {
+    setPage(1)
+  }, [search, statusFilter, priorityFilter, staffFilter, categoryFilter, sort])
+
+  const hasActiveFilters =
+    search !== "" ||
+    statusFilter !== "ALL" ||
+    priorityFilter !== "ALL" ||
+    staffFilter !== "ALL" ||
+    categoryFilter !== "ALL"
+
+  const clearFilters = () => {
+    setSearch("")
+    setStatusFilter("ALL")
+    setPriorityFilter("ALL")
+    setStaffFilter("ALL")
+    setCategoryFilter("ALL")
+  }
+
   const filteredTasks = React.useMemo(() => {
-    return tasks.filter((t) => {
+    const q = search.toLowerCase().trim()
+    const list = tasks.filter((t) => {
       const matchSearch =
-        search === "" ||
-        t.title.toLowerCase().includes(search.toLowerCase()) ||
-        t.entityName.toLowerCase().includes(search.toLowerCase())
+        !q ||
+        t.title.toLowerCase().includes(q) ||
+        t.entityName.toLowerCase().includes(q)
 
       const matchStatus = statusFilter === "ALL" || t.status === statusFilter
       const matchPriority = priorityFilter === "ALL" || t.priority === priorityFilter
@@ -210,7 +255,55 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
 
       return matchSearch && matchStatus && matchPriority && matchStaff && matchCategory
     })
-  }, [tasks, search, statusFilter, priorityFilter, staffFilter, categoryFilter])
+
+    const mult = sort.direction === "asc" ? 1 : -1
+    return [...list].sort((a, b) => {
+      switch (sort.key) {
+        case "title":
+          return a.title.localeCompare(b.title) * mult
+        case "entityName":
+          return a.entityName.localeCompare(b.entityName) * mult
+        case "category":
+          return a.category.localeCompare(b.category) * mult
+        case "assignedStaff":
+          return a.assignedStaff.localeCompare(b.assignedStaff) * mult
+        case "priority":
+          return ((TASK_PRIORITY_RANK[a.priority] || 0) - (TASK_PRIORITY_RANK[b.priority] || 0)) * mult
+        case "status":
+          return a.status.localeCompare(b.status) * mult
+        case "dueDate":
+        default:
+          return (new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()) * mult
+      }
+    })
+  }, [tasks, search, statusFilter, priorityFilter, staffFilter, categoryFilter, sort])
+
+  const pagedTasks = React.useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE
+    return filteredTasks.slice(start, start + PAGE_SIZE)
+  }, [filteredTasks, page])
+
+  const handleExportCSV = () => {
+    const headers = ["Title", "Target", "Category", "Assigned To", "Priority", "Due Date", "Status"]
+    const rows = filteredTasks.map((t) => [
+      `"${t.title}"`,
+      `"${t.entityName}"`,
+      `"${t.category}"`,
+      `"${t.assignedStaff}"`,
+      t.priority,
+      t.dueDate,
+      t.status,
+    ])
+    const csvContent =
+      "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n")
+    const link = document.createElement("a")
+    link.setAttribute("href", encodeURI(csvContent))
+    link.setAttribute("download", `pathway_tasks_${new Date().toISOString().slice(0, 10)}.csv`)
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    toast.success(`Exported ${filteredTasks.length} tasks`)
+  }
 
   const overdueCount = tasks.filter((t) => t.status === "Overdue").length
   const pendingCount = tasks.filter((t) => t.status === "Pending" || t.status === "In Progress").length
@@ -249,32 +342,37 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
 
   const handleAddTaskSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newTask.title?.trim()) {
-      toast.error("Task title is required")
-      return
+    const nextErrors: Record<string, string> = {}
+    if (!newTask.title?.trim()) nextErrors.title = "Task title is required."
+    if (!newTask.dueDate) nextErrors.dueDate = "Due date is required."
+    if (!newTask.dueTimeVal) nextErrors.dueTime = "Due time is required."
+
+    const dueIso = combineIstDateTimeToIso(
+      newTask.dueDate || toIstDateKey(new Date()),
+      newTask.dueTimeVal || "11:30"
+    )
+    if (newTask.dueDate && newTask.dueTimeVal && !dueIso) {
+      nextErrors.dueDate = "Invalid date or time selected."
     }
-    if (!newTask.dueDate) {
-      toast.error("Please select a due date and time")
+
+    if (Object.keys(nextErrors).length > 0 || !dueIso) {
+      setTaskErrors(nextErrors)
       return
     }
 
-    const parsedDue = new Date(newTask.dueDate)
-    if (Number.isNaN(parsedDue.getTime())) {
-      toast.error("Invalid due date selected")
-      return
-    }
-
+    setTaskErrors({})
+    setSavingTask(true)
     const selectedPerson = people.find((p) => p.value === newTask.linkedPerson)
     const assignedToId = newTask.assignedToId || owners[0]?.id || null
     const categoryDb = CATEGORY_UI_TO_DB[String(newTask.category || "Call follow-up")] || "follow_up"
     const priorityDb = String(newTask.priority || "Medium").toLowerCase()
 
     const payload: Record<string, unknown> = {
-      title: newTask.title.trim(),
+      title: newTask.title!.trim(),
       description: newTask.description?.trim() || (selectedPerson ? `Related to ${selectedPerson.name}` : ""),
       category: categoryDb,
       priority: priorityDb,
-      due_date: parsedDue.toISOString(),
+      due_date: dueIso,
       status: "pending",
     }
 
@@ -282,21 +380,26 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
     if (selectedPerson?.kind === "student") payload.student_id = selectedPerson.id
     if (selectedPerson?.kind === "lead") payload.lead_id = selectedPerson.id
 
-    const supabase = createClient()
-    const { data, error } = await supabase
-      .from("tasks")
-      .insert([payload])
-      .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
-      .single()
+    try {
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from("tasks")
+        .insert([payload])
+        .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
+        .single()
 
-    if (error || !data) {
-      toast.error(error?.message || "Failed to create task")
-      return
+      if (error || !data) {
+        toast.error(error?.message || "Failed to create task")
+        return
+      }
+      setTasks((prev) => [mapDbTask(data), ...prev])
+      setTaskDirty(false)
+      setShowAddModal(false)
+      setNewTask({ dueDate: toIstDateKey(new Date()), dueTimeVal: "11:30" })
+      toast.success("Task scheduled in Supabase")
+    } finally {
+      setSavingTask(false)
     }
-    setTasks((prev) => [mapDbTask(data), ...prev])
-    setShowAddModal(false)
-    setNewTask({})
-    toast.success("Task scheduled in Supabase")
   }
 
   return (
@@ -317,12 +420,14 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
           </p>
         </div>
 
-        <Button
-          onClick={() => setShowAddModal(true)}
-          className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white font-semibold rounded-[8px] text-xs flex items-center gap-1.5 h-9 px-4"
-        >
-          <Plus className="h-4 w-4" /> Create Task
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button type="button" variant="secondary" size="sm" onClick={handleExportCSV}>
+            <Download className="h-4 w-4 mr-1.5" /> Export CSV
+          </Button>
+          <Button type="button" size="sm" onClick={() => setShowAddModal(true)}>
+            <Plus className="h-4 w-4 mr-1.5" /> Create Task
+          </Button>
+        </div>
       </div>
 
       {/* Metric Summary Ribbon */}
@@ -396,313 +501,402 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
 
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
             <NativeSelect
+              aria-label="Filter tasks by status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-9 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-medium outline-none cursor-pointer"
+              className="h-9 sm:w-auto"
             >
-              <option value="ALL" className="bg-[var(--ds-bg)]">All Statuses</option>
-              <option value="Pending" className="bg-[var(--ds-bg)]">Pending</option>
-              <option value="In Progress" className="bg-[var(--ds-bg)]">In Progress</option>
-              <option value="Completed" className="bg-[var(--ds-bg)]">Completed</option>
-              <option value="Overdue" className="bg-[var(--ds-bg)]">Overdue</option>
+              <option value="ALL">All Statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Completed">Completed</option>
+              <option value="Overdue">Overdue</option>
             </NativeSelect>
 
             <NativeSelect
+              aria-label="Filter tasks by priority"
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value)}
-              className="h-9 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-medium outline-none cursor-pointer"
+              className="h-9 sm:w-auto"
             >
-              <option value="ALL" className="bg-[var(--ds-bg)]">All Priorities</option>
-              <option value="Urgent" className="bg-[var(--ds-bg)]">Urgent</option>
-              <option value="High" className="bg-[var(--ds-bg)]">High</option>
-              <option value="Medium" className="bg-[var(--ds-bg)]">Medium</option>
-              <option value="Low" className="bg-[var(--ds-bg)]">Low</option>
+              <option value="ALL">All Priorities</option>
+              <option value="Urgent">Urgent</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
             </NativeSelect>
 
             <NativeSelect
+              aria-label="Filter tasks by category"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="h-9 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-medium outline-none cursor-pointer"
+              className="h-9 sm:w-auto"
             >
-              <option value="ALL" className="bg-[var(--ds-bg)]">All Categories</option>
-              <option value="ALL_FOLLOWUPS" className="bg-[var(--ds-bg)]">All Follow-ups</option>
+              <option value="ALL">All Categories</option>
+              <option value="ALL_FOLLOWUPS">All Follow-ups</option>
               {TASK_CATEGORIES.map((c) => (
-                <option key={c} value={c} className="bg-[var(--ds-bg)]">{c}</option>
+                <option key={c} value={c}>{c}</option>
               ))}
             </NativeSelect>
 
             <NativeSelect
+              aria-label="Filter tasks by assignee"
               value={staffFilter}
               onChange={(e) => setStaffFilter(e.target.value)}
-              className="h-9 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-medium outline-none cursor-pointer"
+              className="h-9 sm:w-auto"
             >
-              <option value="ALL" className="bg-[var(--ds-bg)]">All Owners</option>
+              <option value="ALL">All Owners</option>
               {owners.map((o) => (
-                <option key={o.id} value={o.name} className="bg-[var(--ds-bg)]">{o.name}</option>
+                <option key={o.id} value={o.name}>{o.name}</option>
               ))}
             </NativeSelect>
 
-            {(search || statusFilter !== "ALL" || priorityFilter !== "ALL" || staffFilter !== "ALL" || categoryFilter !== (defaultCategory || "ALL")) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setSearch("")
-                  setStatusFilter("ALL")
-                  setPriorityFilter("ALL")
-                  setStaffFilter("ALL")
-                  setCategoryFilter(defaultCategory || "ALL")
-                }}
-                className="col-span-2 sm:col-span-1 h-9 text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] rounded-[8px] hover:bg-[var(--ds-bg)]"
-              >
-                Reset
-              </Button>
-            )}
+            <ClearFiltersButton visible={hasActiveFilters} onClear={clearFilters} />
           </div>
         </div>
       </div>
 
-      {/* Task Cards List */}
-      <div className="space-y-3">
-        {filteredTasks.length === 0 ? (
-          <div className="rounded-[8px] border border-dashed border-[var(--ds-border)] bg-[var(--ds-surface)] p-12 text-center text-[var(--ds-text-secondary)]">
-            <CheckCircle2 className="h-10 w-10 mx-auto opacity-30 text-[var(--ds-success)] mb-2" />
-            <p className="text-sm font-bold text-[var(--ds-text)]">No tasks found matching your filter criteria.</p>
-            <p className="text-xs text-[var(--ds-text-secondary)] mt-1">Try clearing filters or search terms.</p>
-          </div>
-        ) : (
-          filteredTasks.map((t) => {
-            const isCompleted = t.status === "Completed"
-            const isOverdue = t.status === "Overdue"
-
-            return (
-              <div
-                key={t.id}
-                className={`rounded-[8px] border transition-all duration-200 p-4.5 ${
-                  isOverdue
-                    ? "border-[var(--ds-danger)]/40 bg-[var(--ds-danger-subtle)] hover:border-[var(--ds-danger)]/40"
-                    : isCompleted
-                    ? "border-[var(--ds-border)] bg-[var(--ds-surface)] opacity-70"
-                    : "border-[var(--ds-border)] bg-[var(--ds-surface)] hover:border-[var(--ds-accent)] hover:bg-[var(--ds-bg)]"
-                }`}
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  {/* Left: Checkbox & Task details */}
-                  <div className="flex items-start gap-3.5 flex-1 min-w-0">
-                    <button
-                      onClick={() => handleToggleTask(t.id)}
-                      className={`h-5 w-5 rounded-[4px] border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
-                        isCompleted
-                          ? "bg-emerald-500 border-emerald-500 text-white"
-                          : "border-[var(--ds-border)] hover:border-orange-400 bg-[var(--ds-bg)]"
-                      }`}
-                    >
-                      {isCompleted && <CheckCircle2 className="h-4 w-4" />}
-                    </button>
-
-                    <div className="space-y-1.5 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`text-sm font-bold truncate ${
-                            isCompleted ? "line-through text-[var(--ds-text-secondary)]" : "text-[var(--ds-text)]"
+      {/* Tasks Table */}
+      <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] overflow-hidden">
+        <div className="overflow-x-auto custom-scrollbar">
+          <table className="w-full text-left border-collapse text-[14px] tabular-nums">
+            <thead>
+              <tr className="border-b border-[var(--ds-border)] bg-[var(--ds-bg)]">
+                <th className="py-3 px-4 w-10 text-[12px] font-semibold text-[var(--ds-text-secondary)]">Done</th>
+                <SortableHead
+                  label="Task"
+                  active={sort.key === "title"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "title"))}
+                />
+                <SortableHead
+                  label="Student / Lead"
+                  active={sort.key === "entityName"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "entityName"))}
+                />
+                <SortableHead
+                  label="Category"
+                  active={sort.key === "category"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "category"))}
+                />
+                <SortableHead
+                  label="Assignee"
+                  active={sort.key === "assignedStaff"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "assignedStaff"))}
+                />
+                <SortableHead
+                  label="Priority"
+                  active={sort.key === "priority"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "priority"))}
+                />
+                <SortableHead
+                  label="Due"
+                  active={sort.key === "dueDate"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "dueDate"))}
+                />
+                <th className="py-3 px-4 text-right text-[12px] font-semibold text-[var(--ds-text-secondary)]">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--ds-border)]">
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="py-12 text-center text-[var(--ds-text-secondary)]">
+                    Loading tasks...
+                  </td>
+                </tr>
+              ) : tasks.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="p-6">
+                    <EmptyState
+                      icon={CheckSquare}
+                      title="No tasks yet"
+                      description="Create your first follow-up reminder or task."
+                      actionLabel="Create Task"
+                      onAction={() => setShowAddModal(true)}
+                      className="border-0"
+                    />
+                  </td>
+                </tr>
+              ) : filteredTasks.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="p-6">
+                    <EmptyState
+                      icon={Search}
+                      title="No tasks match your filters"
+                      description="Clear your active filters or search query to see tasks."
+                      actionLabel="Clear filters"
+                      onAction={clearFilters}
+                      className="border-0"
+                    />
+                  </td>
+                </tr>
+              ) : (
+                pagedTasks.map((t) => {
+                  const isCompleted = t.status === "Completed"
+                  const isOverdue = t.status === "Overdue"
+                  return (
+                    <tr key={t.id} className="hover:bg-[var(--ds-bg)] transition-colors">
+                      <td className="py-3 px-4">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleTask(t.id)}
+                          aria-label={isCompleted ? `Reopen ${t.title}` : `Mark ${t.title} completed`}
+                          className={`h-5 w-5 rounded-[4px] border flex items-center justify-center transition-colors ${
+                            isCompleted
+                              ? "bg-[var(--ds-success)] border-[var(--ds-success)] text-white"
+                              : "border-[var(--ds-border)] hover:border-[var(--ds-accent)] bg-[var(--ds-surface)]"
                           }`}
                         >
+                          {isCompleted && <CheckCircle2 className="h-3.5 w-3.5" />}
+                        </button>
+                      </td>
+                      <td className="py-3 px-3 min-w-[200px]">
+                        <span className={`font-medium ${isCompleted ? "line-through text-[var(--ds-text-secondary)]" : "text-[var(--ds-text)]"}`}>
                           {t.title}
                         </span>
+                      </td>
+                      <td className="py-3 px-3 text-[12px] text-[var(--ds-text)]">
+                        {t.entityName}
+                      </td>
+                      <td className="py-3 px-3 text-[12px] text-[var(--ds-text-secondary)] whitespace-nowrap">
+                        {t.category}
+                      </td>
+                      <td className="py-3 px-3 text-[12px] text-[var(--ds-text)] whitespace-nowrap">
+                        {t.assignedStaff}
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <PriorityBadge priority={t.priority} />
-                        <span className="text-[10px] px-2 py-0.5 rounded-[4px] bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] border border-[var(--ds-border)] font-medium">
-                          {t.category}
-                        </span>
-                      </div>
+                      </td>
+                      <td className={`py-3 px-3 text-[12px] whitespace-nowrap ${isOverdue ? "text-[var(--ds-danger)] font-semibold" : "text-[var(--ds-text-secondary)]"}`}>
+                        <div className="flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5 shrink-0" />
+                          <span>
+                            {formatIstDate(t.dueDate)} • {formatIstTime(t.dueDate)}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button type="button" size="sm" variant="outline" onClick={() => handleToggleTask(t.id)}>
+                            {isCompleted ? "Reopen" : "Done"}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => handleDeleteTask(t.id, t.title)}
+                            className="h-8 w-8 text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)]"
+                            title="Delete Task"
+                            aria-label={`Delete ${t.title}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
 
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--ds-text-secondary)]">
-                        <span>
-                          Target: <strong className="text-[var(--ds-text)]">{t.entityName}</strong> ({t.entityType})
-                        </span>
-                        <span>•</span>
-                        <span>Assigned to: <strong className="text-[var(--ds-text)]">{t.assignedStaff}</strong></span>
-                        {t.notes && (
-                          <>
-                            <span>•</span>
-                            <span className="italic text-[var(--ds-accent)]/90 truncate max-w-xs">&ldquo;{t.notes}&rdquo;</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Right: Due Date & Action */}
-                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                    <div className="text-right">
-                      <div
-                        className={`text-xs font-semibold flex items-center gap-1 ${
-                          isOverdue ? "text-[var(--ds-danger)] font-bold" : "text-[var(--ds-text-secondary)]"
-                        }`}
-                      >
-                        <Clock className="h-3.5 w-3.5" />
-                        {new Date(t.dueDate).toLocaleDateString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
-                      </div>
-                      {isOverdue && (
-                        <span className="text-[10px] font-bold tracking-wider text-[var(--ds-danger)]">
-                          OVERDUE
-                        </span>
-                      )}
-                    </div>
-
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleToggleTask(t.id)}
-                      className="h-8 text-xs rounded-[8px] border-[var(--ds-border)] bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text)]"
-                    >
-                      {isCompleted ? "Reopen" : "Done"}
-                    </Button>
-
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleDeleteTask(t.id, t.title)}
-                      className="h-8 w-8 p-0 text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] rounded-[8px] transition-colors"
-                      title="Delete Task"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            )
-          })
-        )}
+        <ListPagination
+          page={page}
+          pageSize={PAGE_SIZE}
+          totalItems={filteredTasks.length}
+          onPageChange={setPage}
+        />
       </div>
 
-      {/* Add Task Modal */}
-      <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-        <DialogContent className="max-w-md bg-[var(--ds-surface)] border border-[var(--ds-border)] text-[var(--ds-text)] rounded-[8px]">
-          <form onSubmit={handleAddTaskSubmit}>
-            <DialogHeader>
-              <DialogTitle className="text-[var(--ds-text)] flex items-center gap-2 text-base font-bold">
-                <CheckSquare className="h-5 w-5 text-[var(--ds-accent)]" /> Schedule Follow-up / Task
-              </DialogTitle>
-              <DialogDescription className="text-xs text-[var(--ds-text-secondary)]">
-                Assign actionable task to counsellor with reminder deadline.
-              </DialogDescription>
-            </DialogHeader>
+      <Modal
+        open={showAddModal}
+        onOpenChange={(open) => {
+          setShowAddModal(open)
+          if (!open) {
+            setTaskErrors({})
+            setTaskDirty(false)
+          }
+        }}
+        title="New Task / Follow-up"
+        description="Assign an actionable follow-up or reminder (India Standard Time)."
+        dirty={taskDirty}
+        className="max-w-lg"
+      >
+        <form noValidate onSubmit={handleAddTaskSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="tTitle">Task title *</Label>
+            <Input
+              id="tTitle"
+              placeholder="e.g. Call student to discuss unconditional offer"
+              value={newTask.title || ""}
+              onChange={(e) => {
+                setNewTask({ ...newTask, title: e.target.value })
+                setTaskDirty(true)
+                setTaskErrors((prev) => {
+                  const next = { ...prev }
+                  delete next.title
+                  return next
+                })
+              }}
+            />
+            {taskErrors.title && (
+              <p role="alert" className="text-[12px] text-[var(--ds-danger)]">
+                {taskErrors.title}
+              </p>
+            )}
+          </div>
 
-            <div className="grid gap-3.5 py-4 text-xs">
-              <div className="space-y-1.5">
-                <Label htmlFor="tTitle" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Task Title *</Label>
-                <Input
-                  id="tTitle"
-                  required
-                  placeholder="e.g. Call student to discuss unconditional offer"
-                  value={newTask.title || ""}
-                  onChange={(e) => setNewTask({ ...newTask, title: e.target.value })}
-                  className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs text-[var(--ds-text)] rounded-[8px] h-9"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="tDueDate" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Due Date &amp; Time *</Label>
-                <Input
-                  id="tDueDate"
-                  type="datetime-local"
-                  required
-                  value={newTask.dueDate || ""}
-                  onChange={(e) => setNewTask({ ...newTask, dueDate: e.target.value })}
-                  className="tabular-nums bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs text-[var(--ds-text)] rounded-[8px] h-9"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="tCat" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Category</Label>
-                  <NativeSelect
-                    id="tCat"
-                    className="w-full h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] outline-none cursor-pointer"
-                    value={newTask.category || "Call follow-up"}
-                    onChange={(e) => setNewTask({ ...newTask, category: e.target.value as CRMTask["category"] })}
-                  >
-                    {TASK_CATEGORIES.map((c) => (
-                      <option key={c} value={c} className="bg-[var(--ds-bg)]">
-                        {c}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="tStaff" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Assigned To</Label>
-                  <NativeSelect
-                    id="tStaff"
-                    className="w-full h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] outline-none cursor-pointer"
-                    value={newTask.assignedToId || owners[0]?.id || ""}
-                    onChange={(e) => setNewTask({ ...newTask, assignedToId: e.target.value })}
-                  >
-                    {owners.length === 0 ? (
-                      <option value="" className="bg-[var(--ds-bg)]">Owner</option>
-                    ) : (
-                      owners.map((o) => (
-                        <option key={o.id} value={o.id} className="bg-[var(--ds-bg)]">
-                          {o.name}
-                        </option>
-                      ))
-                    )}
-                  </NativeSelect>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="tEntity" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Linked Student / Lead</Label>
-                  <NativeSelect
-                    id="tEntity"
-                    className="w-full h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] outline-none cursor-pointer"
-                    value={newTask.linkedPerson || ""}
-                    onChange={(e) => setNewTask({ ...newTask, linkedPerson: e.target.value })}
-                  >
-                    <option value="" className="bg-[var(--ds-bg)]">None (General task)</option>
-                    {people.map((p) => (
-                      <option key={p.value} value={p.value} className="bg-[var(--ds-bg)]">
-                        {p.label}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="tPriority" className="text-xs font-semibold text-[var(--ds-text-secondary)]">Priority</Label>
-                  <NativeSelect
-                    id="tPriority"
-                    className="w-full h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] outline-none cursor-pointer"
-                    value={newTask.priority || "Medium"}
-                    onChange={(e) => setNewTask({ ...newTask, priority: e.target.value as CRMTask["priority"] })}
-                  >
-                    <option value="High" className="bg-[var(--ds-bg)]">High</option>
-                    <option value="Urgent" className="bg-[var(--ds-bg)]">Urgent</option>
-                    <option value="Medium" className="bg-[var(--ds-bg)]">Medium</option>
-                    <option value="Low" className="bg-[var(--ds-bg)]">Low</option>
-                  </NativeSelect>
-                </div>
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="tDueDate">Due date (India time) *</Label>
+              <DatePicker
+                id="tDueDate"
+                value={newTask.dueDate || ""}
+                onChange={(v) => {
+                  setNewTask({ ...newTask, dueDate: v })
+                  setTaskDirty(true)
+                  setTaskErrors((prev) => {
+                    const next = { ...prev }
+                    delete next.dueDate
+                    return next
+                  })
+                }}
+              />
+              {taskErrors.dueDate && (
+                <p role="alert" className="text-[12px] text-[var(--ds-danger)]">
+                  {taskErrors.dueDate}
+                </p>
+              )}
             </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="tDueTime">Due time (India time) *</Label>
+              <TimePicker
+                id="tDueTime"
+                value={newTask.dueTimeVal || "11:30"}
+                onChange={(v) => {
+                  setNewTask({ ...newTask, dueTimeVal: v })
+                  setTaskDirty(true)
+                }}
+              />
+            </div>
+          </div>
 
-            <DialogFooter className="pt-2">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setShowAddModal(false)}
-                className="text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] rounded-[8px]"
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="tCat">Category</Label>
+              <NativeSelect
+                id="tCat"
+                value={newTask.category || "Call follow-up"}
+                onChange={(e) => {
+                  setNewTask({ ...newTask, category: e.target.value as CRMTask["category"] })
+                  setTaskDirty(true)
+                }}
               >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white text-xs font-semibold rounded-[8px]"
+                {TASK_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="tStaff">Assigned to</Label>
+              <NativeSelect
+                id="tStaff"
+                value={newTask.assignedToId || owners[0]?.id || ""}
+                onChange={(e) => {
+                  setNewTask({ ...newTask, assignedToId: e.target.value })
+                  setTaskDirty(true)
+                }}
               >
-                Save Task
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+                {owners.length === 0 ? (
+                  <option value="">Owner</option>
+                ) : (
+                  owners.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))
+                )}
+              </NativeSelect>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="tEntity">Linked student / lead</Label>
+              <NativeSelect
+                id="tEntity"
+                value={newTask.linkedPerson || ""}
+                onChange={(e) => {
+                  setNewTask({ ...newTask, linkedPerson: e.target.value })
+                  setTaskDirty(true)
+                }}
+              >
+                <option value="">None (General task)</option>
+                {people.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="tPriority">Priority</Label>
+              <NativeSelect
+                id="tPriority"
+                value={newTask.priority || "Medium"}
+                onChange={(e) => {
+                  setNewTask({ ...newTask, priority: e.target.value as CRMTask["priority"] })
+                  setTaskDirty(true)
+                }}
+              >
+                <option value="High">High</option>
+                <option value="Urgent">Urgent</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+              </NativeSelect>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="tNotes">Notes</Label>
+            <Textarea
+              id="tNotes"
+              rows={3}
+              value={newTask.description || ""}
+              onChange={(e) => {
+                setNewTask({ ...newTask, description: e.target.value })
+                setTaskDirty(true)
+              }}
+              placeholder="Optional instructions or follow-up notes..."
+            />
+          </div>
+
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (taskDirty && !window.confirm("You have unsaved changes. Discard them?")) return
+                setTaskDirty(false)
+                setShowAddModal(false)
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={savingTask}>
+              {savingTask ? "Saving..." : "Save Task"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   )
 }

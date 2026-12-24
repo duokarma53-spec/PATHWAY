@@ -5,6 +5,12 @@ export const metadata = {
   description: "Manage follow-ups, document reminders, and counsellor workflows.",
 }
 
-export default function TasksPage() {
-  return <TasksClientView />
+export default async function TasksPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ filter?: string }>
+}) {
+  const params = await searchParams
+  const defaultCategory = params?.filter === "followups" ? "ALL_FOLLOWUPS" : undefined
+  return <TasksClientView defaultCategory={defaultCategory} />
 }

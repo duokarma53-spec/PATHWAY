@@ -1,10 +1,5 @@
-import { DocumentsClientView } from "./documents-client"
+import { redirect } from "next/navigation"
 
-export const metadata = {
-  title: "Document Verification | Pathway CRM",
-  description: "Verify, audit and manage student academic, financial, passport and visa documents.",
-}
-
-export default function DocumentsPage() {
-  return <DocumentsClientView />
+export default function DocumentsRedirectPage() {
+  redirect("/students?tab=pending-documents")
 }

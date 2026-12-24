@@ -3,11 +3,10 @@ import { DashboardClientView } from "./dashboard-client"
 export const dynamic = "force-dynamic"
 
 export const metadata = {
-  title: "Pathway CRM | Executive Consultancy Dashboard",
-  description: "Comprehensive operations, student pipeline, and lead management platform.",
+  title: "Today | Pathway CRM",
+  description: "Daily tasks, follow-ups, appointments, uncontacted enquiries, pending documents and payments due.",
 }
 
 export default function DashboardPage() {
   return <DashboardClientView />
 }
-

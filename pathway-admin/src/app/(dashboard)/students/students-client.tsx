@@ -4,29 +4,31 @@ import * as React from "react"
 import { NativeSelect } from "@/components/ui/select"
 import {
   Search,
-  Filter,
   Download,
   GraduationCap,
-  Calendar,
-  FileText,
-  Phone,
   MessageCircle,
-  ExternalLink,
-  ChevronRight,
   ShieldCheck,
   CheckCircle2,
-  Clock,
   Trash2,
   Globe,
-  Sparkles
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { StatusBadge, StudentStatus } from "@/components/ui/status-badge"
+import { Input } from "@/components/ui/input"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { EmptyState } from "@/components/ui/empty-state"
+import {
+  ClearFiltersButton,
+  ListPagination,
+  SortableHead,
+  SortState,
+  toggleSort,
+} from "@/components/ui/data-table-controls"
+import { DocumentsClientView } from "../documents/documents-client"
+import { StatusBadge } from "@/components/ui/status-badge"
 import type { Student } from "@/lib/crm-types"
 import { createClient } from "@/lib/supabase/client"
 import Link from "next/link"
 import { toast } from "sonner"
-import { CRMQuickActions } from "@/components/actions/crm-quick-actions"
 
 const DB_STATUS_TO_UI: Record<string, Student["status"]> = {
   active: "Application",
@@ -78,13 +80,26 @@ function mapDbStudent(row: any): Student {
   }
 }
 
-export function StudentsClientView() {
+type StudentSortKey = "name" | "destination" | "counsellor" | "status" | "visaStatus" | "documentProgress" | "applicationsCount"
+const PAGE_SIZE = 15
+
+export function StudentsClientView({
+  initialTab = "students",
+}: {
+  initialTab?: "students" | "pending-documents"
+}) {
+  const [activeTab, setActiveTab] = React.useState<"students" | "pending-documents">(initialTab)
   const [students, setStudents] = React.useState<Student[]>([])
   const [loading, setLoading] = React.useState(true)
   const [search, setSearch] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState("ALL")
   const [destFilter, setDestFilter] = React.useState("ALL")
   const [counsellorFilter, setCounsellorFilter] = React.useState("ALL")
+  const [sort, setSort] = React.useState<SortState<StudentSortKey>>({
+    key: "name",
+    direction: "asc",
+  })
+  const [page, setPage] = React.useState(1)
 
   const fetchStudents = React.useCallback(async () => {
     try {
@@ -114,14 +129,38 @@ export function StudentsClientView() {
     }
   }, [fetchStudents])
 
+  React.useEffect(() => {
+    setPage(1)
+  }, [search, statusFilter, destFilter, counsellorFilter, sort])
+
+  const destinations = React.useMemo(
+    () => Array.from(new Set(students.map((s) => s.destination).filter(Boolean))).sort(),
+    [students]
+  )
+  const counsellors = React.useMemo(
+    () => Array.from(new Set(students.map((s) => s.counsellor).filter(Boolean))).sort(),
+    [students]
+  )
+
+  const hasActiveFilters =
+    search !== "" || statusFilter !== "ALL" || destFilter !== "ALL" || counsellorFilter !== "ALL"
+
+  const clearFilters = () => {
+    setSearch("")
+    setStatusFilter("ALL")
+    setDestFilter("ALL")
+    setCounsellorFilter("ALL")
+  }
+
   const filteredStudents = React.useMemo(() => {
-    return students.filter((s) => {
+    const q = search.toLowerCase().trim()
+    const list = students.filter((s) => {
       const matchSearch =
-        search === "" ||
-        s.name.toLowerCase().includes(search.toLowerCase()) ||
-        s.email.toLowerCase().includes(search.toLowerCase()) ||
-        s.studentCode.toLowerCase().includes(search.toLowerCase()) ||
-        s.course.toLowerCase().includes(search.toLowerCase())
+        !q ||
+        s.name.toLowerCase().includes(q) ||
+        s.email.toLowerCase().includes(q) ||
+        s.studentCode.toLowerCase().includes(q) ||
+        s.course.toLowerCase().includes(q)
 
       const matchStatus = statusFilter === "ALL" || s.status === statusFilter
       const matchDest = destFilter === "ALL" || s.destination === destFilter
@@ -129,7 +168,34 @@ export function StudentsClientView() {
 
       return matchSearch && matchStatus && matchDest && matchCounsellor
     })
-  }, [students, search, statusFilter, destFilter, counsellorFilter])
+
+    const mult = sort.direction === "asc" ? 1 : -1
+    return [...list].sort((a, b) => {
+      switch (sort.key) {
+        case "name":
+          return a.name.localeCompare(b.name) * mult
+        case "destination":
+          return a.destination.localeCompare(b.destination) * mult
+        case "counsellor":
+          return a.counsellor.localeCompare(b.counsellor) * mult
+        case "status":
+          return a.status.localeCompare(b.status) * mult
+        case "visaStatus":
+          return a.visaStatus.localeCompare(b.visaStatus) * mult
+        case "documentProgress":
+          return (a.documentProgress - b.documentProgress) * mult
+        case "applicationsCount":
+          return (a.applicationsCount - b.applicationsCount) * mult
+        default:
+          return 0
+      }
+    })
+  }, [students, search, statusFilter, destFilter, counsellorFilter, sort])
+
+  const pagedStudents = React.useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE
+    return filteredStudents.slice(start, start + PAGE_SIZE)
+  }, [filteredStudents, page])
 
   // Quick CSV Export
   const handleExportCSV = () => {
@@ -195,16 +261,27 @@ export function StudentsClientView() {
 
         <div className="flex items-center gap-2.5 flex-wrap">
           <Button
-            variant="outline"
+            type="button"
+            variant="secondary"
             size="sm"
             onClick={handleExportCSV}
-            className="rounded-[8px] border-[var(--ds-border)] bg-[var(--ds-surface)] hover:bg-[var(--ds-bg)] text-[var(--ds-text)] text-xs h-9 px-3.5 flex items-center gap-1.5"
           >
-            <Download className="h-3.5 w-3.5 text-[var(--ds-accent)]" /> Export Roster
+            <Download className="h-4 w-4 mr-1.5" /> Export CSV
           </Button>
-          <CRMQuickActions />
         </div>
       </div>
+
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "students" | "pending-documents")}>
+        <TabsList>
+          <TabsTrigger value="students">All Students ({students.length})</TabsTrigger>
+          <TabsTrigger value="pending-documents">Pending Documents</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {activeTab === "pending-documents" ? (
+        <DocumentsClientView embedded defaultStatus="PENDING_DOCS" />
+      ) : (
+        <>
 
       {/* Quick Metrics Ribbon */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
@@ -242,106 +319,152 @@ export function StudentsClientView() {
       {/* Filter and Search Bar */}
       <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4">
         <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
-          <div className="relative flex-1 w-full sm:min-w-[260px]">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ds-text-secondary)]" />
-            <input
-              placeholder="Search students by name, email, student code (e.g. STU-2041)..."
+          <div className="relative flex-1 min-w-0">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ds-text-secondary)]" />
+            <Input
+              placeholder="Search students by name, email, course or code..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 h-9 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] text-xs text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] outline-none focus:border-[var(--ds-accent)]"
+              className="pl-9"
             />
           </div>
 
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
             <NativeSelect
+              aria-label="Filter by status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-9 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-medium outline-none cursor-pointer"
+              className="h-9 sm:w-auto"
             >
-              <option value="ALL" className="bg-[var(--ds-bg)]">All Statuses</option>
-              <option value="Prospect" className="bg-[var(--ds-bg)]">Prospect</option>
-              <option value="Counselling" className="bg-[var(--ds-bg)]">Counselling</option>
-              <option value="Application" className="bg-[var(--ds-bg)]">Application</option>
-              <option value="Offer Received" className="bg-[var(--ds-bg)]">Offer Received</option>
-              <option value="Deposit Paid" className="bg-[var(--ds-bg)]">Deposit Paid</option>
-              <option value="Visa Processing" className="bg-[var(--ds-bg)]">Visa Processing</option>
-              <option value="Visa Approved" className="bg-[var(--ds-bg)]">Visa Approved</option>
-              <option value="Enrolled" className="bg-[var(--ds-bg)]">Enrolled</option>
+              <option value="ALL">All Statuses</option>
+              <option value="Prospect">Prospect</option>
+              <option value="Counselling">Counselling</option>
+              <option value="Application">Application</option>
+              <option value="Offer Received">Offer Received</option>
+              <option value="Deposit Paid">Deposit Paid</option>
+              <option value="Visa Processing">Visa Processing</option>
+              <option value="Visa Approved">Visa Approved</option>
+              <option value="Enrolled">Enrolled</option>
             </NativeSelect>
 
             <NativeSelect
+              aria-label="Filter by destination"
               value={destFilter}
               onChange={(e) => setDestFilter(e.target.value)}
-              className="h-9 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-medium outline-none cursor-pointer"
+              className="h-9 sm:w-auto"
             >
-              <option value="ALL" className="bg-[var(--ds-bg)]">All Destinations</option>
-              <option value="United Kingdom" className="bg-[var(--ds-bg)]">United Kingdom</option>
-              <option value="United States" className="bg-[var(--ds-bg)]">United States</option>
-              <option value="Canada" className="bg-[var(--ds-bg)]">Canada</option>
-              <option value="Australia" className="bg-[var(--ds-bg)]">Australia</option>
+              <option value="ALL">All Destinations</option>
+              {destinations.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
             </NativeSelect>
 
             <NativeSelect
+              aria-label="Filter by counsellor"
               value={counsellorFilter}
               onChange={(e) => setCounsellorFilter(e.target.value)}
-              className="h-9 w-full sm:w-auto truncate rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-medium outline-none cursor-pointer"
+              className="h-9 sm:w-auto"
             >
-              <option value="ALL" className="bg-[var(--ds-bg)]">All Counsellors</option>
-              <option value="Rohan Varma" className="bg-[var(--ds-bg)]">Rohan Varma</option>
-              <option value="Neha Sharma" className="bg-[var(--ds-bg)]">Neha Sharma</option>
-              <option value="Dev Patel" className="bg-[var(--ds-bg)]">Dev Patel</option>
+              <option value="ALL">All Counsellors</option>
+              {counsellors.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
             </NativeSelect>
 
-            {(search || statusFilter !== "ALL" || destFilter !== "ALL" || counsellorFilter !== "ALL") && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setSearch("")
-                  setStatusFilter("ALL")
-                  setDestFilter("ALL")
-                  setCounsellorFilter("ALL")
-                }}
-                className="col-span-2 sm:col-span-1 h-9 text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] rounded-[8px] hover:bg-[var(--ds-bg)]"
-              >
-                Reset
-              </Button>
-            )}
+            <ClearFiltersButton visible={hasActiveFilters} onClear={clearFilters} />
           </div>
         </div>
       </div>
 
-      {/* Students High-Density Data Table */}
+      {/* Students Table */}
       <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] overflow-hidden">
         <div className="overflow-x-auto custom-scrollbar">
-          <table className="w-full text-left border-collapse text-xs md:text-sm">
+          <table className="w-full text-left border-collapse text-[14px] tabular-nums">
             <thead>
-              <tr className="border-b border-[var(--ds-border)] bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] text-[11px] tracking-wider font-semibold">
-                <th className="py-3.5 px-4">Student Profile</th>
-                <th className="py-3.5 px-3">Destination &amp; Program</th>
-                <th className="py-3.5 px-3">Counsellor</th>
-                <th className="py-3.5 px-3">Stage</th>
-                <th className="py-3.5 px-3">Visa Status</th>
-                <th className="py-3.5 px-3">Documents %</th>
-                <th className="py-3.5 px-3">Apps</th>
-                <th className="py-3.5 px-4 text-right">Actions</th>
+              <tr className="border-b border-[var(--ds-border)] bg-[var(--ds-bg)]">
+                <SortableHead
+                  label="Student Profile"
+                  active={sort.key === "name"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "name"))}
+                  className="pl-4"
+                />
+                <SortableHead
+                  label="Destination & Program"
+                  active={sort.key === "destination"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "destination"))}
+                />
+                <SortableHead
+                  label="Counsellor"
+                  active={sort.key === "counsellor"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "counsellor"))}
+                />
+                <SortableHead
+                  label="Stage"
+                  active={sort.key === "status"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "status"))}
+                />
+                <SortableHead
+                  label="Visa Status"
+                  active={sort.key === "visaStatus"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "visaStatus"))}
+                />
+                <SortableHead
+                  label="Documents %"
+                  active={sort.key === "documentProgress"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "documentProgress"))}
+                />
+                <SortableHead
+                  label="Apps"
+                  active={sort.key === "applicationsCount"}
+                  direction={sort.direction}
+                  onSort={() => setSort((s) => toggleSort(s, "applicationsCount"))}
+                />
+                <th className="py-3 px-4 text-right text-[12px] font-semibold text-[var(--ds-text-secondary)]">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--ds-border)]">
               {loading ? (
                 <tr>
                   <td colSpan={8} className="py-12 text-center text-[var(--ds-text-secondary)]">
-                    Loading enrolled students from Supabase...
+                    Loading enrolled students...
+                  </td>
+                </tr>
+              ) : students.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="p-6">
+                    <EmptyState
+                      icon={GraduationCap}
+                      title="No students enrolled yet"
+                      description="Convert a qualified lead to a student to start tracking admissions and documents."
+                      className="border-0"
+                    />
                   </td>
                 </tr>
               ) : filteredStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-[var(--ds-text-secondary)]">
-                    No student records found matching the criteria.
+                  <td colSpan={8} className="p-6">
+                    <EmptyState
+                      icon={Search}
+                      title="No students match your filters"
+                      description="Try clearing the search query or selected filters."
+                      actionLabel="Clear filters"
+                      onAction={clearFilters}
+                      className="border-0"
+                    />
                   </td>
                 </tr>
               ) : (
-                filteredStudents.map((s) => (
+                pagedStudents.map((s) => (
                   <tr key={s.id} className="hover:bg-[var(--ds-bg)] transition-colors group">
                     <td className="py-3.5 px-4 min-w-[200px]">
                       <div className="flex items-center gap-3">
@@ -459,7 +582,16 @@ export function StudentsClientView() {
             </tbody>
           </table>
         </div>
+
+        <ListPagination
+          page={page}
+          pageSize={PAGE_SIZE}
+          totalItems={filteredStudents.length}
+          onPageChange={setPage}
+        />
       </div>
+        </>
+      )}
     </div>
   )
 }

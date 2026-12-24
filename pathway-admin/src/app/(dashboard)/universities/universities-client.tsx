@@ -19,17 +19,14 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent } from "@/components/ui/card"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { EmptyState } from "@/components/ui/empty-state"
+import { ClearFiltersButton } from "@/components/ui/data-table-controls"
+import { DestinationsClientView } from "../destinations/destinations-client"
 import type { University } from "@/lib/crm-types"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { Modal } from "@/components/ui/modal"
 import { Label } from "@/components/ui/label"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -54,13 +51,21 @@ function mapDbUniversity(row: any): University {
   }
 }
 
-export function UniversitiesClientView() {
+export function UniversitiesClientView({
+  initialTab = "universities",
+}: {
+  initialTab?: "universities" | "destinations"
+}) {
+  const [activeTab, setActiveTab] = React.useState<"universities" | "destinations">(initialTab)
   const [universities, setUniversities] = React.useState<University[]>([])
   const [search, setSearch] = React.useState("")
   const [countryFilter, setCountryFilter] = React.useState("ALL")
   const [typeFilter, setTypeFilter] = React.useState("ALL")
   const [showAddModal, setShowAddModal] = React.useState(false)
   const [newUni, setNewUni] = React.useState<Partial<University>>({})
+  const [uniErrors, setUniErrors] = React.useState<Record<string, string>>({})
+  const [uniDirty, setUniDirty] = React.useState(false)
+  const [savingUni, setSavingUni] = React.useState(false)
 
   React.useEffect(() => {
     const supabase = createClient()
@@ -90,35 +95,47 @@ export function UniversitiesClientView() {
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newUni.name) return
-    const supabase = createClient()
-    const { data, error } = await supabase
-      .from("universities")
-      .insert([
-        {
-          name: newUni.name,
-          country: newUni.country || "United Kingdom",
-          city: newUni.city || "",
-          global_ranking: Number(newUni.ranking) || 50,
-          popular_courses: newUni.popularCourses || ["Business", "Computer Science"],
-          tuition_range: newUni.tuitionRange || "₹20 Lakh - ₹30 Lakh / year",
-          scholarships_available: newUni.scholarships || "Merit awards available",
-          website: newUni.website || "https://example.edu",
-          partner_status: newUni.type || "Direct Partner",
-        },
-      ])
-      .select()
-      .single()
-
-    if (error || !data) {
-      toast.error(error?.message || "Failed to add university")
+    const nextErrors: Record<string, string> = {}
+    if (!newUni.name?.trim()) nextErrors.name = "University name is required."
+    if (!newUni.city?.trim()) nextErrors.city = "City is required."
+    if (Object.keys(nextErrors).length > 0) {
+      setUniErrors(nextErrors)
       return
     }
-    const created = mapDbUniversity(data)
-    setUniversities([created, ...universities])
-    setShowAddModal(false)
-    setNewUni({})
-    toast.success(`Added ${created.name} to Supabase`)
+    setUniErrors({})
+    setSavingUni(true)
+    try {
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from("universities")
+        .insert([
+          {
+            name: newUni.name!.trim(),
+            country: newUni.country || "United Kingdom",
+            city: newUni.city!.trim(),
+            global_ranking: Number(newUni.ranking) || 50,
+            popular_courses: newUni.popularCourses || ["Business", "Computer Science"],
+            tuition_range: newUni.tuitionRange || "₹20 Lakh - ₹30 Lakh / year",
+            scholarships_available: newUni.scholarships || "Merit awards available",
+            website: newUni.website || "https://example.edu",
+            partner_status: newUni.type || "Direct Partner",
+          },
+        ])
+        .select()
+        .single()
+
+      if (error || !data) {
+        toast.error(error?.message || "Failed to add university")
+        return
+      }
+      setUniversities((prev) => [...prev, mapDbUniversity(data)])
+      setUniDirty(false)
+      setShowAddModal(false)
+      setNewUni({})
+      toast.success("University saved to Supabase")
+    } finally {
+      setSavingUni(false)
+    }
   }
 
   const handleDeleteUniversity = async (id: string, name: string) => {
@@ -141,25 +158,40 @@ export function UniversitiesClientView() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">
-              University Database
+            <h1 className="text-2xl font-bold tracking-tight text-[var(--ds-text)]">
+              Universities &amp; Destinations
             </h1>
-            <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-warning-subtle)] text-[var(--ds-warning)] text-xs font-bold border border-[var(--ds-border)]">
+            <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] text-xs font-medium border border-[var(--ds-border)]">
               {universities.length} Institutions
             </span>
           </div>
-          <p className="text-xs md:text-sm text-muted-foreground mt-1">
-            Browse partner and global universities, admission requirements, tuition fee ranges, and scholarship policies.
+          <p className="text-sm text-[var(--ds-text-secondary)] mt-1">
+            Browse partner universities, study destinations, admission requirements, and visa guidelines.
           </p>
         </div>
 
-        <Button
-          onClick={() => setShowAddModal(true)}
-          className="bg-primary text-primary-foreground font-semibold rounded-[8px] text-xs flex items-center gap-1.5"
-        >
-          <Plus className="h-4 w-4" /> Add University Profile
-        </Button>
+        {activeTab === "universities" && (
+          <Button
+            size="sm"
+            onClick={() => setShowAddModal(true)}
+            className="flex items-center gap-1.5"
+          >
+            <Plus className="h-4 w-4" /> Add University Profile
+          </Button>
+        )}
       </div>
+
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "universities" | "destinations")}>
+        <TabsList>
+          <TabsTrigger value="universities">Universities ({universities.length})</TabsTrigger>
+          <TabsTrigger value="destinations">Destinations</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {activeTab === "destinations" ? (
+        <DestinationsClientView embedded />
+      ) : (
+        <>
 
       {/* Filter Bar */}
       <Card className="border-border/60 bg-card/75">
@@ -177,9 +209,10 @@ export function UniversitiesClientView() {
 
             <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
               <NativeSelect
+                aria-label="Filter universities by country"
                 value={countryFilter}
                 onChange={(e) => setCountryFilter(e.target.value)}
-                className="h-9 w-full sm:w-auto truncate rounded-[8px] border border-border/60 bg-muted/40 px-3 text-xs text-foreground font-medium outline-none"
+                className="h-9 sm:w-auto"
               >
                 <option value="ALL">All Countries</option>
                 <option value="United Kingdom">United Kingdom</option>
@@ -189,9 +222,10 @@ export function UniversitiesClientView() {
               </NativeSelect>
 
               <NativeSelect
+                aria-label="Filter universities by type"
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value)}
-                className="h-9 w-full sm:w-auto truncate rounded-[8px] border border-border/60 bg-muted/40 px-3 text-xs text-foreground font-medium outline-none"
+                className="h-9 sm:w-auto"
               >
                 <option value="ALL">All Types</option>
                 <option value="Russell Group">Russell Group</option>
@@ -199,40 +233,70 @@ export function UniversitiesClientView() {
                 <option value="Go8 Australia">Go8 Australia</option>
                 <option value="Public Research">Public Research</option>
               </NativeSelect>
+
+              <ClearFiltersButton
+                visible={search !== "" || countryFilter !== "ALL" || typeFilter !== "ALL"}
+                onClear={() => {
+                  setSearch("")
+                  setCountryFilter("ALL")
+                  setTypeFilter("ALL")
+                }}
+              />
             </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* University Cards Grid */}
+      {/* University Cards Grid / Empty States */}
+      {universities.length === 0 ? (
+        <EmptyState
+          icon={Landmark}
+          title="No universities yet"
+          description="Add a partner or target university to build your catalogue."
+          actionLabel="Add University Profile"
+          onAction={() => setShowAddModal(true)}
+        />
+      ) : filteredUnis.length === 0 ? (
+        <EmptyState
+          icon={Search}
+          title="No universities match your filters"
+          description="Try clearing your search or country filters."
+          actionLabel="Clear filters"
+          onAction={() => {
+            setSearch("")
+            setCountryFilter("ALL")
+            setTypeFilter("ALL")
+          }}
+        />
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {filteredUnis.map((uni) => (
           <Card
             key={uni.id}
-            className="border-border/60 bg-card/75 hover:border-primary/40 transition-all duration-300 flex flex-col justify-between"
+            className="flex flex-col justify-between"
           >
             <CardContent className="p-6 space-y-4">
               {/* Header: Logo, Name, Ranking */}
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="h-14 w-14 rounded-[8px] bg-gradient-to-br from-primary/25 to-primary/5 border border-primary/40 flex items-center justify-center shrink-0 overflow-hidden p-1">
-                    <span className="text-[9px] font-black text-primary text-center leading-tight break-all w-full text-wrap">
+                  <div className="h-12 w-12 rounded-[8px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] flex items-center justify-center shrink-0 overflow-hidden p-1">
+                    <span className="text-[11px] font-bold text-[var(--ds-accent)] text-center leading-tight break-all w-full">
                       {uni.logo}
                     </span>
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-foreground leading-snug">{uni.name}</h3>
-                    <p className="text-xs text-muted-foreground mt-0.5">
+                    <h3 className="text-[16px] font-semibold text-[var(--ds-text)] leading-snug">{uni.name}</h3>
+                    <p className="text-[12px] text-[var(--ds-text-secondary)] mt-0.5">
                       {uni.city}, {uni.country}
                     </p>
                   </div>
                 </div>
 
                 <div className="text-right shrink-0">
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-[4px] bg-primary/20 text-primary border border-primary/30">
+                  <span className="inline-flex items-center gap-1 text-[12px] font-semibold px-2 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-border)] tabular-nums">
                     <Award className="h-3 w-3" /> #{uni.ranking} Global
                   </span>
-                  <p className="text-[10px] text-muted-foreground mt-1">{uni.type}</p>
+                  <p className="text-[12px] text-[var(--ds-text-secondary)] mt-1">{uni.type}</p>
                 </div>
               </div>
 
@@ -305,97 +369,148 @@ export function UniversitiesClientView() {
           </Card>
         ))}
       </div>
+      )}
 
-      {/* Add University Modal */}
-      <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-        <DialogContent className="max-w-lg bg-card/95 border-border/70 rounded-[8px]">
-          <form onSubmit={handleAddSubmit}>
-            <DialogHeader>
-              <DialogTitle className="text-lg text-primary flex items-center gap-2">
-                <Landmark className="h-5 w-5" /> Add New University Profile
-              </DialogTitle>
-              <DialogDescription>
-                Provide university admission requirements, tuition guidelines, and intake deadlines.
-              </DialogDescription>
-            </DialogHeader>
+      <Modal
+        open={showAddModal}
+        onOpenChange={(open) => {
+          setShowAddModal(open)
+          if (!open) {
+            setUniErrors({})
+            setUniDirty(false)
+          }
+        }}
+        title="Add University Profile"
+        description="Provide admission requirements, tuition guidelines, and intake details."
+        dirty={uniDirty}
+        className="max-w-lg"
+      >
+        <form noValidate onSubmit={handleAddSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="uniName">University name *</Label>
+            <Input
+              id="uniName"
+              placeholder="e.g. University of Edinburgh"
+              value={newUni.name || ""}
+              onChange={(e) => {
+                setNewUni({ ...newUni, name: e.target.value })
+                setUniDirty(true)
+                setUniErrors((prev) => {
+                  const next = { ...prev }
+                  delete next.name
+                  return next
+                })
+              }}
+            />
+            {uniErrors.name && (
+              <p role="alert" className="text-[12px] text-[var(--ds-danger)]">
+                {uniErrors.name}
+              </p>
+            )}
+          </div>
 
-            <div className="grid gap-3 py-4 text-xs">
-              <div className="space-y-1.5">
-                <Label htmlFor="uniName" className="text-xs">University Name *</Label>
-                <Input
-                  id="uniName"
-                  required
-                  placeholder="e.g. University of Edinburgh"
-                  onChange={(e) => setNewUni({ ...newUni, name: e.target.value })}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="uniCountry" className="text-xs">Country *</Label>
-                  <NativeSelect
-                    id="uniCountry"
-                    className="w-full rounded-[4px] border border-input bg-background/50 px-3 py-2 text-xs"
-                    onChange={(e) => setNewUni({ ...newUni, country: e.target.value })}
-                  >
-                    <option value="United Kingdom">United Kingdom</option>
-                    <option value="United States">United States</option>
-                    <option value="Canada">Canada</option>
-                    <option value="Australia">Australia</option>
-                  </NativeSelect>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="uniCity" className="text-xs">City *</Label>
-                  <Input
-                    id="uniCity"
-                    required
-                    placeholder="Edinburgh"
-                    onChange={(e) => setNewUni({ ...newUni, city: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="uniRank" className="text-xs">Global Ranking</Label>
-                  <Input
-                    id="uniRank"
-                    type="number"
-                    placeholder="27"
-                    onChange={(e) => setNewUni({ ...newUni, ranking: Number(e.target.value) })}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="uniFees" className="text-xs">Tuition Range</Label>
-                  <Input
-                    id="uniFees"
-                    placeholder="₹24 Lakh - ₹32 Lakh / year"
-                    onChange={(e) => setNewUni({ ...newUni, tuitionRange: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="uniEnglish" className="text-xs">English Requirement</Label>
-                <Input
-                  id="uniEnglish"
-                  placeholder="IELTS 6.5 - 7.0 overall"
-                  onChange={(e) => setNewUni({ ...newUni, englishRequirements: e.target.value })}
-                />
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="uniCountry">Country</Label>
+              <NativeSelect
+                id="uniCountry"
+                value={newUni.country || "United Kingdom"}
+                onChange={(e) => {
+                  setNewUni({ ...newUni, country: e.target.value })
+                  setUniDirty(true)
+                }}
+              >
+                <option value="United Kingdom">United Kingdom</option>
+                <option value="United States">United States</option>
+                <option value="Canada">Canada</option>
+                <option value="Australia">Australia</option>
+              </NativeSelect>
             </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="uniCity">City *</Label>
+              <Input
+                id="uniCity"
+                placeholder="Edinburgh"
+                value={newUni.city || ""}
+                onChange={(e) => {
+                  setNewUni({ ...newUni, city: e.target.value })
+                  setUniDirty(true)
+                  setUniErrors((prev) => {
+                    const next = { ...prev }
+                    delete next.city
+                    return next
+                  })
+                }}
+              />
+              {uniErrors.city && (
+                <p role="alert" className="text-[12px] text-[var(--ds-danger)]">
+                  {uniErrors.city}
+                </p>
+              )}
+            </div>
+          </div>
 
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => setShowAddModal(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" className="bg-primary text-primary-foreground">
-                Save University
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="uniRank">Global ranking</Label>
+              <Input
+                id="uniRank"
+                type="number"
+                placeholder="27"
+                value={newUni.ranking || ""}
+                onChange={(e) => {
+                  setNewUni({ ...newUni, ranking: Number(e.target.value) })
+                  setUniDirty(true)
+                }}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="uniFees">Tuition range</Label>
+              <Input
+                id="uniFees"
+                placeholder="₹24 Lakh - ₹32 Lakh / year"
+                value={newUni.tuitionRange || ""}
+                onChange={(e) => {
+                  setNewUni({ ...newUni, tuitionRange: e.target.value })
+                  setUniDirty(true)
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="uniEnglish">English requirement</Label>
+            <Input
+              id="uniEnglish"
+              placeholder="IELTS 6.5 - 7.0 overall"
+              value={newUni.englishRequirements || ""}
+              onChange={(e) => {
+                setNewUni({ ...newUni, englishRequirements: e.target.value })
+                setUniDirty(true)
+              }}
+            />
+          </div>
+
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (uniDirty && !window.confirm("You have unsaved changes. Discard them?")) return
+                setUniDirty(false)
+                setShowAddModal(false)
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={savingUni}>
+              {savingUni ? "Saving..." : "Save University"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+        </>
+      )}
     </div>
   )
 }

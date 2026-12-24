@@ -24,17 +24,11 @@ import {
   Loader2,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Input, Textarea } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Modal } from "@/components/ui/modal"
+import { DatePicker } from "@/components/ui/date-picker"
 import { StatusBadge, PriorityBadge } from "@/components/ui/status-badge"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import type {
   ActivityLog,
   Appointment,
@@ -116,6 +110,8 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
   const [docExpiry, setDocExpiry] = React.useState("")
   const [docNotes, setDocNotes] = React.useState("")
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null)
+  const [docModalError, setDocModalError] = React.useState<string | null>(null)
+  const [docModalDirty, setDocModalDirty] = React.useState(false)
   const [submittingDoc, setSubmittingDoc] = React.useState(false)
 
   const [previewDoc, setPreviewDoc] = React.useState<StudentDocument | null>(null)
@@ -1167,91 +1163,133 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
         </div>
       )}
 
-      {/* Upload / Request Doc Dialog */}
-      <Dialog open={showDocModal} onOpenChange={setShowDocModal}>
-        <DialogContent className="sm:max-w-[460px] bg-[var(--ds-surface)] border border-[var(--ds-border)] text-[var(--ds-text)] rounded-[8px]">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold">
-              {docModalMode === "upload" ? "Save File to Local Vault" : "Request Document"}
-            </DialogTitle>
-            <DialogDescription className="text-xs text-[var(--ds-text-secondary)]">
-              {docModalMode === "upload"
-                ? "File is stored on your laptop SSD folder. Metadata syncs to Supabase."
-                : "Creates a checklist request visible on all devices."}
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleDocModalSubmit} className="space-y-3.5 py-2">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs text-[var(--ds-text-secondary)]">Category</Label>
-                <NativeSelect
-                  value={docCategory}
-                  onChange={(e) => setDocCategory(e.target.value as StudentDocument["category"])}
-                  className="w-full h-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-2.5 text-xs text-[var(--ds-text)]"
-                >
-                  <option value="Passport">Passport</option>
-                  <option value="Academic transcripts">Academic transcripts</option>
-                  <option value="English test">English test</option>
-                  <option value="Financial documents">Financial documents</option>
-                  <option value="SOP">SOP / LOR</option>
-                  <option value="Visa documents">Visa documents</option>
-                  <option value="Other">Other</option>
-                </NativeSelect>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs text-[var(--ds-text-secondary)]">Expiry Date</Label>
-                <Input
-                  type="date"
-                  value={docExpiry}
-                  onChange={(e) => setDocExpiry(e.target.value)}
-                  className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs h-9 rounded-[8px]"
-                />
-              </div>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs text-[var(--ds-text-secondary)]">Document Title</Label>
-              <Input
-                value={docTitle}
-                onChange={(e) => setDocTitle(e.target.value)}
-                placeholder="e.g. Passport Front & Back"
-                className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs h-9 rounded-[8px]"
-              />
-            </div>
-            {docModalMode === "upload" && (
-              <div className="space-y-1">
-                <Label className="text-xs text-[var(--ds-text-secondary)]">File</Label>
-                <Input
-                  type="file"
-                  required
-                  onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                  className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs h-10 pt-2 rounded-[8px]"
-                />
-              </div>
-            )}
-            <div className="space-y-1">
-              <Label className="text-xs text-[var(--ds-text-secondary)]">Notes</Label>
-              <Input
-                value={docNotes}
-                onChange={(e) => setDocNotes(e.target.value)}
-                placeholder="Optional verification notes"
-                className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs h-9 rounded-[8px]"
-              />
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => setShowDocModal(false)} className="text-xs">
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={submittingDoc}
-                className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white text-xs rounded-[8px]"
+      <Modal
+        open={showDocModal}
+        onOpenChange={(open) => {
+          setShowDocModal(open)
+          if (!open) {
+            setDocModalError(null)
+            setDocModalDirty(false)
+          }
+        }}
+        title={docModalMode === "upload" ? "Save File to Local Vault" : "Request Document"}
+        description={
+          docModalMode === "upload"
+            ? "File is stored on your laptop folder. Metadata syncs to Supabase."
+            : "Creates a checklist request visible on all devices."
+        }
+        dirty={docModalDirty}
+        className="sm:max-w-[460px]"
+      >
+        <form
+          noValidate
+          onSubmit={(e) => {
+            if (docModalMode === "upload" && !selectedFile) {
+              e.preventDefault()
+              setDocModalError("Please select a file.")
+              return
+            }
+            setDocModalError(null)
+            setDocModalDirty(false)
+            handleDocModalSubmit(e)
+          }}
+          className="space-y-4"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="sd-doc-cat">Category</Label>
+              <NativeSelect
+                id="sd-doc-cat"
+                value={docCategory}
+                onChange={(e) => {
+                  setDocCategory(e.target.value as StudentDocument["category"])
+                  setDocModalDirty(true)
+                }}
               >
-                {submittingDoc ? "Saving..." : docModalMode === "upload" ? "Save Locally" : "Send Request"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+                <option value="Passport">Passport</option>
+                <option value="Academic transcripts">Academic transcripts</option>
+                <option value="English test">English test</option>
+                <option value="Financial documents">Financial documents</option>
+                <option value="SOP">SOP / LOR</option>
+                <option value="Visa documents">Visa documents</option>
+                <option value="Other">Other</option>
+              </NativeSelect>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sd-doc-expiry">Expiry date</Label>
+              <DatePicker
+                id="sd-doc-expiry"
+                value={docExpiry}
+                onChange={(v) => {
+                  setDocExpiry(v)
+                  setDocModalDirty(true)
+                }}
+              />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="sd-doc-title">Document title</Label>
+            <Input
+              id="sd-doc-title"
+              value={docTitle}
+              onChange={(e) => {
+                setDocTitle(e.target.value)
+                setDocModalDirty(true)
+              }}
+              placeholder="e.g. Passport Front & Back"
+            />
+          </div>
+          {docModalMode === "upload" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="sd-doc-file">File *</Label>
+              <Input
+                id="sd-doc-file"
+                type="file"
+                onChange={(e) => {
+                  setSelectedFile(e.target.files?.[0] || null)
+                  setDocModalDirty(true)
+                  setDocModalError(null)
+                }}
+                className="h-10 pt-2"
+              />
+              {docModalError && (
+                <p role="alert" className="text-[12px] text-[var(--ds-danger)]">
+                  {docModalError}
+                </p>
+              )}
+            </div>
+          )}
+          <div className="space-y-1.5">
+            <Label htmlFor="sd-doc-notes">Notes</Label>
+            <Textarea
+              id="sd-doc-notes"
+              rows={3}
+              value={docNotes}
+              onChange={(e) => {
+                setDocNotes(e.target.value)
+                setDocModalDirty(true)
+              }}
+              placeholder="Optional verification notes"
+            />
+          </div>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (docModalDirty && !window.confirm("You have unsaved changes. Discard them?")) return
+                setDocModalDirty(false)
+                setShowDocModal(false)
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={submittingDoc}>
+              {submittingDoc ? "Saving..." : docModalMode === "upload" ? "Save Locally" : "Send Request"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       <DocumentPreviewDialog
         doc={previewDoc}

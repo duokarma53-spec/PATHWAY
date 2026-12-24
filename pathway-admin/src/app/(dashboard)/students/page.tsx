@@ -5,6 +5,13 @@ export const metadata = {
   description: "Manage converted students, application statuses, documents and visa progression.",
 }
 
-export default function StudentsPage() {
-  return <StudentsClientView />
+export default async function StudentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>
+}) {
+  const params = await searchParams
+  const initialTab =
+    params?.tab === "pending-documents" ? "pending-documents" : "students"
+  return <StudentsClientView initialTab={initialTab} />
 }

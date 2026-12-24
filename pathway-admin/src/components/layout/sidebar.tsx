@@ -1,34 +1,37 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import {
-  LayoutDashboard, Users, GraduationCap, FileText, Settings,
-  MessageSquare, Compass, CheckSquare, FolderOpen, Calendar,
-  CreditCard, BarChart3, TrendingUp, Inbox,
-  Landmark, UserCheck, X, ChevronLeft, ChevronRight, LogOut,
-  ExternalLink, ShieldAlert,
+  LayoutDashboard,
+  Users,
+  GraduationCap,
+  FileText,
+  CheckSquare,
+  Calendar,
+  CreditCard,
+  Landmark,
+  BarChart3,
+  Settings,
+  X,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ShieldAlert,
 } from "lucide-react"
 import { useState, useEffect, useRef } from "react"
 import { Button } from "../ui/button"
 import { createClient } from "@/lib/supabase/client"
-import { useRouter } from "next/navigation"
 import { useSidebar } from "@/contexts/sidebar-context"
-import { DownloadAppButton } from "../pwa/install-prompt"
 import { BrandLogo } from "../ui/brand-logo"
-import { InstagramIcon } from "../ui/instagram-icon"
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 5-Hour Security Session Reminder (Dark Theme)
-// ─────────────────────────────────────────────────────────────────────────────
 const SESSION_DURATION_MS = 5 * 60 * 60 * 1000 // 5 hours
 export const SESSION_START_KEY = "pathway_session_start"
 
 function SecurityReminderBanner({ onLogout }: { onLogout: () => void }) {
   const [visible, setVisible] = useState(false)
   const [dismissed, setDismissed] = useState(false)
-  const timerRef = useRef<ReturnType<typeof setTimeout>>()
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => {
     if (typeof window === "undefined") return
@@ -51,7 +54,9 @@ function SecurityReminderBanner({ onLogout }: { onLogout: () => void }) {
       setVisible(true)
     }, remaining)
 
-    return () => clearTimeout(timerRef.current)
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current)
+    }
   }, [])
 
   if (!visible || dismissed) return null
@@ -62,241 +67,164 @@ function SecurityReminderBanner({ onLogout }: { onLogout: () => void }) {
         "fixed bottom-20 left-1/2 -translate-x-1/2 z-[200]",
         "w-[calc(100vw-32px)] max-w-sm",
         "md:bottom-6 md:left-auto md:right-6 md:-translate-x-0",
-        "rounded-[8px] bg-[var(--ds-bg)] border border-primary/35",
-        "p-4 animate-in fade-in slide-in-from-bottom-4 duration-400"
+        "rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] shadow-[var(--ds-shadow-overlay)]",
+        "p-4"
       )}
     >
       <div className="flex items-start gap-3 mb-3">
-        <div className="h-8 w-8 rounded-[4px] bg-primary/15 border border-primary/30 flex items-center justify-center shrink-0">
-          <ShieldAlert className="h-4 w-4 text-primary" />
+        <div className="h-8 w-8 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] flex items-center justify-center shrink-0">
+          <ShieldAlert className="h-4 w-4 text-[var(--ds-accent)]" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-[13px] font-bold text-[var(--ds-text)] leading-tight">Security Reminder</p>
-          <p className="text-[11.5px] text-[var(--ds-text-secondary)] mt-0.5 leading-snug">
-            You&apos;ve been logged in for <strong className="text-primary font-semibold">5 hours</strong>. For your account&apos;s security,
-            please log out and sign back in.
+          <p className="text-[14px] font-semibold text-[var(--ds-text)] leading-tight">
+            Security Reminder
+          </p>
+          <p className="text-[12px] text-[var(--ds-text-secondary)] mt-1 leading-snug">
+            You&apos;ve been logged in for <strong className="text-[var(--ds-text)] font-semibold">5 hours</strong>. Please log out and sign back in.
           </p>
         </div>
       </div>
       <div className="flex gap-2">
-        <button
+        <Button
+          type="button"
+          size="sm"
           onClick={() => {
             localStorage.removeItem(SESSION_START_KEY)
             onLogout()
           }}
-          className="flex-1 py-2 rounded-[8px] bg-primary hover:bg-primary/90 text-white text-[12px] font-semibold transition-all"
+          className="flex-1"
         >
           Logout Now
-        </button>
-        <button
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
           onClick={() => setDismissed(true)}
-          className="px-4 py-2 rounded-[8px] bg-[var(--ds-bg)] hover:bg-white/[0.1] text-[var(--ds-text-secondary)] text-[12px] font-medium border border-[var(--ds-border)] transition-colors"
         >
           Later
-        </button>
+        </Button>
       </div>
     </div>
   )
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Navigation config (Exact routes preserved)
-// ─────────────────────────────────────────────────────────────────────────────
-type NavItem = { name: string; href: string; icon: React.ElementType; badge?: string | number }
-type NavGroup = { label: string; items: NavItem[] }
+type NavItem = { name: string; href: string; icon: React.ElementType }
 
-const navigationGroups: NavGroup[] = [
-  {
-    label: "Overview",
-    items: [
-      { name: "Dashboard", href: "/", icon: LayoutDashboard },
-    ],
-  },
-  {
-    label: "CRM",
-    items: [
-      { name: "Leads",          href: "/leads",          icon: Users },
-      { name: "Students",       href: "/students",       icon: GraduationCap },
-      { name: "Follow-ups",     href: "/follow-ups",     icon: UserCheck },
-      { name: "Communications", href: "/communications", icon: MessageSquare },
-    ],
-  },
-  {
-    label: "Applications",
-    items: [
-      { name: "Applications", href: "/applications", icon: FileText },
-      { name: "Universities", href: "/universities", icon: Landmark },
-      { name: "Destinations", href: "/destinations", icon: Compass },
-    ],
-  },
-  {
-    label: "Website",
-    items: [
-      { name: "Inquiries", href: "/inquiries", icon: Inbox },
-    ],
-  },
-  {
-    label: "Student Management",
-    items: [
-      { name: "Documents",    href: "/documents",    icon: FolderOpen },
-      { name: "Appointments", href: "/appointments", icon: Calendar },
-      { name: "Tasks",        href: "/tasks",        icon: CheckSquare },
-      { name: "Payments",     href: "/payments",     icon: CreditCard },
-    ],
-  },
-  {
-    label: "Analytics",
-    items: [
-      { name: "Reports",     href: "/reports",     icon: BarChart3 },
-      { name: "Performance", href: "/performance", icon: TrendingUp },
-    ],
-  },
-  {
-    label: "Administration",
-    items: [
-      { name: "Settings", href: "/settings", icon: Settings },
-    ],
-  },
+const navItems: NavItem[] = [
+  { name: "Today", href: "/", icon: LayoutDashboard },
+  { name: "Leads", href: "/leads", icon: Users },
+  { name: "Students", href: "/students", icon: GraduationCap },
+  { name: "Applications", href: "/applications", icon: FileText },
+  { name: "Tasks", href: "/tasks", icon: CheckSquare },
+  { name: "Appointments", href: "/appointments", icon: Calendar },
+  { name: "Payments", href: "/payments", icon: CreditCard },
+  { name: "Universities", href: "/universities", icon: Landmark },
+  { name: "Reports", href: "/reports", icon: BarChart3 },
 ]
 
-// ─────────────────────────────────────────────────────────────────────────────
-// NavContent — scrollable nav + pinned footer
-// ─────────────────────────────────────────────────────────────────────────────
 function NavContent({
   collapsed,
   onNavClick,
-  onLogout,
+  onTooltip,
 }: {
   collapsed: boolean
   onNavClick?: () => void
-  onLogout: () => void
+  onTooltip?: (tip: { label: string; top: number } | null) => void
 }) {
   const pathname = usePathname()
 
+  const showTip = (label: string, el: HTMLElement) => {
+    if (!collapsed || !onTooltip) return
+    const rect = el.getBoundingClientRect()
+    onTooltip({ label, top: rect.top + rect.height / 2 })
+  }
+
+  const hideTip = () => {
+    if (onTooltip) onTooltip(null)
+  }
+
+  const isSettingsActive =
+    pathname === "/settings" || pathname.startsWith("/settings/")
+
   return (
     <div className="flex flex-col flex-1 min-h-0">
-      {/* ── Scrollable nav area ─────────────────────── */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden py-3.5 custom-scrollbar">
-        <nav className="flex flex-col gap-5 px-2.5">
-          {navigationGroups.map((group) => (
-            <div key={group.label} className="flex flex-col gap-0.5">
-              {!collapsed && (
-                <span className="px-3 text-[9.5px] font-bold tracking-[0.24em] text-[var(--ds-text-secondary)] mb-1">
-                  {group.label}
-                </span>
+      <nav
+        aria-label="Main navigation"
+        className="flex-1 overflow-y-auto px-2 py-2 flex flex-col gap-0.5 custom-scrollbar"
+      >
+        {navItems.map((item) => {
+          const isActive =
+            pathname === item.href ||
+            (pathname.startsWith(`${item.href}/`) && item.href !== "/")
+          const Icon = item.icon
+
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => {
+                hideTip()
+                if (onNavClick) onNavClick()
+              }}
+              onMouseEnter={(e) => showTip(item.name, e.currentTarget)}
+              onMouseLeave={hideTip}
+              onFocus={(e) => showTip(item.name, e.currentTarget)}
+              onBlur={hideTip}
+              title={collapsed ? item.name : undefined}
+              aria-label={collapsed ? item.name : undefined}
+              className={cn(
+                "flex items-center rounded-[4px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)] focus-visible:ring-offset-1",
+                collapsed
+                  ? "h-9 w-9 mx-auto justify-center"
+                  : "h-9 px-3 gap-2.5 text-[14px]",
+                isActive
+                  ? "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] font-semibold"
+                  : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)] font-medium"
               )}
-              {group.items.map((item) => {
-                const isActive =
-                  pathname === item.href ||
-                  (pathname.startsWith(`${item.href}/`) && item.href !== "/")
-                const Icon = item.icon
+            >
+              <Icon className="h-4 w-4 shrink-0" />
+              {!collapsed && <span className="truncate">{item.name}</span>}
+            </Link>
+          )
+        })}
+      </nav>
 
-                return (
-                  <Link
-                    key={item.name}
-                    href={item.href}
-                    onClick={onNavClick}
-                    className={cn(
-                      "group relative flex items-center gap-3 transition-all duration-200",
-                      collapsed
-                        ? isActive
-                          ? "h-11 w-11 mx-auto rounded-[8px] bg-[var(--ds-accent)] text-white flex items-center justify-center scale-105"
-                          : "h-10 w-10 mx-auto rounded-[8px] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)] flex items-center justify-center"
-                        : isActive
-                          ? "text-[var(--ds-text)] bg-[var(--ds-accent-subtle)] border-l-[3px] border-primary font-semibold rounded-[8px] px-3 py-2 text-[13px]"
-                          : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)] rounded-[8px] px-3 py-2 text-[13px]"
-                    )}
-                  >
-                    <Icon
-                      className={cn(
-                        "transition-transform duration-200",
-                        collapsed ? (isActive ? "h-5 w-5 text-white" : "h-[18px] w-[18px]") : "h-[16px] w-[16px] shrink-0",
-                        !collapsed && (isActive ? "text-primary" : "text-[var(--ds-text-secondary)] group-hover:text-[var(--ds-text)]")
-                      )}
-                    />
-
-                    {!collapsed && (
-                      <span className="relative z-10 flex-1 tracking-[0.01em] truncate">
-                        {item.name}
-                      </span>
-                    )}
-
-                    {!collapsed && item.badge && (
-                      <span
-                        className={cn(
-                          "relative z-10 px-1.5 py-0.5 text-[9.5px] font-semibold rounded-[4px]",
-                          item.badge === "New" ? "badge-amber" : "badge-neutral"
-                        )}
-                      >
-                        {item.badge}
-                      </span>
-                    )}
-
-                    {/* Tooltip on Collapsed Icon-Rail */}
-                    {collapsed && (
-                      <div className="absolute left-full ml-3 px-2.5 py-1.5 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] text-xs font-semibold text-[var(--ds-text)] whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-150 z-50">
-                        {item.name}
-                      </div>
-                    )}
-                  </Link>
-                )
-              })}
-            </div>
-          ))}
-        </nav>
-      </div>
-
-      {/* ── Pinned footer — dark, compact, refined ─────── */}
-      <div className="shrink-0 border-t border-[var(--ds-border)] px-2.5 pt-2.5 pb-3 flex flex-col gap-1.5">
-        {/* Instagram Link — shown when expanded */}
-        {!collapsed && (
-          <a
-            href="https://www.instagram.com/pathwayeduconsultancy?stkn=YnY3M2R0MzFwNzk="
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2.5 w-full rounded-[8px] px-2.5 py-2 text-[12px] font-medium text-[var(--ds-text-secondary)] bg-[var(--ds-bg)] hover:bg-[var(--ds-bg)] border border-[var(--ds-border)] hover:border-primary/40 transition-all duration-200 group"
-            title="Official Instagram (@pathwayeduconsultancy)"
-          >
-            <InstagramIcon className="h-4 w-4 shrink-0 text-[var(--ds-text-secondary)] group-hover:text-primary transition-colors" />
-            <div className="flex flex-col min-w-0 flex-1 leading-tight text-left">
-              <span className="font-semibold text-[var(--ds-text)] text-[11.5px] group-hover:text-primary transition-colors">
-                Instagram
-              </span>
-              <span className="text-[9.5px] text-[var(--ds-text-secondary)] truncate">
-                @pathwayeduconsultancy
-              </span>
-            </div>
-            <ExternalLink className="h-3 w-3 text-[var(--ds-text-secondary)] group-hover:text-primary shrink-0 transition-colors" />
-          </a>
-        )}
-
-        {/* PWA install CTA */}
-        {!collapsed && <DownloadAppButton variant="sidebar" />}
-
-        {/* Logout */}
-        <button
-          onClick={onLogout}
-          title={collapsed ? "Logout" : undefined}
+      {/* Pinned bottom Settings link */}
+      <div className="shrink-0 border-t border-[var(--ds-border)] p-2">
+        <Link
+          href="/settings"
+          onClick={() => {
+            hideTip()
+            if (onNavClick) onNavClick()
+          }}
+          onMouseEnter={(e) => showTip("Settings", e.currentTarget)}
+          onMouseLeave={hideTip}
+          onFocus={(e) => showTip("Settings", e.currentTarget)}
+          onBlur={hideTip}
+          title={collapsed ? "Settings" : undefined}
+          aria-label={collapsed ? "Settings" : undefined}
           className={cn(
-            "w-full flex items-center rounded-[8px] transition-colors duration-200",
+            "flex items-center rounded-[4px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)] focus-visible:ring-offset-1",
             collapsed
-              ? "h-10 w-10 mx-auto justify-center text-[var(--ds-text-secondary)] hover:text-red-400 hover:bg-red-500/10"
-              : "px-2.5 py-2 text-[12.5px] font-medium text-[var(--ds-text-secondary)] hover:text-red-400 hover:bg-red-500/10 justify-start"
+              ? "h-9 w-9 mx-auto justify-center"
+              : "h-9 px-3 gap-2.5 text-[14px]",
+            isSettingsActive
+              ? "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] font-semibold"
+              : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)] font-medium"
           )}
         >
-          <LogOut className="h-4 w-4 shrink-0" />
-          {!collapsed && <span className="ml-2.5 tracking-wide">Logout</span>}
-        </button>
+          <Settings className="h-4 w-4 shrink-0" />
+          {!collapsed && <span className="truncate">Settings</span>}
+        </Link>
       </div>
     </div>
   )
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Sidebar — Desktop + Mobile Drawer
-// ─────────────────────────────────────────────────────────────────────────────
 export function Sidebar() {
-  const [collapsed, setCollapsed] = useState(true)
+  const [collapsed, setCollapsed] = useState(false)
+  const [hoveredTooltip, setHoveredTooltip] = useState<{ label: string; top: number } | null>(null)
   const { isOpen, setIsOpen } = useSidebar()
   const router = useRouter()
   const supabase = createClient()
@@ -313,86 +241,109 @@ export function Sidebar() {
 
   return (
     <>
-      {/* ── 5-Hour floating security reminder ─────────── */}
       <SecurityReminderBanner onLogout={handleLogout} />
 
-      {/* ── Desktop Sidebar ─────────────────────────── */}
+      {/* Desktop Sidebar */}
       <aside
         className={cn(
-          "relative hidden md:flex flex-col glass-sidebar transition-all duration-300 z-20 shrink-0",
-          collapsed ? "w-[72px]" : "w-[264px]"
+          "relative hidden md:flex flex-col shrink-0 bg-[var(--ds-surface)] border-r border-[var(--ds-border)] transition-all duration-200 z-20",
+          collapsed ? "w-[64px]" : "w-[224px]"
         )}
       >
-        {/* Header Branding */}
+        {/* Header with collapse button fully inside the sidebar */}
         <div
           className={cn(
-            "flex h-[64px] shrink-0 items-center border-b border-[var(--ds-border)]",
-            collapsed ? "justify-center px-3" : "px-4 gap-3"
+            "flex h-[56px] shrink-0 items-center border-b border-[var(--ds-border)]",
+            collapsed ? "justify-center px-2" : "justify-between px-3"
           )}
         >
-          <BrandLogo size="sm" withGlow />
           {!collapsed && (
-            <div className="flex flex-col leading-tight select-none">
-              <span className="text-[14.5px] font-bold tracking-[0.08em] text-[var(--ds-text)]">
-                Pathway
+            <Link
+              href="/"
+              className="flex items-center gap-2.5 min-w-0 rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)]"
+            >
+              <BrandLogo size="xs" />
+              <span className="text-[14px] font-bold text-[var(--ds-text)] truncate">
+                Pathway CRM
               </span>
-              <span className="text-[9px] font-medium tracking-[0.22em] text-[var(--ds-text-secondary)]">
-                Education CRM
-              </span>
-            </div>
+            </Link>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setHoveredTooltip(null)
+              setCollapsed(!collapsed)
+            }}
+            onMouseEnter={(e) => {
+              if (!collapsed) return
+              const rect = e.currentTarget.getBoundingClientRect()
+              setHoveredTooltip({ label: "Expand sidebar", top: rect.top + rect.height / 2 })
+            }}
+            onMouseLeave={() => setHoveredTooltip(null)}
+            onFocus={(e) => {
+              if (!collapsed) return
+              const rect = e.currentTarget.getBoundingClientRect()
+              setHoveredTooltip({ label: "Expand sidebar", top: rect.top + rect.height / 2 })
+            }}
+            onBlur={() => setHoveredTooltip(null)}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="h-8 w-8 shrink-0 rounded-[4px] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)] transition-colors flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)]"
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="h-4 w-4" />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" />
+            )}
+          </button>
         </div>
 
-        {/* Collapse Toggle Button */}
-        <button
-          className="absolute -right-3 top-[20px] h-6 w-6 rounded-[4px] border border-[var(--ds-border)] bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:border-primary/50 transition-all flex items-center justify-center z-30"
-          onClick={() => setCollapsed(!collapsed)}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          {collapsed ? (
-            <ChevronRight className="h-3.5 w-3.5" />
-          ) : (
-            <ChevronLeft className="h-3.5 w-3.5" />
-          )}
-        </button>
+        <NavContent
+          collapsed={collapsed}
+          onTooltip={setHoveredTooltip}
+        />
 
-        <NavContent collapsed={collapsed} onLogout={handleLogout} />
+        {/* Unclipped fixed tooltip for collapsed rail icons */}
+        {collapsed && hoveredTooltip && (
+          <div
+            role="tooltip"
+            style={{ top: hoveredTooltip.top }}
+            className="fixed left-[72px] -translate-y-1/2 px-2.5 py-1 rounded-[4px] bg-[var(--ds-text)] text-[var(--ds-surface)] text-[12px] font-medium whitespace-nowrap pointer-events-none z-[120] shadow-[var(--ds-shadow-overlay)]"
+          >
+            {hoveredTooltip.label}
+          </div>
+        )}
       </aside>
 
-      {/* ── Mobile Overlay ──────────────────────────── */}
+      {/* Mobile Overlay */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-40 bg-[var(--ds-bg)] md:hidden animate-in fade-in duration-200"
+          className="fixed inset-0 z-40 bg-black/40 md:hidden"
           onClick={() => setIsOpen(false)}
         />
       )}
 
-      {/* ── Mobile Drawer ───────────────────────────── */}
+      {/* Mobile Drawer */}
       <div
         className={cn(
-          "fixed top-0 bottom-16 left-0 z-50 w-[280px] flex flex-col bg-[var(--ds-surface)] border-r border-[var(--ds-border)]",
-          "transition-transform duration-300 ease-out",
-          "md:hidden",
+          "fixed top-0 bottom-16 left-0 z-50 w-[260px] flex flex-col bg-[var(--ds-surface)] border-r border-[var(--ds-border)]",
+          "transition-transform duration-200 ease-out md:hidden",
           isOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        {/* Drawer Header */}
-        <div className="flex h-[64px] shrink-0 items-center justify-between px-4 border-b border-[var(--ds-border)]">
-          <div className="flex items-center gap-3">
-            <BrandLogo size="sm" withGlow />
-            <div className="flex flex-col leading-tight">
-              <span className="text-[14.5px] font-bold tracking-[0.08em] text-[var(--ds-text)]">
-                Pathway
-              </span>
-              <span className="text-[9px] font-medium tracking-[0.22em] text-[var(--ds-text-secondary)]">
-                Education CRM
-              </span>
-            </div>
+        <div className="flex h-[56px] shrink-0 items-center justify-between px-3 border-b border-[var(--ds-border)]">
+          <div className="flex items-center gap-2.5">
+            <BrandLogo size="xs" />
+            <span className="text-[14px] font-bold text-[var(--ds-text)]">
+              Pathway CRM
+            </span>
           </div>
           <Button
+            type="button"
             variant="ghost"
             size="icon"
-            className="h-8 w-8 rounded-[4px] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)] transition-colors"
+            className="h-8 w-8"
             onClick={() => setIsOpen(false)}
             aria-label="Close menu"
           >
@@ -400,11 +351,9 @@ export function Sidebar() {
           </Button>
         </div>
 
-        {/* Nav + Footer */}
         <NavContent
           collapsed={false}
           onNavClick={handleNavClick}
-          onLogout={handleLogout}
         />
       </div>
     </>
