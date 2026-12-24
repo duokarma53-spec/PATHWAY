@@ -13,6 +13,7 @@ import {
   CreditCard,
   Landmark,
   BarChart3,
+  Newspaper,
   Settings,
   X,
   PanelLeftClose,
@@ -121,6 +122,7 @@ const navItems: NavItem[] = [
   { name: "Payments", href: "/payments", icon: CreditCard },
   { name: "Universities", href: "/universities", icon: Landmark },
   { name: "Reports", href: "/reports", icon: BarChart3 },
+  { name: "Updates", href: "/updates", icon: Newspaper },
 ]
 
 function NavContent({

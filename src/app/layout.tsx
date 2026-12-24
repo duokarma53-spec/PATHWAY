@@ -1,32 +1,30 @@
 import type { Metadata } from "next";
-import { Inter, Cormorant_Garamond } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
-import { FloatingContactWidget } from "@/components/ui/FloatingContactWidget";
-import { NewsTicker } from "@/components/ui/NewsTicker";
-import { CookieConsentBanner } from "@/components/ui/CookieConsentBanner";
+import { SiteHeader } from "@/components/layout/SiteHeader";
+import { ContactDock } from "@/components/layout/ContactDock";
+import { SiteFooter } from "@/components/layout/SiteFooter";
+import { PointerLitEffect } from "@/components/layout/PointerLitEffect";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
+const manrope = localFont({
+  src: "./fonts/manrope.woff2",
+  weight: "200 800",
+  variable: "--font-manrope",
   display: "swap",
 });
 
-const cormorant = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  variable: "--font-cormorant",
+const marcellus = localFont({
+  src: "./fonts/marcellus.woff2",
+  weight: "400",
+  variable: "--font-marcellus",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Pathway Education Consultancy | Dahod",
-  description: "Your Future Deserves A Better Path. Expert guidance for admissions, medical and engineering counselling, overseas education, and visa assistance in Dahod, Gujarat.",
+  title: "Pathway Education Consultancy, Dahod",
+  description: "Admission and study abroad guidance in Dahod, Gujarat.",
   icons: {
-    icon: [
-      { url: "/images/logo.png", type: "image/png" },
-    ],
+    icon: [{ url: "/images/logo.png", type: "image/png" }],
     shortcut: "/images/logo.png",
     apple: "/images/logo.png",
   },
@@ -38,14 +36,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${cormorant.variable}`}>
-      <body className="antialiased min-h-screen bg-ivory text-midnight font-sans overflow-x-hidden">
-        <NewsTicker />
-        <Navbar />
+    <html lang="en" className={`${manrope.variable} ${marcellus.variable}`}>
+      <body>
+        <SiteHeader />
         <main>{children}</main>
-        <FloatingContactWidget />
-        <CookieConsentBanner />
-        <Footer />
+        <SiteFooter />
+        <ContactDock />
+        <PointerLitEffect />
       </body>
     </html>
   );
