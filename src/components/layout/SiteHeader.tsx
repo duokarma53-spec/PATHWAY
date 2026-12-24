@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -20,27 +20,6 @@ export function SiteHeader() {
     away: false,
     solid: false,
   });
-  const navRef = useRef<HTMLElement>(null);
-  const dropRef = useRef<HTMLElement>(null);
-
-  const flowTo = (anchor: HTMLAnchorElement | null) => {
-    const drop = dropRef.current;
-    if (!drop) return;
-    if (!anchor) {
-      drop.style.opacity = "0";
-      return;
-    }
-    drop.style.opacity = "1";
-    drop.style.width = `${anchor.offsetWidth}px`;
-    drop.style.transform = `translateX(${anchor.offsetLeft}px)`;
-  };
-
-  const resetDrop = () => {
-    const nav = navRef.current;
-    if (!nav) return;
-    const current = nav.querySelector<HTMLAnchorElement>('a[aria-current="page"]');
-    flowTo(current);
-  };
 
   useEffect(() => {
     setOpen(false);
@@ -74,16 +53,6 @@ export function SiteHeader() {
     };
   }, [open, pathname]);
 
-  useEffect(() => {
-    const onResize = () => resetDrop();
-    resetDrop();
-    window.addEventListener("resize", onResize);
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(resetDrop);
-    }
-    return () => window.removeEventListener("resize", onResize);
-  });
-
   const classes = [
     "pw-header",
     scrollState.solid ? "solid" : "",
@@ -103,12 +72,7 @@ export function SiteHeader() {
         </span>
       </Link>
 
-      <nav
-        ref={navRef}
-        className="pw-nav"
-        aria-label="Main"
-        onPointerLeave={resetDrop}
-      >
+      <nav className="pw-nav" aria-label="Main">
         {LINKS.map((item) => {
           const isCurrent = item.match(pathname);
           return (
@@ -117,17 +81,14 @@ export function SiteHeader() {
               href={item.href}
               aria-current={isCurrent ? "page" : undefined}
               onClick={() => setOpen(false)}
-              onPointerEnter={(e) => flowTo(e.currentTarget)}
-              onFocus={(e) => flowTo(e.currentTarget)}
             >
               {item.label}
             </Link>
           );
         })}
-        <i ref={dropRef} className="drop" aria-hidden="true" />
       </nav>
 
-      <Link className="btn talk" href="/#enquiry" onClick={() => setOpen(false)}>
+      <Link className="talk" href="/#enquiry" onClick={() => setOpen(false)}>
         Talk to a counsellor
       </Link>
       <button

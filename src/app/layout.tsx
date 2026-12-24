@@ -5,6 +5,8 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 import { ContactDock } from "@/components/layout/ContactDock";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { PointerLitEffect } from "@/components/layout/PointerLitEffect";
+import { CookiePreferencesBar } from "@/components/layout/CookiePreferencesBar";
+import Script from "next/script";
 
 const manrope = localFont({
   src: "./fonts/manrope.woff2",
@@ -38,9 +40,16 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${manrope.variable} ${marcellus.variable}`}>
       <body>
+        {process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && (
+          <Script
+            src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+            strategy="afterInteractive"
+          />
+        )}
         <SiteHeader />
         <main>{children}</main>
         <SiteFooter />
+        <CookiePreferencesBar />
         <ContactDock />
         <PointerLitEffect />
       </body>

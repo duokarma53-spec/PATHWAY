@@ -1,0 +1,278 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  checkMemIdempotencyOrDuplicate,
+  enforceRateLimit,
+  extractClientIp,
+  getRateLimitConfig,
+  getTrustedServerSupabase,
+  hasSuspiciousPayload,
+  hashIdentifier,
+  logSecurityEvent,
+  markMemSubmission,
+  sanitizePlainText,
+  verifySignedChallenge,
+  verifyTurnstileIfConfigured,
+} from "@/lib/security/server";
+import { POLICY_VERSION } from "@/lib/policy-content";
+
+export const dynamic = "force-dynamic";
+
+const ALLOWED_FIELDS = new Set([
+  "fullName",
+  "phone",
+  "email",
+  "interestedService",
+  "message",
+  "privacyConsent",
+  "marketingConsent",
+  "policyVersion",
+  "policyAcknowledged",
+  "isUnder18",
+  "guardianName",
+  "guardianRelationship",
+  "guardianConsent",
+  "challengeToken",
+  "turnstileToken",
+  "idempotencyKey",
+  "website", // honeypot
+]);
+
+const SERVICES = new Set([
+  "University selection",
+  "Application guidance",
+  "Overseas education",
+  "Visa assistance",
+  "Pre-departure support",
+  "Medical admissions",
+  "Not decided yet",
+]);
+
+export async function POST(req: NextRequest) {
+  const rawLength = Number(req.headers.get("content-length") || 0);
+  if (rawLength > 8192) {
+    return NextResponse.json({ error: "Request payload too large." }, { status: 413 });
+  }
+
+  let rawText = "";
+  try {
+    rawText = await req.text();
+  } catch {
+    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+  }
+
+  if (Buffer.byteLength(rawText, "utf8") > 8192) {
+    return NextResponse.json({ error: "Request payload too large." }, { status: 413 });
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    const parsed = JSON.parse(rawText);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("Invalid object");
+    }
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+  }
+
+  // Phase 3: Enforce data minimization strictly by rejecting unpermitted extra fields
+  for (const key of Object.keys(body)) {
+    if (!ALLOWED_FIELDS.has(key)) {
+      return NextResponse.json(
+        { error: "Unexpected or unpermitted field in submission." },
+        { status: 400 }
+      );
+    }
+  }
+
+  const supabase = getTrustedServerSupabase();
+  const ip = extractClientIp(req);
+  const ipHash = hashIdentifier(ip);
+
+  // 1. Honeypot check
+  if (typeof body.website === "string" && body.website.trim() !== "") {
+    await logSecurityEvent(supabase, "bot_blocked", "warn", "/api/enquiry", ipHash, {
+      reason: "honeypot",
+    });
+    return NextResponse.json({ error: "Submission rejected." }, { status: 400 });
+  }
+
+  // 2. Human challenge & speed / replay protection
+  const challengeCheck = verifySignedChallenge(String(body.challengeToken || ""));
+  if (!challengeCheck.ok) {
+    await logSecurityEvent(supabase, "bot_blocked", "warn", "/api/enquiry", ipHash, {
+      reason: challengeCheck.reason,
+    });
+    return NextResponse.json({ error: challengeCheck.reason }, { status: 400 });
+  }
+
+  // 3. Server-side CAPTCHA verification (Turnstile when configured)
+  const turnstile = await verifyTurnstileIfConfigured(
+    typeof body.turnstileToken === "string" ? body.turnstileToken : undefined,
+    ip
+  );
+  if (!turnstile.ok) {
+    await logSecurityEvent(supabase, "captcha_failed", "warn", "/api/enquiry", ipHash);
+    return NextResponse.json({ error: turnstile.reason }, { status: 400 });
+  }
+
+  // 4. Input extraction & validation
+  const fullName = sanitizePlainText(String(body.fullName || ""), 120);
+  const phone = sanitizePlainText(String(body.phone || ""), 25);
+  const email = sanitizePlainText(String(body.email || ""), 180);
+  const interestedService = sanitizePlainText(String(body.interestedService || "Not decided yet"), 80);
+  const message = sanitizePlainText(String(body.message || ""), 800);
+
+  if (fullName.length < 2) {
+    return NextResponse.json({ error: "Please enter your full name." }, { status: 400 });
+  }
+
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length < 7 || digits.length > 15) {
+    return NextResponse.json({ error: "Please enter a valid contact number." }, { status: 400 });
+  }
+
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return NextResponse.json({ error: "Please enter a valid email address." }, { status: 400 });
+  }
+
+  const serviceValue = SERVICES.has(interestedService) ? interestedService : "Not decided yet";
+
+  if (hasSuspiciousPayload([fullName, phone, email, message])) {
+    await logSecurityEvent(supabase, "validation_failed", "high", "/api/enquiry", ipHash, {
+      reason: "suspicious_pattern",
+    });
+    return NextResponse.json({ error: "Invalid characters in submission." }, { status: 400 });
+  }
+
+  // 5. Phase 5 & 6: Server-side consent & minor parental consent enforcement
+  if (body.privacyConsent !== true) {
+    return NextResponse.json(
+      { error: "Please agree to the Privacy Policy before submitting your enquiry." },
+      { status: 400 }
+    );
+  }
+
+  const policyVersion = sanitizePlainText(String(body.policyVersion || ""), 20);
+  if (policyVersion !== POLICY_VERSION) {
+    return NextResponse.json(
+      { error: "Privacy Policy version changed. Please refresh and review." },
+      { status: 400 }
+    );
+  }
+
+  const isUnder18 = body.isUnder18 === true;
+  const guardianName = sanitizePlainText(String(body.guardianName || ""), 120);
+  const guardianRelationship = sanitizePlainText(String(body.guardianRelationship || ""), 60);
+  const guardianConsent = body.guardianConsent === true;
+
+  if (isUnder18) {
+    if (guardianName.length < 2 || !guardianRelationship || !guardianConsent) {
+      return NextResponse.json(
+        {
+          error:
+            "For students under 18, parent/guardian name, relationship, and verifiable guardian consent are required.",
+        },
+        { status: 400 }
+      );
+    }
+  }
+
+  // 6. Rate limiting (configurable, shared-IP tolerant via phone+IP dual bucket)
+  const rlCfg = getRateLimitConfig("enquiry");
+  const phoneBucket = `enquiry:phone:${hashIdentifier(digits)}`;
+  const ipBucket = `enquiry:ip:${ipHash}`;
+
+  const phoneAllowed = await enforceRateLimit(
+    supabase,
+    phoneBucket,
+    rlCfg.maxPerBucket,
+    rlCfg.windowSec
+  );
+  // Allow up to sharedIpCeiling per IP when distinct verified users share campus/home Wi-Fi
+  const ipAllowed = await enforceRateLimit(
+    supabase,
+    ipBucket,
+    process.env.TURNSTILE_SECRET_KEY ? rlCfg.sharedIpCeiling : rlCfg.maxPerBucket,
+    rlCfg.windowSec
+  );
+
+  if (!phoneAllowed || !ipAllowed) {
+    await logSecurityEvent(supabase, "rate_limited", "warn", "/api/enquiry", ipHash, {
+      phoneBlocked: !phoneAllowed,
+      ipBlocked: !ipAllowed,
+    });
+    return NextResponse.json(
+      { error: "Too many enquiries sent recently. Please wait 10 minutes before trying again." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rlCfg.windowSec) },
+      }
+    );
+  }
+
+  // 7. Idempotency & Duplicate Check
+  const idempotencyKey = sanitizePlainText(String(body.idempotencyKey || ""), 80) || `${ipHash}:${Date.now()}`;
+  const submissionDigest = hashIdentifier(
+    `${digits}|${fullName.toLowerCase()}|${serviceValue}|${message.toLowerCase().slice(0, 120)}`
+  );
+
+  const memCheck = checkMemIdempotencyOrDuplicate(idempotencyKey, submissionDigest);
+  if (memCheck === "idempotent") {
+    return NextResponse.json({
+      ok: true,
+      idempotent: true,
+      message: "Your enquiry has already been received.",
+    });
+  }
+  if (memCheck === "duplicate") {
+    await logSecurityEvent(supabase, "duplicate_submission", "info", "/api/enquiry", ipHash);
+    return NextResponse.json(
+      {
+        error:
+          "A matching enquiry was already submitted recently. Please wait before submitting again.",
+      },
+      { status: 409 }
+    );
+  }
+
+  // 8. Persist safely via SECURITY DEFINER RPC (never open table insert from browser)
+  const { data: rpcResult, error: rpcErr } = await supabase.rpc("submit_public_enquiry", {
+    p_full_name: fullName,
+    p_phone: phone,
+    p_email: email || null,
+    p_service: serviceValue,
+    p_message: message,
+    p_idempotency_key: idempotencyKey,
+    p_submission_digest: submissionDigest,
+    p_policy_version: POLICY_VERSION,
+    p_consent_given: true,
+    p_marketing_consent: body.marketingConsent === true,
+    p_policy_acknowledged: body.policyAcknowledged === true,
+    p_is_under_18: isUnder18,
+    p_guardian_name: isUnder18 ? guardianName : null,
+    p_guardian_relationship: isUnder18 ? guardianRelationship : null,
+    p_guardian_consent: isUnder18 ? guardianConsent : false,
+  });
+
+  if (rpcErr) {
+    return NextResponse.json(
+      { error: "Unable to record your enquiry right now. Please call or WhatsApp +91 94091 61562." },
+      { status: 500 }
+    );
+  }
+
+  if (rpcResult?.duplicate) {
+    return NextResponse.json(
+      { error: "A matching enquiry was already submitted recently." },
+      { status: 409 }
+    );
+  }
+
+  markMemSubmission(idempotencyKey, submissionDigest);
+
+  return NextResponse.json({
+    ok: true,
+    message: "Your enquiry has been received. A counsellor will contact you.",
+  });
+}

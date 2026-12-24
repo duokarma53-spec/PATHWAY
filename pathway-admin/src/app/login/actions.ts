@@ -2,7 +2,32 @@
 
 import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
+import { createHash } from 'node:crypto'
+import { createClient as createServiceClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
+
+async function logFailedLoginAttempt(email: string, attemptCount: number, reason: string) {
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+    if (!url || !serviceKey) return
+    const admin = createServiceClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    })
+    const emailHash = createHash('sha256').update(email.toLowerCase()).digest('hex').slice(0, 24)
+    await admin.from('security_events').insert([
+      {
+        event_type: 'failed_login',
+        severity: attemptCount >= 5 ? 'high' : 'warn',
+        route: '/login',
+        bucket_hash: emailHash,
+        metadata: { attemptCount, reason },
+      },
+    ])
+  } catch {
+    // Non-blocking audit telemetry
+  }
+}
 
 const ALLOWED_OWNER_ROLES = ['Super Admin', 'Admin']
 
@@ -63,6 +88,8 @@ export async function loginOwner(formData: FormData): Promise<LoginResult> {
         maxAge: 900,
         sameSite: 'lax',
       })
+
+      await logFailedLoginAttempt(email, newCount, 'invalid_credentials')
 
       if (lockUntil) {
         return {

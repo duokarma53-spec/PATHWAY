@@ -121,7 +121,7 @@ export function Hero() {
           />
         </div>
         <div className="scrim" />
-        <div className="foot glass lit" ref={footRef}>
+        <div className="foot" ref={footRef}>
           <p>
             Personalized guidance for ambitious students, from choosing a course to securing your
             admission in India or abroad.

@@ -27,12 +27,14 @@ import { useSidebar } from "@/contexts/sidebar-context"
 import { BrandLogo } from "../ui/brand-logo"
 
 const SESSION_DURATION_MS = 5 * 60 * 60 * 1000 // 5 hours
+const IDLE_TIMEOUT_MS = 30 * 60 * 1000 // 30 minutes inactivity timeout
 export const SESSION_START_KEY = "pathway_session_start"
 
 function SecurityReminderBanner({ onLogout }: { onLogout: () => void }) {
   const [visible, setVisible] = useState(false)
   const [dismissed, setDismissed] = useState(false)
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const idleRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => {
     if (typeof window === "undefined") return
@@ -48,17 +50,30 @@ function SecurityReminderBanner({ onLogout }: { onLogout: () => void }) {
 
     if (remaining <= 0) {
       setVisible(true)
-      return
+    } else {
+      timerRef.current = setTimeout(() => {
+        setVisible(true)
+      }, remaining)
     }
 
-    timerRef.current = setTimeout(() => {
-      setVisible(true)
-    }, remaining)
+    const resetIdle = () => {
+      if (idleRef.current) clearTimeout(idleRef.current)
+      idleRef.current = setTimeout(() => {
+        localStorage.removeItem(SESSION_START_KEY)
+        onLogout()
+      }, IDLE_TIMEOUT_MS)
+    }
+
+    const events = ["mousedown", "keydown", "scroll", "touchstart"] as const
+    events.forEach((ev) => window.addEventListener(ev, resetIdle, { passive: true }))
+    resetIdle()
 
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current)
+      if (idleRef.current) clearTimeout(idleRef.current)
+      events.forEach((ev) => window.removeEventListener(ev, resetIdle))
     }
-  }, [])
+  }, [onLogout])
 
   if (!visible || dismissed) return null
 

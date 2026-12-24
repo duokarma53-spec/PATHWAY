@@ -1,5 +1,8 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
+import { openCookieSettingsPanel } from "@/lib/consent-manager";
 
 export function SiteFooter() {
   return (
@@ -16,6 +19,7 @@ export function SiteFooter() {
           <Link href="/study-abroad">Study abroad</Link>
           <Link href="/why-pathway">Why Pathway</Link>
           <Link href="/updates">Updates</Link>
+          <Link href="/privacy-policy">Privacy Policy</Link>
           <a href="#contact">Contact</a>
         </div>
 
@@ -54,7 +58,22 @@ export function SiteFooter() {
         </div>
       </div>
 
-      <p className="end">© 2026 Pathway Education Consultancy</p>
+      <div className="end footer-legal-row">
+        <p>© 2026 Pathway Education Consultancy</p>
+        <div className="footer-legal-links">
+          <Link href="/privacy-policy">Privacy Policy</Link>
+          <span aria-hidden="true">·</span>
+          <Link href="/privacy-policy#rights-request">Data Rights &amp; Consent Withdrawal</Link>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            className="footer-cookie-btn"
+            onClick={openCookieSettingsPanel}
+          >
+            Cookie Settings
+          </button>
+        </div>
+      </div>
     </footer>
   );
 }

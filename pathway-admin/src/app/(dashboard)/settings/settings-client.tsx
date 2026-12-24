@@ -418,6 +418,252 @@ export function SettingsClientView() {
           </form>
         </CardContent>
       </Card>
+
+      <AdminSecurityAndPrivacyPanel />
     </div>
+  )
+}
+
+function AdminSecurityAndPrivacyPanel() {
+  const [mfaFactors, setMfaFactors] = React.useState<{ id: string; friendly_name?: string; status: string }[]>([])
+  const [enrolling, setEnrolling] = React.useState(false)
+  const [qrSvg, setQrSvg] = React.useState<string | null>(null)
+  const [enrollFactorId, setEnrollFactorId] = React.useState<string | null>(null)
+  const [totpCode, setTotpCode] = React.useState("")
+  const [retentionDays, setRetentionDays] = React.useState("180")
+  const [privacyReqs, setPrivacyReqs] = React.useState<
+    { id: string; reference_code: string; request_type: string; full_name: string; status: string; created_at: string }[]
+  >([])
+  const [secEvents, setSecEvents] = React.useState<
+    { id: string; event_type: string; severity: string; route: string; created_at: string }[]
+  >([])
+
+  const loadGovernance = React.useCallback(async () => {
+    const supabase = createClient()
+    const [mfaRes, retRes, reqRes, evRes] = await Promise.all([
+      supabase.auth.mfa.listFactors(),
+      supabase.from("retention_settings").select("enquiry_retention_days").eq("id", "global").maybeSingle(),
+      supabase.from("privacy_requests").select("id, reference_code, request_type, full_name, status, created_at").order("created_at", { ascending: false }).limit(20),
+      supabase.from("security_events").select("id, event_type, severity, route, created_at").order("created_at", { ascending: false }).limit(15),
+    ])
+
+    if (mfaRes.data?.totp) {
+      setMfaFactors(mfaRes.data.totp.map((f) => ({ id: f.id, friendly_name: f.friendly_name, status: f.status })))
+    }
+    if (retRes.data?.enquiry_retention_days) {
+      setRetentionDays(String(retRes.data.enquiry_retention_days))
+    }
+    if (reqRes.data) setPrivacyReqs(reqRes.data)
+    if (evRes.data) setSecEvents(evRes.data)
+  }, [])
+
+  React.useEffect(() => {
+    loadGovernance()
+  }, [loadGovernance])
+
+  const startTotpEnroll = async () => {
+    setEnrolling(true)
+    const supabase = createClient()
+    const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "Pathway Authenticator" })
+    if (error || !data) {
+      toast.error(error?.message || "Unable to start TOTP MFA enrollment")
+      setEnrolling(false)
+      return
+    }
+    setEnrollFactorId(data.id)
+    setQrSvg(data.totp.qr_code)
+    setEnrolling(false)
+  }
+
+  const verifyTotpEnroll = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!enrollFactorId || totpCode.trim().length < 6) return
+    const supabase = createClient()
+    const { data: chData, error: chErr } = await supabase.auth.mfa.challenge({ factorId: enrollFactorId })
+    if (chErr || !chData) {
+      toast.error(chErr?.message || "Challenge failed")
+      return
+    }
+    const { error: verErr } = await supabase.auth.mfa.verify({
+      factorId: enrollFactorId,
+      challengeId: chData.id,
+      code: totpCode.trim(),
+    })
+    if (verErr) {
+      toast.error(verErr.message || "Invalid 6-digit code")
+      return
+    }
+    toast.success("Two-factor authentication enabled")
+    setQrSvg(null)
+    setEnrollFactorId(null)
+    setTotpCode("")
+    await loadGovernance()
+  }
+
+  const saveRetention = async () => {
+    const days = Math.min(1825, Math.max(30, Number(retentionDays) || 180))
+    const supabase = createClient()
+    const { error } = await supabase
+      .from("retention_settings")
+      .upsert({ id: "global", enquiry_retention_days: days, updated_at: new Date().toISOString() })
+    if (error) {
+      toast.error(error.message || "Failed to update retention setting")
+      return
+    }
+    toast.success(`Enquiry retention set to ${days} days`)
+  }
+
+  const runRetentionPurge = async () => {
+    const supabase = createClient()
+    const { data, error } = await supabase.rpc("purge_expired_privacy_data")
+    if (error) {
+      toast.error(error.message || "Retention cleanup failed")
+      return
+    }
+    toast.success(`Cleanup complete: ${JSON.stringify(data)}`)
+    await loadGovernance()
+  }
+
+  const markRequestCompleted = async (id: string) => {
+    const supabase = createClient()
+    const { error } = await supabase
+      .from("privacy_requests")
+      .update({ status: "completed", resolved_at: new Date().toISOString() })
+      .eq("id", id)
+    if (error) {
+      toast.error("Failed to update privacy request")
+      return
+    }
+    setPrivacyReqs((prev) => prev.map((r) => (r.id === id ? { ...r, status: "completed" } : r)))
+    toast.success("Privacy request marked completed")
+  }
+
+  return (
+    <>
+      <Card>
+        <CardHeader className="pb-4 border-b border-[var(--ds-border)]">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-[16px]">Multi-Factor Authentication (TOTP)</CardTitle>
+              <CardDescription>Protect privileged owner accounts with an authenticator app.</CardDescription>
+            </div>
+            <Badge variant="outline">
+              {mfaFactors.some((f) => f.status === "verified") ? "MFA Enabled" : "Not Enrolled"}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="p-6 space-y-4">
+          {mfaFactors.length > 0 && (
+            <div className="text-[13px] text-[var(--ds-text-secondary)]">
+              Active factors:{" "}
+              {mfaFactors.map((f) => `${f.friendly_name || "Authenticator"} (${f.status})`).join(", ")}
+            </div>
+          )}
+
+          {!qrSvg ? (
+            <Button type="button" variant="outline" onClick={startTotpEnroll} disabled={enrolling}>
+              {enrolling ? "Starting..." : "Enroll Authenticator App (TOTP)"}
+            </Button>
+          ) : (
+            <form onSubmit={verifyTotpEnroll} className="space-y-3 max-w-sm">
+              <p className="text-[13px] text-[var(--ds-text-secondary)]">
+                Scan this QR code in Google Authenticator or 1Password, then enter the 6-digit code.
+              </p>
+              <img src={qrSvg} alt="TOTP MFA QR code" className="h-40 w-40 border border-[var(--ds-border)] rounded-[4px] bg-white p-1" />
+              <div className="flex gap-2">
+                <Input
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value)}
+                  placeholder="6-digit code"
+                  maxLength={8}
+                />
+                <Button type="submit">Verify</Button>
+              </div>
+            </form>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-4 border-b border-[var(--ds-border)]">
+          <CardTitle className="text-[16px]">Data Retention &amp; Privacy Requests</CardTitle>
+          <CardDescription>
+            Configure enquiry retention duration, trigger cleanup, and review DPDP rights requests.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-6 space-y-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="ret-days">Enquiry retention (days)</Label>
+              <Input
+                id="ret-days"
+                type="number"
+                min={30}
+                max={1825}
+                value={retentionDays}
+                onChange={(e) => setRetentionDays(e.target.value)}
+                className="w-36"
+              />
+            </div>
+            <Button type="button" variant="outline" onClick={saveRetention}>
+              Save Retention
+            </Button>
+            <Button type="button" variant="outline" onClick={runRetentionPurge}>
+              Run Expired Data Cleanup
+            </Button>
+          </div>
+
+          <div className="pt-2 border-t border-[var(--ds-border)]">
+            <h4 className="text-[14px] font-semibold text-[var(--ds-text)] mb-2">
+              Submitted Privacy &amp; Erasure Requests ({privacyReqs.length})
+            </h4>
+            {privacyReqs.length === 0 ? (
+              <p className="text-[13px] text-[var(--ds-text-secondary)]">No privacy requests recorded.</p>
+            ) : (
+              <div className="space-y-2">
+                {privacyReqs.map((r) => (
+                  <div
+                    key={r.id}
+                    className="flex flex-wrap items-center justify-between gap-2 text-[13px] border border-[var(--ds-border)] rounded-[4px] px-3 py-2"
+                  >
+                    <div>
+                      <strong>{r.reference_code}</strong> · {r.request_type} · {r.full_name}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline">{r.status}</Badge>
+                      {r.status !== "completed" && (
+                        <Button type="button" size="sm" variant="outline" onClick={() => markRequestCompleted(r.id)}>
+                          Mark Completed
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="pt-2 border-t border-[var(--ds-border)]">
+            <h4 className="text-[14px] font-semibold text-[var(--ds-text)] mb-2">
+              Recent Security Events ({secEvents.length})
+            </h4>
+            {secEvents.length === 0 ? (
+              <p className="text-[13px] text-[var(--ds-text-secondary)]">No security events logged yet.</p>
+            ) : (
+              <div className="space-y-1 text-[12px] text-[var(--ds-text-secondary)] tabular-nums">
+                {secEvents.map((ev) => (
+                  <div key={ev.id} className="flex items-center justify-between border-b border-[var(--ds-border)] py-1">
+                    <span>
+                      [{ev.severity}] <strong>{ev.event_type}</strong> on {ev.route}
+                    </span>
+                    <span>{new Date(ev.created_at).toLocaleString("en-IN")}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </>
   )
 }
