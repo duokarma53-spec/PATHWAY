@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { POLICY_LAST_UPDATED, POLICY_SECTIONS, POLICY_VERSION } from "@/lib/policy-content";
 
@@ -27,9 +28,9 @@ export function PrivacyPolicyReaderModal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
       className="policy-modal-backdrop"
       role="dialog"
@@ -87,6 +88,7 @@ export function PrivacyPolicyReaderModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

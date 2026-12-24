@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   OPEN_SETTINGS_EVENT,
@@ -14,23 +14,30 @@ export function CookiePreferencesBar() {
   const [analytics, setAnalytics] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [preferences, setPreferences] = useState(false);
+  const hasSavedRef = useRef(false);
 
   useEffect(() => {
     const existing = readCookiePreferences();
-    let syncVisibility = () => {};
+
+    const syncVisibility = () => {
+      if (hasSavedRef.current || readCookiePreferences()) {
+        hasSavedRef.current = true;
+        window.removeEventListener("scroll", syncVisibility);
+        return;
+      }
+      const hasHomeHero = Boolean(document.querySelector(".hero"));
+      if (!hasHomeHero || window.scrollY > 140) {
+        setVisible(true);
+      } else {
+        setVisible(false);
+      }
+    };
 
     if (!existing) {
-      syncVisibility = () => {
-        const hasHomeHero = Boolean(document.querySelector(".track"));
-        if (!hasHomeHero || window.scrollY > 140) {
-          setVisible(true);
-        } else {
-          setVisible(false);
-        }
-      };
       syncVisibility();
       window.addEventListener("scroll", syncVisibility, { passive: true });
     } else {
+      hasSavedRef.current = true;
       setAnalytics(existing.analytics);
       setMarketing(existing.marketing);
       setPreferences(existing.preferences);
@@ -57,12 +64,14 @@ export function CookiePreferencesBar() {
   if (!visible) return null;
 
   const acceptAll = () => {
+    hasSavedRef.current = true;
     saveCookiePreferences({ analytics: true, marketing: true, preferences: true });
     setCustomizeOpen(false);
     setVisible(false);
   };
 
   const rejectOptional = () => {
+    hasSavedRef.current = true;
     saveCookiePreferences({ analytics: false, marketing: false, preferences: false });
     setAnalytics(false);
     setMarketing(false);
@@ -72,6 +81,7 @@ export function CookiePreferencesBar() {
   };
 
   const saveCustom = () => {
+    hasSavedRef.current = true;
     saveCookiePreferences({ analytics, marketing, preferences });
     setCustomizeOpen(false);
     setVisible(false);

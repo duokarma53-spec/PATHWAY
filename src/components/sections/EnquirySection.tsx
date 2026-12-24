@@ -3,6 +3,18 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  User,
+  Phone,
+  Mail,
+  Briefcase,
+  MessageSquare,
+  MapPin,
+  ChevronRight,
+  ChevronDown,
+  ArrowRight,
+  ExternalLink,
+} from "lucide-react";
+import {
   CONSENT_TEXT_ENQUIRY,
   GUARDIAN_CONSENT_TEXT,
   MARKETING_CONSENT_TEXT,
@@ -11,9 +23,9 @@ import {
 import { PrivacyPolicyReaderModal } from "@/components/ui/PrivacyPolicyReaderModal";
 
 const SERVICE_OPTIONS = [
+  "Overseas education",
   "University selection",
   "Application guidance",
-  "Overseas education",
   "Visa assistance",
   "Pre-departure support",
   "Medical admissions",
@@ -25,6 +37,14 @@ function createIdempotencyKey() {
     return crypto.randomUUID();
   }
   return `enq-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function WhatsAppSolidIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+      <path d="M12.04 2a9.9 9.9 0 0 0-8.49 15l-1.08 3.96 4.06-1.06A9.92 9.92 0 0 0 12.04 22c5.48 0 9.94-4.46 9.94-9.95A9.94 9.94 0 0 0 12.04 2zm5.79 14.12c-.24.68-1.42 1.3-1.97 1.37-.51.07-1.15.1-1.85-.12-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.27-5.06-4.47-.15-.2-1.21-1.61-1.21-3.07 0-1.46.76-2.18 1.03-2.48.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51.25.6.85 2.07.92 2.22.07.15.12.33.02.52-.1.2-.15.32-.3.49-.15.18-.31.39-.44.52-.15.15-.3.31-.13.61.17.3.77 1.27 1.66 2.06 1.14 1.02 2.11 1.34 2.41 1.49.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.74.82 2.04.97.3.15.5.22.57.34.07.12.07.72-.17 1.4z" />
+    </svg>
+  );
 }
 
 export function EnquirySection() {
@@ -87,7 +107,7 @@ export function EnquirySection() {
     }
     const digits = formData.phone.replace(/\D/g, "");
     if (digits.length < 7 || digits.length > 15) {
-      errs.phone = "Please enter a valid phone or WhatsApp number.";
+      errs.phone = "Please enter a valid contact number.";
     }
     if (formData.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
       errs.email = "Please enter a valid email address.";
@@ -101,7 +121,7 @@ export function EnquirySection() {
       }
     }
     if (!formData.privacyConsent) {
-      errs.privacyConsent = "Please read and accept the Privacy Policy to continue.";
+      errs.privacyConsent = "Please read and agree to the Privacy Policy before submitting.";
     }
 
     setFieldErrors(errs);
@@ -183,171 +203,264 @@ export function EnquirySection() {
   };
 
   return (
-    <section id="enquiry" className="aura">
-      <div className="split">
-        <div>
-          <span className="updates-kicker">Direct Counselling</span>
-          <h2>Start a conversation</h2>
-          <p className="lead">
-            Share your contact details and what guidance you need. We collect only minimal details
-            to reply—no documents or identity numbers are required online.
+    <section id="enquiry" className="enquiry-showcase">
+      <div className="enquiry-bg" aria-hidden="true" />
+      <div className="enquiry-wash" aria-hidden="true" />
+
+      <div className="enquiry-container">
+        {/* Left Column — Matches Reference Image 1 */}
+        <div className="enquiry-left">
+          <span className="updates-kicker">DIRECT COUNSELLING</span>
+          <h2 className="enquiry-heading">
+            Your next chapter
+            <br />
+            starts <em className="enquiry-heading-italic">here.</em>
+          </h2>
+          <p className="enquiry-intro">
+            Tell us where you want to go and what you would like to achieve. Our counselling team
+            will help you understand your options and take the next step with confidence.
           </p>
-          <dl className="pw-dl">
-            <div>
-              <dt>Ateka Chunawala</dt>
-              <dd>
-                <a href="tel:+917506284722">+91 75062 84722</a>
-              </dd>
-            </div>
-            <div>
-              <dt>Faizah Kutervaali (WhatsApp)</dt>
-              <dd>
-                <a href="https://wa.me/919409161562" target="_blank" rel="noopener noreferrer">
+
+          <div className="enquiry-cards">
+            <a className="enquiry-contact-card" href="tel:+917506284722">
+              <span className="enq-card-icon outline" aria-hidden="true">
+                <User size={19} strokeWidth={1.7} />
+              </span>
+              <span className="enq-card-body">
+                <strong>Ateka Chunawala</strong>
+                <small>
+                  <Phone size={13} strokeWidth={1.8} aria-hidden="true" />
+                  +91 75062 84722
+                </small>
+              </span>
+              <ChevronRight size={18} className="enq-card-chevron" aria-hidden="true" />
+            </a>
+
+            <a
+              className="enquiry-contact-card"
+              href="https://wa.me/919409161562"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span className="enq-card-icon whatsapp" aria-hidden="true">
+                <WhatsAppSolidIcon />
+              </span>
+              <span className="enq-card-body">
+                <strong>Faizah Kutervadli (WhatsApp)</strong>
+                <small>
+                  <Phone size={13} strokeWidth={1.8} aria-hidden="true" />
                   +91 94091 61562
-                </a>
-              </dd>
-            </div>
+                </small>
+              </span>
+              <ChevronRight size={18} className="enq-card-chevron" aria-hidden="true" />
+            </a>
+          </div>
+
+          <div className="enquiry-office">
+            <MapPin size={20} strokeWidth={1.8} className="enq-office-pin" aria-hidden="true" />
             <div>
-              <dt>Dahod office</dt>
-              <dd>1st Floor, Yusuf Corner, Godi Road, Dahod 389151, Gujarat</dd>
+              <strong>Our Office</strong>
+              <p>1st Floor, Yusuf Corner, Godi Road, Dahod 389151, Gujarat.</p>
             </div>
-          </dl>
+          </div>
         </div>
 
-        <form noValidate id="enquiry-form" className="pw-form" onSubmit={handleSubmit}>
-          <fieldset>
-            <legend>Request a consultation</legend>
+        {/* Right Column — Dark Translucent Liquid-Glass Panel */}
+        <form noValidate id="enquiry-form" className="enquiry-glass-form" onSubmit={handleSubmit}>
+          <div className="enq-panel-accent" aria-hidden="true" />
+          <h3 className="enq-form-title">Request a consultation</h3>
+          <p className="enq-form-subtitle">Share a few details so our team can guide you.</p>
 
-            {/* Honeypot (off-screen trap for automated bots) */}
-            <div aria-hidden="true" style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}>
-              <label htmlFor="enq-website">Website</label>
-              <input
-                id="enq-website"
-                name="website"
-                type="text"
-                tabIndex={-1}
-                autoComplete="off"
-                value={formData.website}
-                onChange={(e) => setFormData({ ...formData, website: e.target.value })}
-              />
+          {/* Honeypot */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              left: "-9999px",
+              width: 1,
+              height: 1,
+              overflow: "hidden",
+            }}
+          >
+            <label htmlFor="enq-website">Website</label>
+            <input
+              id="enq-website"
+              name="website"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              value={formData.website}
+              onChange={(e) => setFormData({ ...formData, website: e.target.value })}
+            />
+          </div>
+
+          <div className="enq-grid">
+            <div className="enq-field">
+              <label htmlFor="enq-fullname">Full name *</label>
+              <div className="enq-input-wrap">
+                <User size={16} strokeWidth={1.7} className="enq-field-icon" aria-hidden="true" />
+                <input
+                  id="enq-fullname"
+                  type="text"
+                  required
+                  maxLength={120}
+                  placeholder="Enter your full name"
+                  value={formData.fullName}
+                  onChange={(e) => {
+                    setFormData({ ...formData, fullName: e.target.value });
+                    if (fieldErrors.fullName) setFieldErrors({ ...fieldErrors, fullName: "" });
+                  }}
+                />
+              </div>
+              {fieldErrors.fullName && (
+                <span className="enq-error-msg">{fieldErrors.fullName}</span>
+              )}
             </div>
 
-            <label>
-              Full name *
-              <input
-                type="text"
-                required
-                maxLength={120}
-                placeholder="Student name"
-                value={formData.fullName}
-                onChange={(e) => {
-                  setFormData({ ...formData, fullName: e.target.value });
-                  if (fieldErrors.fullName) setFieldErrors({ ...fieldErrors, fullName: "" });
-                }}
-              />
-              {fieldErrors.fullName && <span className="field-error">{fieldErrors.fullName}</span>}
-            </label>
+            <div className="enq-field">
+              <label htmlFor="enq-phone">Contact number *</label>
+              <div className="enq-input-wrap">
+                <Phone size={16} strokeWidth={1.7} className="enq-field-icon" aria-hidden="true" />
+                <input
+                  id="enq-phone"
+                  type="tel"
+                  required
+                  maxLength={25}
+                  placeholder="+91 98765 43210"
+                  value={formData.phone}
+                  onChange={(e) => {
+                    setFormData({ ...formData, phone: e.target.value });
+                    if (fieldErrors.phone) setFieldErrors({ ...fieldErrors, phone: "" });
+                  }}
+                />
+              </div>
+              {fieldErrors.phone && <span className="enq-error-msg">{fieldErrors.phone}</span>}
+            </div>
 
-            <label>
-              Contact number *
-              <input
-                type="tel"
-                required
-                maxLength={25}
-                placeholder="+91 98765 43210"
-                value={formData.phone}
-                onChange={(e) => {
-                  setFormData({ ...formData, phone: e.target.value });
-                  if (fieldErrors.phone) setFieldErrors({ ...fieldErrors, phone: "" });
-                }}
-              />
-              {fieldErrors.phone && <span className="field-error">{fieldErrors.phone}</span>}
-            </label>
+            <div className="enq-field">
+              <label htmlFor="enq-email">Email address (optional)</label>
+              <div className="enq-input-wrap">
+                <Mail size={16} strokeWidth={1.7} className="enq-field-icon" aria-hidden="true" />
+                <input
+                  id="enq-email"
+                  type="email"
+                  maxLength={180}
+                  placeholder="you@example.com"
+                  value={formData.email}
+                  onChange={(e) => {
+                    setFormData({ ...formData, email: e.target.value });
+                    if (fieldErrors.email) setFieldErrors({ ...fieldErrors, email: "" });
+                  }}
+                />
+              </div>
+              {fieldErrors.email && <span className="enq-error-msg">{fieldErrors.email}</span>}
+            </div>
 
-            <label>
-              Email address (optional)
-              <input
-                type="email"
-                maxLength={180}
-                placeholder="you@example.com"
-                value={formData.email}
-                onChange={(e) => {
-                  setFormData({ ...formData, email: e.target.value });
-                  if (fieldErrors.email) setFieldErrors({ ...fieldErrors, email: "" });
-                }}
-              />
-              {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
-            </label>
-
-            <label>
-              Interested service *
-              <select
-                value={formData.interestedService}
-                onChange={(e) =>
-                  setFormData({ ...formData, interestedService: e.target.value })
-                }
-              >
-                {SERVICE_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="full">
-              Short enquiry message
-              <textarea
-                rows={3}
-                maxLength={800}
-                placeholder="Share the course, country, or exam question you would like to discuss..."
-                value={formData.message}
-                onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-              />
-            </label>
-
-            {/* Phase 6: Age-aware student protection */}
-            <div className="full consent-block">
-              <span className="consent-subheading">Applicant age confirmation *</span>
-              <div className="age-options">
-                <label className="consent-check-inline">
-                  <input
-                    type="radio"
-                    name="ageGroup"
-                    checked={!formData.isUnder18}
-                    onChange={() =>
-                      setFormData({
-                        ...formData,
-                        isUnder18: false,
-                        guardianConsent: false,
-                        guardianName: "",
-                      })
-                    }
-                  />
-                  <span>I am 18 years or older</span>
-                </label>
-                <label className="consent-check-inline">
-                  <input
-                    type="radio"
-                    name="ageGroup"
-                    checked={formData.isUnder18}
-                    onChange={() => setFormData({ ...formData, isUnder18: true })}
-                  />
-                  <span>Student is under 18 years old</span>
-                </label>
+            <div className="enq-field">
+              <label htmlFor="enq-service">Interested service *</label>
+              <div className="enq-input-wrap">
+                <Briefcase
+                  size={16}
+                  strokeWidth={1.7}
+                  className="enq-field-icon"
+                  aria-hidden="true"
+                />
+                <select
+                  id="enq-service"
+                  value={formData.interestedService}
+                  onChange={(e) =>
+                    setFormData({ ...formData, interestedService: e.target.value })
+                  }
+                >
+                  {SERVICE_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  size={16}
+                  strokeWidth={1.8}
+                  className="enq-select-chevron"
+                  aria-hidden="true"
+                />
               </div>
             </div>
 
-            {formData.isUnder18 && (
-              <div className="full guardian-panel">
-                <p className="guardian-note">
-                  Verifiable parent or legal guardian consent is required before we process enquiries
-                  for students under 18.
-                </p>
-                <div className="guardian-grid">
-                  <label>
-                    Parent / legal guardian name *
+            <div className="enq-field enq-full">
+              <label htmlFor="enq-message">Short enquiry message</label>
+              <div className="enq-input-wrap textarea-wrap">
+                <MessageSquare
+                  size={16}
+                  strokeWidth={1.7}
+                  className="enq-field-icon top"
+                  aria-hidden="true"
+                />
+                <textarea
+                  id="enq-message"
+                  rows={3}
+                  maxLength={800}
+                  placeholder="Share the course, country, or exam question you would like to discuss..."
+                  value={formData.message}
+                  onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Age Confirmation */}
+          <div className="enq-age-section">
+            <div className="enq-age-title">
+              <span className="enq-green-dot" aria-hidden="true" />
+              <span>Applicant age confirmation *</span>
+            </div>
+            <div className="enq-age-radios">
+              <label className="enq-radio-label">
+                <input
+                  type="radio"
+                  name="ageGroup"
+                  checked={!formData.isUnder18}
+                  onChange={() =>
+                    setFormData({
+                      ...formData,
+                      isUnder18: false,
+                      guardianConsent: false,
+                      guardianName: "",
+                    })
+                  }
+                />
+                <span>I am 18 years or older</span>
+              </label>
+              <label className="enq-radio-label">
+                <input
+                  type="radio"
+                  name="ageGroup"
+                  checked={formData.isUnder18}
+                  onChange={() => setFormData({ ...formData, isUnder18: true })}
+                />
+                <span>Student is under 18 years old</span>
+              </label>
+            </div>
+          </div>
+
+          {formData.isUnder18 && (
+            <div className="enq-guardian-box">
+              <p className="enq-guardian-note">
+                Verifiable parent or legal guardian consent is required before we process enquiries
+                for students under 18.
+              </p>
+              <div className="enq-grid">
+                <div className="enq-field">
+                  <label htmlFor="enq-guardian-name">Parent / legal guardian name *</label>
+                  <div className="enq-input-wrap">
+                    <User
+                      size={16}
+                      strokeWidth={1.7}
+                      className="enq-field-icon"
+                      aria-hidden="true"
+                    />
                     <input
+                      id="enq-guardian-name"
                       type="text"
                       maxLength={120}
                       placeholder="Guardian full name"
@@ -358,13 +471,18 @@ export function EnquirySection() {
                           setFieldErrors({ ...fieldErrors, guardianName: "" });
                       }}
                     />
-                    {fieldErrors.guardianName && (
-                      <span className="field-error">{fieldErrors.guardianName}</span>
-                    )}
-                  </label>
-                  <label>
-                    Relationship *
+                  </div>
+                  {fieldErrors.guardianName && (
+                    <span className="enq-error-msg">{fieldErrors.guardianName}</span>
+                  )}
+                </div>
+
+                <div className="enq-field">
+                  <label htmlFor="enq-guardian-rel">Relationship *</label>
+                  <div className="enq-input-wrap">
                     <select
+                      id="enq-guardian-rel"
+                      className="no-left-icon"
                       value={formData.guardianRelationship}
                       onChange={(e) =>
                         setFormData({ ...formData, guardianRelationship: e.target.value })
@@ -373,92 +491,103 @@ export function EnquirySection() {
                       <option value="Parent">Parent</option>
                       <option value="Legal Guardian">Legal Guardian</option>
                     </select>
-                  </label>
+                    <ChevronDown
+                      size={16}
+                      strokeWidth={1.8}
+                      className="enq-select-chevron"
+                      aria-hidden="true"
+                    />
+                  </div>
                 </div>
-                <label className="consent-check-row" style={{ marginTop: "12px" }}>
-                  <input
-                    type="checkbox"
-                    checked={formData.guardianConsent}
-                    onChange={(e) => {
-                      setFormData({ ...formData, guardianConsent: e.target.checked });
-                      if (fieldErrors.guardianConsent)
-                        setFieldErrors({ ...fieldErrors, guardianConsent: "" });
-                    }}
-                  />
-                  <span>{GUARDIAN_CONSENT_TEXT}</span>
-                </label>
-                {fieldErrors.guardianConsent && (
-                  <span className="field-error">{fieldErrors.guardianConsent}</span>
-                )}
-              </div>
-            )}
-
-            {/* Phase 5: Explicit Consent + Read Privacy Policy Trigger + Optional Marketing */}
-            <div className="full consent-block">
-              <div className="policy-action-bar">
-                <button
-                  ref={readPolicyBtnRef}
-                  type="button"
-                  className="read-more-btn"
-                  onClick={() => setPolicyModalOpen(true)}
-                >
-                  Read Privacy Policy
-                </button>
-                {policyAcknowledged && (
-                  <span className="official-badge">Policy summary acknowledged</span>
-                )}
               </div>
 
-              <label className="consent-check-row">
+              <label className="enq-checkbox-row" style={{ marginTop: "12px" }}>
                 <input
                   type="checkbox"
-                  checked={formData.privacyConsent}
+                  checked={formData.guardianConsent}
                   onChange={(e) => {
-                    setFormData({ ...formData, privacyConsent: e.target.checked });
-                    if (fieldErrors.privacyConsent)
-                      setFieldErrors({ ...fieldErrors, privacyConsent: "" });
+                    setFormData({ ...formData, guardianConsent: e.target.checked });
+                    if (fieldErrors.guardianConsent)
+                      setFieldErrors({ ...fieldErrors, guardianConsent: "" });
                   }}
                 />
-                <span>
-                  {CONSENT_TEXT_ENQUIRY}{" "}
-                  <Link href="/privacy-policy" className="policy-inline-link">
-                    Open Privacy Policy
-                  </Link>
-                </span>
+                <span>{GUARDIAN_CONSENT_TEXT}</span>
               </label>
-              {fieldErrors.privacyConsent && (
-                <span className="field-error">{fieldErrors.privacyConsent}</span>
+              {fieldErrors.guardianConsent && (
+                <span className="enq-error-msg">{fieldErrors.guardianConsent}</span>
               )}
+            </div>
+          )}
 
-              <label className="consent-check-row" style={{ marginTop: "10px" }}>
-                <input
-                  type="checkbox"
-                  checked={formData.marketingConsent}
-                  onChange={(e) =>
-                    setFormData({ ...formData, marketingConsent: e.target.checked })
-                  }
-                />
-                <span>{MARKETING_CONSENT_TEXT}</span>
-              </label>
+          {/* Policy Reader & Checkboxes */}
+          <div className="enq-consent-area">
+            <div className="enq-policy-row">
+              <button
+                ref={readPolicyBtnRef}
+                type="button"
+                className="enq-read-policy-btn"
+                onClick={() => setPolicyModalOpen(true)}
+              >
+                <span>Read Privacy Policy</span>
+                <ExternalLink size={14} strokeWidth={1.8} aria-hidden="true" />
+              </button>
+              {policyAcknowledged && (
+                <span className="enq-acknowledged-tag">Policy summary acknowledged</span>
+              )}
             </div>
 
-            {turnstileSiteKey && (
-              <div className="full">
-                <div className="cf-turnstile" data-sitekey={turnstileSiteKey} />
-              </div>
+            <label className="enq-checkbox-row">
+              <input
+                type="checkbox"
+                checked={formData.privacyConsent}
+                onChange={(e) => {
+                  setFormData({ ...formData, privacyConsent: e.target.checked });
+                  if (fieldErrors.privacyConsent)
+                    setFieldErrors({ ...fieldErrors, privacyConsent: "" });
+                }}
+              />
+              <span>
+                {CONSENT_TEXT_ENQUIRY}{" "}
+                <Link href="/privacy-policy" className="enq-green-link">
+                  Open Privacy Policy <ExternalLink size={12} aria-hidden="true" />
+                </Link>
+              </span>
+            </label>
+            {fieldErrors.privacyConsent && (
+              <span className="enq-error-msg">{fieldErrors.privacyConsent}</span>
             )}
 
-            <div className="full actions" style={{ marginTop: "6px" }}>
-              <button type="submit" className="btn main" disabled={submitting || !challengeToken}>
-                {submitting ? "Submitting..." : "Send enquiry"}
-              </button>
+            <label className="enq-checkbox-row" style={{ marginTop: "10px" }}>
+              <input
+                type="checkbox"
+                checked={formData.marketingConsent}
+                onChange={(e) =>
+                  setFormData({ ...formData, marketingConsent: e.target.checked })
+                }
+              />
+              <span>{MARKETING_CONSENT_TEXT}</span>
+            </label>
+          </div>
+
+          {turnstileSiteKey && (
+            <div style={{ marginTop: "14px" }}>
+              <div className="cf-turnstile" data-sitekey={turnstileSiteKey} />
             </div>
-          </fieldset>
+          )}
+
+          <button
+            type="submit"
+            className="enq-submit-btn"
+            disabled={submitting || !challengeToken}
+          >
+            <span>{submitting ? "Submitting..." : "Submit Enquiry"}</span>
+            <ArrowRight size={17} strokeWidth={2} aria-hidden="true" />
+          </button>
 
           {status && (
             <p
               role="status"
-              className={`status ${status.type === "error" ? "status-error" : "status-ok"}`}
+              className={`enq-status-msg ${status.type === "error" ? "is-error" : "is-ok"}`}
             >
               {status.text}
             </p>

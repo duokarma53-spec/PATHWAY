@@ -37,7 +37,7 @@ export function EducationUpdatesSection() {
       : null;
 
   return (
-    <section className="aura" id="news">
+    <section className="band-mist" id="news">
       {structuredData && (
         <script
           type="application/ld+json"

@@ -5,17 +5,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
-  { href: "/", label: "Home", match: (p: string) => p === "/" },
-  { href: "/#services", label: "Services", match: () => false },
-  { href: "/study-abroad", label: "Study abroad", match: (p: string) => p === "/study-abroad" },
-  { href: "/why-pathway", label: "Why Pathway", match: (p: string) => p === "/why-pathway" },
-  { href: "/updates", label: "Updates", match: (p: string) => p === "/updates" || p === "/news" },
-  { href: "#contact", label: "Contact", match: () => false },
-];
+  { href: "/", label: "Home", key: "home" },
+  { href: "/#services", label: "Services", key: "services" },
+  { href: "/study-abroad", label: "Study abroad", key: "study-abroad" },
+  { href: "/why-pathway", label: "Why Pathway", key: "why-pathway" },
+  { href: "/updates", label: "Updates", key: "updates" },
+  { href: "/#enquiry", label: "Contact", key: "contact" },
+] as const;
 
 export function SiteHeader() {
   const pathname = usePathname() || "/";
   const [open, setOpen] = useState(false);
+  const [inContactView, setInContactView] = useState(false);
   const [scrollState, setScrollState] = useState<{ away: boolean; solid: boolean }>({
     away: false,
     solid: false,
@@ -23,24 +24,22 @@ export function SiteHeader() {
 
   useEffect(() => {
     setOpen(false);
+    setInContactView(false);
   }, [pathname]);
 
   useEffect(() => {
     const onScroll = () => {
-      const track = document.querySelector<HTMLElement>(".track");
-      if (!track) {
-        setScrollState({ away: false, solid: window.scrollY > 30 });
-        return;
+      const enquiryEl = document.getElementById("enquiry");
+      if (enquiryEl) {
+        const er = enquiryEl.getBoundingClientRect();
+        setInContactView(er.top <= 180 && er.bottom >= 160);
+      } else {
+        setInContactView(false);
       }
-      const hero = track.querySelector<HTMLElement>(".hero");
-      const H = hero ? hero.clientHeight : window.innerHeight;
-      const r = track.getBoundingClientRect();
-      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const p = still ? 0 : Math.min(1, Math.max(0, -r.top / (r.height - H || 1)));
-      const past = r.bottom <= 90;
+
       setScrollState({
-        solid: past,
-        away: !past && p > 0.12 && !open,
+        away: false,
+        solid: window.scrollY > 40,
       });
     };
 
@@ -52,6 +51,15 @@ export function SiteHeader() {
       window.removeEventListener("resize", onScroll);
     };
   }, [open, pathname]);
+
+  const isLinkActive = (key: (typeof LINKS)[number]["key"]) => {
+    if (pathname === "/" && inContactView) return key === "contact";
+    if (key === "home") return pathname === "/";
+    if (key === "study-abroad") return pathname === "/study-abroad";
+    if (key === "why-pathway") return pathname === "/why-pathway";
+    if (key === "updates") return pathname === "/updates" || pathname === "/news";
+    return false;
+  };
 
   const classes = [
     "pw-header",
@@ -74,12 +82,12 @@ export function SiteHeader() {
 
       <nav className="pw-nav" aria-label="Main">
         {LINKS.map((item) => {
-          const isCurrent = item.match(pathname);
+          const active = isLinkActive(item.key);
           return (
             <Link
               key={item.href}
               href={item.href}
-              aria-current={isCurrent ? "page" : undefined}
+              aria-current={active ? "page" : undefined}
               onClick={() => setOpen(false)}
             >
               {item.label}
