@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
-import { loginOwner } from "@/app/login/actions";
 import { PasswordField } from "@/components/auth/password-field";
 
 export function LoginForm() {
@@ -32,12 +31,27 @@ export function LoginForm() {
     }
 
     const formData = new FormData(e.currentTarget);
+    const email = String(formData.get("email") || "");
+    const password = String(formData.get("password") || "");
     setIsSubmitting(true);
 
     try {
-      const result = await loginOwner(formData);
-      if (!result.ok) {
-        setErrorMessage(result.error);
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const contentType = res.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        setErrorMessage("A newer version was deployed. Refreshing the page...");
+        window.location.reload();
+        return;
+      }
+
+      const result = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !result.ok) {
+        setErrorMessage(result.error || "Unable to sign in. Please check your details.");
         setIsSubmitting(false);
         return;
       }

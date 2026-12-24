@@ -50,7 +50,7 @@ export async function updateSession(request: NextRequest) {
     pathname === '/manifest.webmanifest' ||
     Boolean(pathname.match(/\.(svg|png|jpg|jpeg|gif|webp|ico|woff|woff2)$/))
 
-  if (isStaticAsset || pathname === '/auth/callback') {
+  if (isStaticAsset || pathname === '/auth/callback' || pathname === '/api/auth/login') {
     return supabaseResponse
   }
 

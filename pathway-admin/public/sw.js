@@ -1,6 +1,6 @@
 // Pathway Admin CRM Service Worker
 // Bump SW_VERSION whenever caching behavior changes so clients drop stale workers
-const SW_VERSION = 'v2026-12-23-pass-through-auth-fix';
+const SW_VERSION = 'v2026-12-25-api-login-fix';
 
 const CACHE_NAME = `pathway-admin-${SW_VERSION}`;
 
