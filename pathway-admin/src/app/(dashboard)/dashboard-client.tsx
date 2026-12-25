@@ -182,18 +182,18 @@ export function DashboardClientView() {
           .order("scheduled_at", { ascending: true }),
         supabase
           .from("leads")
-          .select("id, full_name, destination, course, created_at, assigned_to, status")
+          .select("id, full_name, destination, course, created_at, assigned_counsellor, status")
           .eq("status", "new")
           .order("created_at", { ascending: false }),
         supabase
           .from("documents")
-          .select("id, file_name, category, status, student_id, created_at, students(first_name, last_name, counsellor_id)")
+          .select("id, file_name, category, status, student_id, created_at, students(first_name, last_name, assigned_counsellor)")
           .eq("pending_local_delete", false)
           .in("status", ["requested", "under_review", "rejected"])
           .order("created_at", { ascending: false }),
         supabase
           .from("payments")
-          .select("id, invoice_ref, service_description, total_amount, paid_amount, status, student_id, students(first_name, last_name, counsellor_id)")
+          .select("id, invoice_ref, service_description, total_amount, paid_amount, status, student_id, students(first_name, last_name, assigned_counsellor)")
           .in("status", ["pending", "partial", "overdue"])
           .order("created_at", { ascending: false }),
       ])
@@ -261,7 +261,7 @@ export function DashboardClientView() {
         course: l.course || "Course TBD",
         createdAt: l.created_at,
         ageLabel: formatAge(l.created_at),
-        assignedTo: l.assigned_to || null,
+        assignedTo: l.assigned_counsellor || null,
         href: `/leads/${l.id}`,
       }))
       setEnquiries(mappedLeads)
@@ -282,7 +282,7 @@ export function DashboardClientView() {
           statusVariant: d.status === "rejected" ? "destructive" : "warning",
           canQuickAction: d.status === "under_review",
           studentId: d.student_id || null,
-          counsellorId: d.students?.counsellor_id || null,
+          counsellorId: d.students?.assigned_counsellor || null,
           href: d.student_id ? `/students/${d.student_id}` : "/students?tab=pending-documents",
         })
       }
@@ -303,7 +303,7 @@ export function DashboardClientView() {
           statusVariant: p.status === "overdue" ? "destructive" : "warning",
           canQuickAction: true,
           studentId: p.student_id || null,
-          counsellorId: p.students?.counsellor_id || null,
+          counsellorId: p.students?.assigned_counsellor || null,
           totalAmount: total,
           href: "/payments",
         })
