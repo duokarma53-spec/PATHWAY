@@ -1,22 +1,28 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
-import { ArrowUpRight, ArrowRight } from "lucide-react";
 import {
   useEducationUpdates,
   formatUpdateDate,
   formatLastUpdated,
+  getCategoryDisplayLabel,
+  getAnnouncementTypeLabel,
 } from "@/lib/education-updates";
+import { EditorialActionLink, EditorialKicker } from "@/components/ui/EditorialPrimitives";
 
 export function EducationUpdatesSection() {
   const { items, lastUpdatedIso, loading, fromCache } = useEducationUpdates();
   const topUpdates = items.slice(0, 4);
   const lastUpdatedLabel = formatLastUpdated(lastUpdatedIso);
 
-  // Choose explicitly featured update if available, otherwise lead with most recent
-  const explicitFeatured = topUpdates.find((item) => item.is_featured);
-  const featuredItem = explicitFeatured ?? topUpdates[0] ?? null;
+  // Choose explicitly featured official/admin update if available, otherwise lead with latest official update
+  const featuredItem =
+    topUpdates.find((item) => item.is_featured && item.source_type === "official") ??
+    topUpdates.find((item) => item.is_featured) ??
+    topUpdates.find((item) => item.source_type === "official") ??
+    topUpdates[0] ??
+    null;
+
   const secondaryItems = featuredItem
     ? topUpdates.filter((item) => item.id !== featuredItem.id)
     : [];
@@ -58,7 +64,7 @@ export function EducationUpdatesSection() {
       <div className="updates-editorial-shell">
         <div className="updates-masthead" data-reveal="">
           <div>
-            <span className="updates-kicker">Exam &amp; Admission Bulletin</span>
+            <EditorialKicker>Exam &amp; Admission Bulletin</EditorialKicker>
             <h2 className="updates-heading">LATEST EDUCATION UPDATES</h2>
           </div>
           <div className="updates-masthead-aside">
@@ -90,19 +96,18 @@ export function EducationUpdatesSection() {
             className={`updates-board ${secondaryItems.length === 0 ? "is-single" : ""}`}
             data-reveal=""
           >
-            {/* Featured Editorial Dispatch */}
+            {/* Featured Editorial Dispatch — unified with /updates visual language */}
             <article className="editorial-featured">
               <div className="editorial-featured-meta">
-                <span className="editorial-featured-flag">
-                  {featuredItem.is_featured ? "Featured Bulletin" : "Latest Dispatch"}
+                <span className="editorial-featured-cat">
+                  {getCategoryDisplayLabel(featuredItem.category)}
                 </span>
                 <span className="editorial-meta-sep" aria-hidden="true">
                   /
                 </span>
-                <span className="editorial-featured-cat">{featuredItem.category}</span>
-                {featuredItem.source_type === "official" && (
-                  <span className="editorial-official-pill">Official</span>
-                )}
+                <span className="editorial-featured-flag">
+                  {getAnnouncementTypeLabel(featuredItem.source_type)}
+                </span>
               </div>
 
               <time className="editorial-featured-date" dateTime={featuredItem.published_at}>
@@ -114,28 +119,29 @@ export function EducationUpdatesSection() {
 
               <div className="editorial-featured-foot">
                 <em className="editorial-source">Source: {featuredItem.source_name}</em>
-                <a
-                  className="editorial-featured-link"
+                <EditorialActionLink
                   href={featuredItem.article_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  variant="inline"
+                  tone="dark"
+                  external
                 >
-                  <span>Read More</span>
-                  <ArrowUpRight size={15} aria-hidden="true" />
-                </a>
+                  Read full update
+                </EditorialActionLink>
               </div>
             </article>
 
-            {/* Secondary Hairline Ledger */}
+            {/* Secondary Hairline Ledger — unified with /updates */}
             {secondaryItems.length > 0 && (
               <div className="editorial-ledger" aria-label="Additional education updates">
                 {secondaryItems.map((item) => (
                   <article key={item.id} className="editorial-row">
                     <div className="editorial-row-meta">
-                      <span className="editorial-row-cat">{item.category}</span>
-                      {item.source_type === "official" && (
-                        <span className="editorial-row-official">Official announcement</span>
-                      )}
+                      <span className="editorial-row-cat">
+                        {getCategoryDisplayLabel(item.category)}
+                      </span>
+                      <span className="editorial-row-official">
+                        {getAnnouncementTypeLabel(item.source_type)}
+                      </span>
                       <time className="editorial-row-date" dateTime={item.published_at}>
                         {formatUpdateDate(item.published_at)}
                       </time>
@@ -146,15 +152,14 @@ export function EducationUpdatesSection() {
 
                     <div className="editorial-row-foot">
                       <em className="editorial-row-source">Source: {item.source_name}</em>
-                      <a
-                        className="editorial-row-link"
+                      <EditorialActionLink
                         href={item.article_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        variant="inline"
+                        tone="light"
+                        external
                       >
-                        <span>Read More</span>
-                        <ArrowUpRight size={14} aria-hidden="true" />
-                      </a>
+                        Read full update
+                      </EditorialActionLink>
                     </div>
                   </article>
                 ))}
@@ -167,10 +172,9 @@ export function EducationUpdatesSection() {
           <span className="updates-archive-note">
             Official notices prioritized across JEE, NEET, CUET, IELTS, and university admissions.
           </span>
-          <Link className="editorial-action" href="/updates">
-            <span>View All Updates</span>
-            <ArrowRight size={15} aria-hidden="true" />
-          </Link>
+          <EditorialActionLink href="/updates" variant="boxed" tone="light">
+            View All Updates
+          </EditorialActionLink>
         </div>
       </div>
     </section>

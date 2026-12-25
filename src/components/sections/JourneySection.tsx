@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import { EditorialKicker } from "@/components/ui/EditorialPrimitives";
 
 const STAGES = [
   {
@@ -130,7 +131,7 @@ export function JourneySection({ bandClass = "" }: JourneySectionProps) {
     >
       <div className="journey-shell">
         <div className="journey-head" data-reveal="">
-          <span className="updates-kicker">How We Work</span>
+          <EditorialKicker>How We Work</EditorialKicker>
           <h2 className="journey-heading">
             Four clear <em>steps forward</em>
           </h2>

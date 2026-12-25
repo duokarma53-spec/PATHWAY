@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { HOME_DESTINATIONS } from "@/lib/destinations-data";
+import { EditorialActionLink, EditorialKicker } from "@/components/ui/EditorialPrimitives";
 
 export function DestinationsSection() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -78,7 +78,7 @@ export function DestinationsSection() {
         {/* Header */}
         <div className="destinations-head" data-reveal="">
           <div>
-            <span className="destinations-kicker">Study Abroad</span>
+            <EditorialKicker tone="dark">Study Abroad</EditorialKicker>
             <h2 className="destinations-heading">
               Where will your <em>next chapter</em> take you?
             </h2>
@@ -186,10 +186,9 @@ export function DestinationsSection() {
 
         {/* Bottom Archive Link */}
         <div className="destinations-footer" data-reveal="">
-          <Link className="destinations-compare-btn" href="/study-abroad">
-            <span>Study abroad</span>
-            <ArrowRight size={15} aria-hidden="true" />
-          </Link>
+          <EditorialActionLink href="/study-abroad" variant="boxed" tone="dark">
+            Study abroad
+          </EditorialActionLink>
         </div>
       </div>
     </section>

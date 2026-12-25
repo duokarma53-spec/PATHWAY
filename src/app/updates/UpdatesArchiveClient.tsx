@@ -1,19 +1,45 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { ArrowRight, ChevronDown, Search, X } from "lucide-react";
 import {
   EDUCATION_CATEGORIES,
+  type PublicEducationUpdate,
   useEducationUpdates,
   formatUpdateDate,
   formatLastUpdated,
+  getCategoryDisplayLabel,
+  getAnnouncementTypeLabel,
 } from "@/lib/education-updates";
 import { CtaBand } from "@/components/sections/CtaBand";
+import { EditorialActionLink, EditorialKicker } from "@/components/ui/EditorialPrimitives";
+
+const PAGE_SIZE = 15;
 
 export function UpdatesArchiveClient() {
   const { items, lastUpdatedIso, loading, fromCache } = useEducationUpdates();
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const [query, setQuery] = useState("");
+  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
+
+  // Reset pagination whenever filters or sort change
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [selectedCategory, sortOrder, query]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const cat of EDUCATION_CATEGORIES) {
+      counts[cat] = 0;
+    }
+    for (const item of items) {
+      if (counts[item.category] !== undefined) {
+        counts[item.category] += 1;
+      }
+    }
+    return counts;
+  }, [items]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -37,6 +63,29 @@ export function UpdatesArchiveClient() {
     });
   }, [items, selectedCategory, sortOrder, query]);
 
+  // Select Featured Official Update on newest-first view without search filtering
+  const featuredItem = useMemo(() => {
+    if (sortOrder !== "newest" || query.trim() !== "" || filtered.length === 0) {
+      return null;
+    }
+    return (
+      filtered.find((item) => item.is_featured && item.source_type === "official") ??
+      filtered.find((item) => item.source_type === "official") ??
+      filtered.find((item) => item.is_featured) ??
+      filtered[0]
+    );
+  }, [filtered, sortOrder, query]);
+
+  const listItems = useMemo(() => {
+    if (!featuredItem) return filtered;
+    return filtered.filter((item) => item.id !== featuredItem.id);
+  }, [filtered, featuredItem]);
+
+  const visibleListItems = useMemo(() => {
+    return listItems.slice(0, visibleCount);
+  }, [listItems, visibleCount]);
+
+  const hasActiveFilters = selectedCategory !== "All" || query.trim() !== "";
   const lastUpdatedLabel = formatLastUpdated(lastUpdatedIso);
 
   const structuredData =
@@ -73,116 +122,269 @@ export function UpdatesArchiveClient() {
         />
       )}
 
-      <section className="aura" style={{ paddingTop: "clamp(130px, 18vh, 200px)" }}>
-        <div className="split">
-          <div>
-            <span className="updates-kicker">Official Notices &amp; Exam Bulletin</span>
-            <h1 style={{ fontSize: "clamp(34px, 4.4vw, 64px)" }}>
-              Latest Education Updates
-            </h1>
-          </div>
-          <div>
-            <p className="lead">
-              Stay informed about important examinations, admissions and opportunities that shape
-              your future.
-            </p>
-            <p className="updates-timestamp" style={{ marginTop: "12px" }}>
-              {lastUpdatedLabel
-                ? `Last updated: ${lastUpdatedLabel}${fromCache ? " (cached)" : ""}`
-                : "Updated automatically every 30 minutes."}
-            </p>
-          </div>
-        </div>
+      <section className="updates-archive-page">
+        <div className="updates-archive-shell">
+          {/* 1. Editorial Page Header */}
+          <header className="updates-archive-masthead">
+            <div>
+              <EditorialKicker>Official Notices &amp; Exam Bulletin</EditorialKicker>
+              <h1 className="updates-archive-h1">Latest Education Updates</h1>
+            </div>
 
-        <div className="archive-controls">
-          <div className="filters" style={{ marginBottom: 0 }}>
-            <button
-              type="button"
-              aria-pressed={selectedCategory === "All"}
-              onClick={() => setSelectedCategory("All")}
-            >
-              All ({items.length})
-            </button>
-            {EDUCATION_CATEGORIES.map((cat) => {
-              const count = items.filter((i) => i.category === cat).length;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  aria-pressed={selectedCategory === cat}
-                  onClick={() => setSelectedCategory(cat)}
-                >
-                  {cat} {count > 0 ? `(${count})` : ""}
-                </button>
-              );
-            })}
+            <div className="updates-archive-masthead-aside">
+              <p className="updates-lead">
+                Stay informed about important examinations, admissions and opportunities that shape
+                your future.
+              </p>
+              <div className="updates-archive-meta-strip">
+                <p className="updates-timestamp">
+                  {lastUpdatedLabel
+                    ? `Last updated: ${lastUpdatedLabel}${fromCache ? " (cached)" : ""}`
+                    : "Updated automatically every 30 minutes."}
+                </p>
+                {!loading && items.length > 0 && (
+                  <span className="updates-count-meta">
+                    {items.length} {items.length === 1 ? "published update" : "published updates"}
+                  </span>
+                )}
+              </div>
+            </div>
+          </header>
+
+          {/* 2 & 3. Search, Sort & Compact Category Filter Strip */}
+          <div className="updates-archive-toolbar" role="region" aria-label="Filter and search updates">
+            <div className="updates-search-sort">
+              <div className="updates-search-wrap">
+                <Search size={16} className="updates-search-icon" aria-hidden="true" />
+                <input
+                  type="search"
+                  aria-label="Search updates"
+                  className="updates-search-input"
+                  placeholder="Search exams, notices, or official sources..."
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+                {query && (
+                  <button
+                    type="button"
+                    className="updates-search-clear"
+                    onClick={() => setQuery("")}
+                    aria-label="Clear search query"
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              <div className="updates-sort-actions">
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    className="updates-reset-btn"
+                    onClick={() => {
+                      setSelectedCategory("All");
+                      setQuery("");
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                )}
+
+                <div className="updates-sort-wrap">
+                  <select
+                    aria-label="Sort chronologically"
+                    className="updates-sort-select"
+                    value={sortOrder}
+                    onChange={(e) => setSortOrder(e.target.value as "newest" | "oldest")}
+                  >
+                    <option value="newest">Newest first</option>
+                    <option value="oldest">Oldest first</option>
+                  </select>
+                  <ChevronDown size={15} className="updates-sort-chevron" aria-hidden="true" />
+                </div>
+              </div>
+            </div>
+
+            <nav className="updates-cat-strip" aria-label="Category filters">
+              <button
+                type="button"
+                className="updates-cat-tab"
+                aria-pressed={selectedCategory === "All"}
+                onClick={() => setSelectedCategory("All")}
+              >
+                <span>All</span>
+                <span className="updates-cat-count">{items.length}</span>
+              </button>
+
+              {EDUCATION_CATEGORIES.map((cat) => {
+                const count = categoryCounts[cat] ?? 0;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    className="updates-cat-tab"
+                    aria-pressed={selectedCategory === cat}
+                    onClick={() => setSelectedCategory(cat)}
+                  >
+                    <span>{getCategoryDisplayLabel(cat)}</span>
+                    {count > 0 && <span className="updates-cat-count">{count}</span>}
+                  </button>
+                );
+              })}
+            </nav>
           </div>
 
-          <div className="archive-inputs">
-            <input
-              type="search"
-              aria-label="Search updates"
-              className="archive-input"
-              placeholder="Search updates..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <select
-              aria-label="Sort chronologically"
-              className="archive-select"
-              value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as "newest" | "oldest")}
-            >
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="news" style={{ marginTop: "24px" }}>
+          {/* 4 & 5. Editorial Content Stream */}
           {loading ? (
-            <div className="update-card" style={{ gridTemplateColumns: "1fr" }}>
-              <p style={{ marginTop: 0 }}>Loading latest education updates...</p>
+            <div className="updates-archive-state" role="status">
+              <p>Loading latest education updates...</p>
             </div>
           ) : filtered.length === 0 ? (
-            <div className="update-card" style={{ gridTemplateColumns: "1fr" }}>
-              <p style={{ marginTop: 0 }}>
+            <div className="updates-archive-state">
+              <p>
                 {items.length === 0
                   ? "No verified announcements are published yet. New official updates sync every 30 minutes."
                   : "No updates match the selected category or search query."}
               </p>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  className="updates-reset-btn is-prominent"
+                  onClick={() => {
+                    setSelectedCategory("All");
+                    setQuery("");
+                  }}
+                >
+                  View all updates
+                </button>
+              )}
             </div>
           ) : (
-            filtered.map((item) => (
-              <article key={item.id} className="update-card lit">
-                <div className="updates-meta-col">
-                  <span className="cat-badge">{item.category}</span>
-                  {item.source_type === "official" && (
-                    <span className="official-badge">Official announcement</span>
+            <div className="updates-archive-body">
+              {/* Featured Official Update */}
+              {featuredItem && (
+                <div className="updates-featured-wrap" aria-labelledby="featured-update-heading">
+                  <div className="updates-section-label">
+                    <h2 id="featured-update-heading">Featured Update</h2>
+                    <span>Latest official announcement</span>
+                  </div>
+
+                  <article className="updates-archive-featured">
+                    <div className="updates-featured-top">
+                      <div className="updates-featured-badges">
+                        <span className="updates-featured-cat">
+                          {getCategoryDisplayLabel(featuredItem.category)}
+                        </span>
+                        <span className="updates-featured-dot" aria-hidden="true" />
+                        <span className="updates-featured-type">
+                          {getAnnouncementTypeLabel(featuredItem.source_type)}
+                        </span>
+                      </div>
+
+                      <time className="updates-featured-date" dateTime={featuredItem.published_at}>
+                        {formatUpdateDate(featuredItem.published_at)}
+                      </time>
+                    </div>
+
+                    <h3 className="updates-featured-title">{featuredItem.headline}</h3>
+                    <p className="updates-featured-desc">{featuredItem.description}</p>
+
+                    <div className="updates-featured-bottom">
+                      <em className="updates-featured-source">
+                        Source: {featuredItem.source_name}
+                      </em>
+                      <EditorialActionLink
+                        href={featuredItem.article_url}
+                        variant="inline"
+                        tone="dark"
+                        external
+                      >
+                        Read full update
+                      </EditorialActionLink>
+                    </div>
+                  </article>
+                </div>
+              )}
+
+              {/* Regular Editorial Article Rows */}
+              {listItems.length > 0 && (
+                <div
+                  className="updates-list-wrap"
+                  aria-labelledby="all-updates-heading"
+                >
+                  <div className="updates-section-label">
+                    <h2 id="all-updates-heading">
+                      {featuredItem ? "All Dispatches" : "Matching Updates"}
+                    </h2>
+                    <span>
+                      Showing {visibleListItems.length} of {listItems.length}
+                    </span>
+                  </div>
+
+                  <div className="updates-ledger">
+                    {visibleListItems.map((item) => (
+                      <article key={item.id} className="updates-ledger-row">
+                        <div className="updates-ledger-left">
+                          <span className="updates-ledger-cat">
+                            {getCategoryDisplayLabel(item.category)}
+                          </span>
+                          <time className="updates-ledger-date" dateTime={item.published_at}>
+                            {formatUpdateDate(item.published_at)}
+                          </time>
+                          <span
+                            className={`updates-ledger-type ${
+                              item.source_type === "official" ? "is-official" : ""
+                            }`}
+                          >
+                            {getAnnouncementTypeLabel(item.source_type)}
+                          </span>
+                        </div>
+
+                        <div className="updates-ledger-center">
+                          <h3 className="updates-ledger-title">
+                            <a
+                              href={item.article_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {item.headline}
+                            </a>
+                          </h3>
+                          <p className="updates-ledger-desc">{item.description}</p>
+                          <em className="updates-ledger-source">Source: {item.source_name}</em>
+                        </div>
+
+                        <div className="updates-ledger-right">
+                          <EditorialActionLink
+                            href={item.article_url}
+                            variant="inline"
+                            tone="light"
+                            external
+                          >
+                            Read full update
+                          </EditorialActionLink>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+
+                  {listItems.length > visibleCount && (
+                    <div className="updates-load-more-row">
+                      <button
+                        type="button"
+                        className="editorial-action"
+                        onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                      >
+                        <span>
+                          Show more updates ({listItems.length - visibleCount} remaining)
+                        </span>
+                        <ArrowRight size={15} aria-hidden="true" />
+                      </button>
+                    </div>
                   )}
-                  <time className="update-date" dateTime={item.published_at}>
-                    {formatUpdateDate(item.published_at)}
-                  </time>
                 </div>
-
-                <div>
-                  <h3>{item.headline}</h3>
-                  <p>{item.description}</p>
-                </div>
-
-                <div className="update-card-right">
-                  <em className="update-source">Source: {item.source_name}</em>
-                  <a
-                    className="read-more-btn"
-                    href={item.article_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Read More
-                  </a>
-                </div>
-              </article>
-            ))
+              )}
+            </div>
           )}
         </div>
       </section>

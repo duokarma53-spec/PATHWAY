@@ -13,19 +13,22 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "primary", size = "md", href, children, ...props }, ref) => {
     const baseStyles =
-      "inline-flex items-center justify-center rounded-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy disabled:pointer-events-none disabled:opacity-50";
+      "inline-flex items-center justify-center rounded-[3px] font-sans font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pathway-green)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50";
 
     const variants = {
-      primary: "bg-navy text-white hover:bg-midnight shadow-md hover:shadow-lg",
-      secondary: "bg-gold text-white hover:bg-gold/90 shadow-md",
-      outline: "border border-navy text-navy hover:bg-navy/5",
-      ghost: "text-navy hover:bg-navy/5",
+      primary:
+        "bg-[var(--pathway-green)] text-[var(--bg-ivory)] border border-[var(--pathway-green)] hover:bg-[var(--court)] hover:border-[var(--court)]",
+      secondary:
+        "bg-[var(--court)] text-[var(--bg-ivory)] border border-[var(--court)] hover:bg-[var(--pathway-green)] hover:border-[var(--pathway-green)]",
+      outline:
+        "border border-[rgba(10,23,16,0.28)] text-[var(--court)] bg-transparent hover:bg-[var(--court)] hover:text-[var(--bg-ivory)] hover:border-[var(--court)]",
+      ghost: "text-[var(--pathway-green)] hover:bg-[var(--pathway-green-soft)]",
     };
 
     const sizes = {
-      sm: "h-9 px-4 text-sm",
-      md: "h-11 px-8 text-base",
-      lg: "h-14 px-10 text-lg",
+      sm: "h-9 px-4 text-xs",
+      md: "h-[46px] px-6 text-sm",
+      lg: "h-12 px-8 text-[15px]",
     };
 
     const classes = cn(baseStyles, variants[variant], sizes[size], className);

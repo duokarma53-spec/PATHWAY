@@ -21,6 +21,7 @@ import {
   POLICY_VERSION,
 } from "@/lib/policy-content";
 import { PrivacyPolicyReaderModal } from "@/components/ui/PrivacyPolicyReaderModal";
+import { EditorialKicker } from "@/components/ui/EditorialPrimitives";
 
 const SERVICE_OPTIONS = [
   "Overseas education",
@@ -210,7 +211,7 @@ export function EnquirySection() {
       <div className="enquiry-container">
         {/* Left Column — Matches Reference Image 1 */}
         <div className="enquiry-left">
-          <span className="updates-kicker">DIRECT COUNSELLING</span>
+          <EditorialKicker tone="dark">DIRECT COUNSELLING</EditorialKicker>
           <h2 className="enquiry-heading">
             Your next chapter
             <br />

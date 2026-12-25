@@ -97,24 +97,66 @@ const EXCLUDED_NOISE_PATTERNS = [
 const EDUCATION_RELEVANCE_REGEX =
   /\b(jee\s*main|jee\s*advanced|neet|cuet|ugc\s*net|ielts|nta|study\s*abroad|student\s*visa|graduate\s*route|study\s*permit|university|admission|admissions|scholarship|scholarships|fellowship|counselling|counseling|admit\s*card|exam|examination|merit\s*list|cutoff|cut-off|syllabus|registration)\b/i;
 
-function decodeXmlEntities(str: string): string {
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  nbsp: " ",
+  ensp: " ",
+  emsp: " ",
+  thinsp: " ",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  rsquo: "\u2019",
+  lsquo: "\u2018",
+  rdquo: "\u201D",
+  ldquo: "\u201C",
+  ndash: "\u2013",
+  mdash: "\u2014",
+  hellip: "\u2026",
+  copy: "\u00A9",
+  reg: "\u00AE",
+  trade: "\u2122",
+  bull: "\u2022",
+  middot: "\u00B7",
+  deg: "\u00B0",
+  euro: "\u20AC",
+  pound: "\u00A3",
+  inr: "\u20B9",
+};
+
+function decodeXmlEntitiesOnce(str: string): string {
   return str
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, num) => String.fromCharCode(Number(num)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+    .replace(/&#(\d+);/g, (_, num) => {
+      const cp = Number(num);
+      return Number.isInteger(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      const cp = parseInt(hex, 16);
+      return Number.isInteger(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
+    })
+    .replace(/&([a-z]+);/gi, (match, name) => {
+      const mapped = NAMED_HTML_ENTITIES[name.toLowerCase()];
+      return mapped !== undefined ? mapped : match;
+    })
+    .replace(/\u00A0/g, " ");
+}
+
+function decodeXmlEntities(str: string): string {
+  let prev = str;
+  for (let i = 0; i < 3; i++) {
+    const next = decodeXmlEntitiesOnce(prev);
+    if (next === prev) break;
+    prev = next;
+  }
+  return prev;
 }
 
 function stripHtml(raw: string): string {
-  const decoded = decodeXmlEntities(raw);
-  return decoded
-    .replace(/<[^>]*>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const pass1 = decodeXmlEntities(raw).replace(/<[^>]*>/g, " ");
+  const pass2 = decodeXmlEntities(pass1).replace(/<[^>]*>/g, " ");
+  return pass2.replace(/\s+/g, " ").trim();
 }
 
 function extractTag(block: string, tagName: string): string {
@@ -276,8 +318,19 @@ export function parseFeedXml(xml: string, feed: FeedSourceConfig): AggregatedNew
     let cleanDesc = rawDesc
       .replace(new RegExp(`^${headline.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`, "i"), "")
       .trim();
-    if (!cleanDesc || cleanDesc.length < 20) {
-      cleanDesc = `Official update from ${parsedSource}. Read the original announcement for dates, eligibility, and instructions.`;
+    const normalizedDescCheck = cleanDesc
+      .toLowerCase()
+      .replace(/^untitled\s+/i, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    const normalizedSourceCheck = parsedSource.toLowerCase().trim();
+    if (
+      !cleanDesc ||
+      cleanDesc.length < 20 ||
+      normalizedDescCheck === normalizedSourceCheck ||
+      normalizedDescCheck.startsWith(`${normalizedSourceCheck} `) && cleanDesc.length <= normalizedSourceCheck.length + 12
+    ) {
+      cleanDesc = `Official announcement from ${parsedSource}. Open the full update for dates, eligibility, and circular instructions.`;
     }
     if (cleanDesc.length > 260) {
       cleanDesc = `${cleanDesc.slice(0, 257).trimEnd()}...`;

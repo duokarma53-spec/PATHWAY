@@ -1,4 +1,5 @@
 import React from "react";
+import { EditorialKicker } from "@/components/ui/EditorialPrimitives";
 
 interface CtaBandProps {
   heading?: string;
@@ -12,7 +13,7 @@ export function CtaBand({
   return (
     <section className={`${bandClass} cta-closing center`}>
       <div className="cta-closing-inner" data-reveal="">
-        <span className="updates-kicker">Speak With Our Team</span>
+        <EditorialKicker>Speak With Our Team</EditorialKicker>
         <h2>{heading}</h2>
         <p className="lead">
           Tell us where you are now and where you want to go — speak one-to-one with a Pathway

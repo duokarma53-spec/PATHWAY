@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { EditorialKicker } from "@/components/ui/EditorialPrimitives";
 
 interface StoryItem {
   id: string;
@@ -77,7 +78,7 @@ export function StudentStoriesSection() {
       <div className="stories-shell">
         <div className="stories-head" data-reveal="">
           <div>
-            <span className="updates-kicker">Student Stories</span>
+            <EditorialKicker>Student Stories</EditorialKicker>
             <h2 className="stories-heading">
               Experiences shared <em>by our students</em>
             </h2>

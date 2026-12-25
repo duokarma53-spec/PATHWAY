@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, Mail } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { sendPasswordResetEmail } from "./actions";
 
@@ -69,22 +69,28 @@ export default function ForgotPasswordPage() {
         <div className="space-y-1.5">
           <label
             htmlFor="reset-email"
-            className="block text-[13px] font-medium text-[#D1D1D6] leading-tight"
+            className="block text-[13px] font-medium text-[#E4E4E7] leading-tight pl-2"
           >
             Email address
           </label>
-          <input
-            id="reset-email"
-            name="email"
-            type="email"
-            required
-            autoFocus
-            autoComplete="email"
-            defaultValue=""
-            disabled={isSubmitting}
-            placeholder="you@pathwayeducation.com"
-            className="auth-input px-3.5"
-          />
+          <div className="relative">
+            <Mail
+              className="absolute left-4 top-1/2 -translate-y-1/2 h-[17px] w-[17px] text-white/75 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              id="reset-email"
+              name="email"
+              type="email"
+              required
+              autoFocus
+              autoComplete="email"
+              defaultValue=""
+              disabled={isSubmitting}
+              placeholder="Enter your email address"
+              className="auth-input auth-input-with-icon"
+            />
+          </div>
         </div>
 
         <button

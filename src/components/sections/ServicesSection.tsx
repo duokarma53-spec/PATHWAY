@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useId, useState } from "react";
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { EditorialActionLink, EditorialKicker } from "@/components/ui/EditorialPrimitives";
 
 const SERVICES = [
   {
@@ -43,7 +42,7 @@ export function ServicesSection() {
         <div className="services-split">
           {/* Left Sticky Editorial Column */}
           <div className="services-aside sticky-col" data-reveal="">
-            <span className="updates-kicker">What We Offer</span>
+            <EditorialKicker>What We Offer</EditorialKicker>
             <h2 className="services-heading">
               Guidance tailored to <em>your ambition</em>
             </h2>
@@ -62,10 +61,9 @@ export function ServicesSection() {
                 </span>
               </div>
 
-              <Link href="/#enquiry" className="editorial-action">
-                <span>Talk to a counsellor</span>
-                <ArrowRight size={15} aria-hidden="true" />
-              </Link>
+              <EditorialActionLink href="/#enquiry" variant="boxed" tone="light">
+                Talk to a counsellor
+              </EditorialActionLink>
             </div>
           </div>
 

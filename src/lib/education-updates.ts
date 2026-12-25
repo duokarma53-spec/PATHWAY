@@ -31,6 +31,18 @@ export interface PublicEducationUpdate {
   expires_at: string | null;
 }
 
+export function getCategoryDisplayLabel(cat: EducationCategory): string {
+  return cat === "CUET UG / PG" ? "CUET / PG" : cat;
+}
+
+export function getAnnouncementTypeLabel(
+  sourceType: PublicEducationUpdate["source_type"]
+): string {
+  if (sourceType === "official") return "Official announcement";
+  if (sourceType === "manual") return "Pathway notice";
+  return "Verified bulletin";
+}
+
 export interface UpdatesFeedState {
   items: PublicEducationUpdate[];
   lastUpdatedIso: string | null;
@@ -38,7 +50,99 @@ export interface UpdatesFeedState {
   fromCache: boolean;
 }
 
-const CACHE_KEY = "pathway_education_updates_cache_v1";
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  nbsp: " ",
+  ensp: " ",
+  emsp: " ",
+  thinsp: " ",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  rsquo: "\u2019",
+  lsquo: "\u2018",
+  rdquo: "\u201D",
+  ldquo: "\u201C",
+  ndash: "\u2013",
+  mdash: "\u2014",
+  hellip: "\u2026",
+  copy: "\u00A9",
+  reg: "\u00AE",
+  trade: "\u2122",
+  bull: "\u2022",
+  middot: "\u00B7",
+  deg: "\u00B0",
+  euro: "\u20AC",
+  pound: "\u00A3",
+  inr: "\u20B9",
+};
+
+function decodeEntitiesOnce(str: string): string {
+  return str
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&#(\d+);/g, (_, num) => {
+      const cp = Number(num);
+      return Number.isInteger(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      const cp = parseInt(hex, 16);
+      return Number.isInteger(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
+    })
+    .replace(/&([a-z]+);/gi, (match, name) => {
+      const mapped = NAMED_HTML_ENTITIES[name.toLowerCase()];
+      return mapped !== undefined ? mapped : match;
+    })
+    .replace(/\u00A0/g, " ");
+}
+
+/**
+ * Safely normalizes news text by decoding XML/HTML entities (including double-encoded
+ * payloads like &amp;nbsp;), stripping HTML markup into plain text, and collapsing whitespace.
+ */
+export function normalizeNewsText(raw: string | null | undefined): string {
+  if (!raw) return "";
+  let text = String(raw);
+  for (let i = 0; i < 3; i++) {
+    const decoded = decodeEntitiesOnce(text).replace(/<[^>]*>/g, " ");
+    if (decoded === text) break;
+    text = decoded;
+  }
+  return text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function normalizeNewsRecord(item: PublicEducationUpdate): PublicEducationUpdate {
+  const headline = normalizeNewsText(item.headline);
+  const source_name = normalizeNewsText(item.source_name) || "Pathway Education Consultancy";
+  let description = normalizeNewsText(item.description);
+
+  const normalizedCheck = description
+    .toLowerCase()
+    .replace(/^untitled\s+/i, "")
+    .trim();
+  const normalizedSource = source_name.toLowerCase().trim();
+
+  if (
+    !description ||
+    description.length < 20 ||
+    normalizedCheck === normalizedSource ||
+    (normalizedCheck.startsWith(`${normalizedSource} `) && description.length <= normalizedSource.length + 12)
+  ) {
+    description =
+      item.source_type === "official"
+        ? `Official announcement from ${source_name}. Open the full update for dates, eligibility, and circular instructions.`
+        : `Education update reported by ${source_name}. Open the full update for details and schedule.`;
+  }
+
+  return {
+    ...item,
+    headline,
+    description,
+    source_name,
+  };
+}
+
+const CACHE_KEY = "pathway_education_updates_cache_v2";
 
 function readCachedUpdates(): { items: PublicEducationUpdate[]; lastUpdatedIso: string | null } | null {
   try {
@@ -47,9 +151,9 @@ function readCachedUpdates(): { items: PublicEducationUpdate[]; lastUpdatedIso: 
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed?.items)) return null;
     const nowMs = Date.now();
-    const active = (parsed.items as PublicEducationUpdate[]).filter(
-      (item) => !item.expires_at || new Date(item.expires_at).getTime() > nowMs
-    );
+    const active = (parsed.items as PublicEducationUpdate[])
+      .filter((item) => !item.expires_at || new Date(item.expires_at).getTime() > nowMs)
+      .map(normalizeNewsRecord);
     return {
       items: active,
       lastUpdatedIso: typeof parsed.lastUpdatedIso === "string" ? parsed.lastUpdatedIso : null,
@@ -118,7 +222,8 @@ async function fetchLiveUpdates(): Promise<{
 
       if (updatesRes.error) throw updatesRes.error;
 
-      const items = (updatesRes.data || []) as PublicEducationUpdate[];
+      const rawItems = (updatesRes.data || []) as PublicEducationUpdate[];
+      const items = rawItems.map(normalizeNewsRecord);
       const lastUpdatedIso =
         syncRes.data?.last_success_at || syncRes.data?.last_synced_at || null;
 

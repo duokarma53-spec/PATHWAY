@@ -1,9 +1,8 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Loader2, Mail } from "lucide-react";
 import { PasswordField } from "@/components/auth/password-field";
 
 export function LoginForm() {
@@ -70,83 +69,73 @@ export function LoginForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+    <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
       {resetStatus === "success" && !errorMessage && (
         <div
           role="status"
-          className="flex items-start gap-2.5 p-3 rounded-[8px] border border-emerald-500/30 bg-emerald-500/10 text-[13px] text-emerald-300 leading-snug"
+          className="flex items-start gap-2.5 p-3 rounded-[12px] border border-emerald-400/35 bg-emerald-950/60 text-[13px] text-emerald-200 leading-snug"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-          <span>Password updated. Log in with your new password.</span>
+          <span>Password updated. Sign in with your new password.</span>
         </div>
       )}
 
       {errorMessage && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 p-3 rounded-[8px] border border-red-500/35 bg-red-500/10 text-[13px] text-red-300 leading-snug"
+          className="flex items-start gap-2.5 p-3 rounded-[12px] border border-red-400/40 bg-red-950/60 text-[13px] text-red-200 leading-snug"
         >
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{errorMessage}</span>
         </div>
       )}
 
-      {/* 3. Email address */}
-      <div className="space-y-1.5">
-        <label
-          htmlFor="email"
-          className="block text-[13px] font-medium text-[#D1D1D6] leading-tight"
-        >
+      <div>
+        <label htmlFor="email" className="sr-only">
           Email address
         </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          required
-          autoFocus
-          autoComplete="email"
-          defaultValue=""
-          disabled={isSubmitting}
-          placeholder="you@pathwayeducation.com"
-          className="auth-input px-3.5"
-        />
+        <div className="relative">
+          <Mail
+            className="absolute left-4 top-1/2 -translate-y-1/2 h-[17px] w-[17px] text-white/75 pointer-events-none"
+            aria-hidden="true"
+          />
+          <input
+            id="email"
+            name="email"
+            type="email"
+            required
+            autoFocus
+            autoComplete="email"
+            defaultValue=""
+            disabled={isSubmitting}
+            placeholder="Enter your email address"
+            className="auth-input auth-input-with-icon"
+          />
+        </div>
       </div>
 
-      {/* 4. Password + eye/eye-off toggle + Caps Lock warning */}
       <PasswordField
         id="password"
         name="password"
         label="Password"
+        srOnlyLabel
         autoComplete="current-password"
-        placeholder="Enter password"
+        placeholder="Enter your password"
         disabled={isSubmitting}
         required
       />
 
-      {/* 5. Forgot password? */}
-      <div className="pt-0.5 pb-1">
-        <Link
-          href="/forgot-password"
-          className="text-[13px] font-medium text-[#D1D1D6] hover:text-white underline-offset-4 hover:underline transition-colors inline-block"
-        >
-          Forgot password?
-        </Link>
-      </div>
-
-      {/* 6. Orange gradient Log in button */}
-      <button
-        type="submit"
-        disabled={isSubmitting}
-        className="auth-submit-btn"
-      >
+      <button type="submit" disabled={isSubmitting} className="auth-submit-btn">
         {isSubmitting ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             <span>Signing in…</span>
           </>
         ) : (
-          <span>Log in</span>
+          <>
+            <span>Sign In</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </>
         )}
       </button>
     </form>

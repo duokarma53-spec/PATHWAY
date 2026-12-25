@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { EditorialActionLink, EditorialKicker } from "@/components/ui/EditorialPrimitives";
 import { Hero } from "@/components/sections/Hero";
 import { UpdatesTicker } from "@/components/sections/UpdatesTicker";
 import { EducationUpdatesSection } from "@/components/sections/EducationUpdatesSection";
@@ -30,20 +31,19 @@ export default function Home() {
         <div className="hero-pullback-space" aria-hidden="true" />
 
         <div className="home-sheet">
-          {/* SECTION 1: Luxury Editorial Introduction — leads smoothly into Latest Education Updates */}
+        {/* SECTION 1: Luxury Editorial Introduction — leads smoothly into Latest Education Updates */}
           <section className="intro-editorial cover-top" aria-label="Consultancy overview">
             <div className="intro-shell">
               <div className="intro-manifesto" data-reveal="">
-                <span className="updates-kicker">Pathway Education Consultancy</span>
+                <EditorialKicker>Pathway Education Consultancy</EditorialKicker>
                 <h2 className="intro-headline">
                   One counsellor, one plan, from your first question to{" "}
                   <em>your first day on campus.</em>
                 </h2>
                 <div className="intro-manifesto-foot">
-                  <Link className="editorial-action" href="/why-pathway">
-                    <span>Why Pathway</span>
-                    <ArrowRight size={15} aria-hidden="true" />
-                  </Link>
+                  <EditorialActionLink href="/why-pathway" variant="boxed" tone="light">
+                    Why Pathway
+                  </EditorialActionLink>
                 </div>
               </div>
 
