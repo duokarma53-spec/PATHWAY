@@ -1,10 +1,9 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { ArrowRight, ChevronDown, Search, X } from "lucide-react";
 import {
   EDUCATION_CATEGORIES,
-  type PublicEducationUpdate,
   useEducationUpdates,
   formatUpdateDate,
   formatLastUpdated,
@@ -21,12 +20,13 @@ export function UpdatesArchiveClient() {
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const [query, setQuery] = useState("");
-  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
+  const [pagination, setPagination] = useState<{ key: string; count: number }>({
+    key: "All|newest|",
+    count: PAGE_SIZE,
+  });
 
-  // Reset pagination whenever filters or sort change
-  useEffect(() => {
-    setVisibleCount(PAGE_SIZE);
-  }, [selectedCategory, sortOrder, query]);
+  const filterKey = `${selectedCategory}|${sortOrder}|${query}`;
+  const visibleCount = pagination.key === filterKey ? pagination.count : PAGE_SIZE;
 
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -373,7 +373,9 @@ export function UpdatesArchiveClient() {
                       <button
                         type="button"
                         className="editorial-action"
-                        onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                        onClick={() =>
+                          setPagination({ key: filterKey, count: visibleCount + PAGE_SIZE })
+                        }
                       >
                         <span>
                           Show more updates ({listItems.length - visibleCount} remaining)
