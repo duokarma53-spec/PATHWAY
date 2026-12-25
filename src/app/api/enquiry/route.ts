@@ -256,6 +256,7 @@ export async function POST(req: NextRequest) {
   });
 
   if (rpcErr) {
+    console.error("[/api/enquiry] submit_public_enquiry RPC error:", rpcErr.code, rpcErr.message);
     return NextResponse.json(
       { error: "Unable to record your enquiry right now. Please call or WhatsApp +91 94091 61562." },
       { status: 500 }

@@ -2091,6 +2091,17 @@ section.enquiry-showcase {
   color: rgba(243, 238, 228, 0.46);
 }
 
+.enq-input-wrap input:-webkit-autofill,
+.enq-input-wrap input:-webkit-autofill:hover,
+.enq-input-wrap input:-webkit-autofill:focus,
+.enq-input-wrap textarea:-webkit-autofill,
+.enq-input-wrap select:-webkit-autofill {
+  -webkit-text-fill-color: #FAF7F1;
+  -webkit-box-shadow: 0 0 0 1000px #15281E inset;
+  caret-color: #FAF7F1;
+  transition: background-color 9999s ease-out 0s;
+}
+
 .enq-input-wrap input:hover,
 .enq-input-wrap select:hover,
 .enq-input-wrap textarea:hover {

@@ -246,9 +246,11 @@ BEGIN
     full_name,
     phone,
     email,
-    destination_country,
-    source,
+    destination,
+    course,
+    lead_source,
     status,
+    message,
     notes,
     consent_given,
     policy_version,
@@ -262,9 +264,11 @@ BEGIN
     left(trim(p_full_name), 120),
     left(trim(p_phone), 25),
     NULLIF(left(trim(COALESCE(p_email, '')), 180), ''),
-    left(trim(COALESCE(p_service, 'Not decided')), 80),
+    left(trim(COALESCE(p_service, 'Not decided yet')), 80),
+    left(trim(COALESCE(p_service, 'Not decided yet')), 80),
     'Website Inquiry',
-    'New Inquiry',
+    'new',
+    NULLIF(left(trim(COALESCE(p_message, '')), 800), ''),
     jsonb_build_object(
       'interested_service', left(trim(COALESCE(p_service, '')), 80),
       'user_message', left(trim(COALESCE(p_message, '')), 800),
@@ -376,8 +380,8 @@ BEGIN
 
   -- Delete expired unconverted website enquiries only when not converted to an enrolled student
   DELETE FROM public.leads
-    WHERE source = 'Website Inquiry'
-      AND status = 'New Inquiry'
+    WHERE lead_source = 'Website Inquiry'
+      AND status IN ('new', 'New Inquiry')
       AND retention_expires_at IS NOT NULL
       AND retention_expires_at < NOW();
   GET DIAGNOSTICS v_leads_deleted = ROW_COUNT;
