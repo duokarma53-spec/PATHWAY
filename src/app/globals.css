@@ -1376,7 +1376,7 @@ footer.pw-footer .end {
     display: none;
   }
   body {
-    padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   }
   .hero .foot {
     flex-direction: column;
@@ -2492,7 +2492,7 @@ section.enquiry-showcase {
   min-width: 0;
 }
 
-@media (min-width: 961px) {
+@media (min-width: 1061px) {
   .footer-col:not(:last-child) {
     border-right: 1px solid rgba(243, 238, 228, 0.11);
     padding-right: 32px;
@@ -2770,17 +2770,64 @@ section.enquiry-showcase {
   section.banner {
     padding: 0;
   }
+  section.banner {
+    min-height: min(640px, 100svh);
+  }
+  .tiles {
+    gap: 14px;
+    margin-top: 28px;
+  }
+  .tiles > * {
+    border-radius: 14px;
+    padding: 22px 20px;
+  }
   section.enquiry-showcase {
     padding: 64px 18px 56px;
+    scroll-margin-top: calc(74px + env(safe-area-inset-top, 0px));
+  }
+  form.enquiry-glass-form {
+    scroll-margin-top: calc(78px + env(safe-area-inset-top, 0px));
   }
   .enq-grid {
     grid-template-columns: 1fr;
   }
   .enquiry-glass-form {
     padding: 22px 18px;
+    background: rgba(11, 25, 17, 0.95);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
   .enquiry-cards {
     max-width: none;
+  }
+  .enq-read-policy-btn {
+    min-height: 44px;
+    height: auto;
+    padding: 10px 16px;
+    font-size: 13.5px;
+  }
+  .enq-radio-label {
+    min-height: 42px;
+    padding: 4px 0;
+    font-size: 14px;
+  }
+  .enq-radio-label input[type="radio"],
+  .enq-checkbox-row input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+  }
+  .enq-checkbox-row {
+    padding: 4px 0;
+    font-size: 12.8px;
+    line-height: 1.5;
+  }
+  .enq-submit-btn {
+    min-height: 50px;
+    font-size: 15px;
+  }
+  .cf-turnstile {
+    max-width: 100%;
+    overflow: hidden;
   }
   .footer-photo-right {
     width: 100%;
@@ -2793,12 +2840,51 @@ section.enquiry-showcase {
   }
   .footer-cols {
     grid-template-columns: 1fr;
-    gap: 28px;
+    gap: 24px;
+  }
+  .footer-col:not(:first-child) {
+    border-top: 1px solid rgba(243, 238, 228, 0.10);
+    padding-top: 22px;
+  }
+  .footer-socials a {
+    width: 42px;
+    height: 42px;
+  }
+  .footer-link-list {
+    gap: 4px;
+  }
+  .footer-link-list a,
+  .footer-link-btn {
+    min-height: 40px;
+    padding: 6px 0;
+    align-items: center;
+    font-size: 14px;
+  }
+  .footer-link-list a svg,
+  .footer-link-btn svg {
+    margin-top: 0;
+  }
+  .footer-touch-row {
+    min-height: 44px;
+    padding: 4px 0;
+    font-size: 14px;
   }
   .footer-bottom-inner {
-    padding: 16px 18px;
+    padding: 18px 18px 20px;
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+@media (max-width: 380px) {
+  .enquiry-contact-card {
+    padding: 13px 14px;
+    gap: 12px;
+  }
+  .enq-age-radios {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
   }
 }
 
@@ -4810,6 +4896,20 @@ section.cta-closing {
   section.cta-closing {
     padding: clamp(48px, 6.5vh, 64px) 18px;
   }
+  .cta-closing .actions {
+    width: 100%;
+    max-width: 340px;
+    margin-inline: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .cta-closing .actions .btn {
+    width: 100%;
+    min-height: 46px;
+    justify-content: center;
+    padding: 12px 20px;
+  }
 }
 
 .cta-closing-inner {
@@ -5921,22 +6021,78 @@ section.privacy-page {
   color: #9e211b;
 }
 
+/* Prevent iOS/iPadOS auto-zoom on form controls across touch viewports (<=768px) */
+@media (max-width: 768px) {
+  .enq-input-wrap input,
+  .enq-input-wrap select,
+  .enq-input-wrap textarea,
+  .privacy-field input,
+  .privacy-field select,
+  .privacy-field textarea,
+  .updates-search-input,
+  .updates-sort-select {
+    font-size: 16px;
+    min-height: 46px;
+  }
+  .enq-input-wrap textarea,
+  .privacy-field textarea {
+    min-height: 98px;
+  }
+}
+
 @media (max-width: 760px) {
   section.privacy-page {
-    padding: 112px 18px 64px;
+    padding: calc(92px + env(safe-area-inset-top, 0px)) 18px 60px;
+  }
+  .privacy-toc-panel {
+    padding: 20px 16px;
   }
   .privacy-toc-grid,
   .privacy-rights-fieldset {
     grid-template-columns: 1fr;
   }
+  .privacy-toc-link {
+    min-height: 44px;
+    padding: 10px 6px;
+  }
+  .privacy-toc-arrow {
+    opacity: 0.62;
+    transform: none;
+  }
   .privacy-section-block {
     padding: 28px 0;
+    scroll-margin-top: calc(82px + env(safe-area-inset-top, 0px));
   }
   .privacy-prose p {
     font-size: 15.5px;
     line-height: 1.7;
   }
+  .privacy-rights-form {
+    padding: 22px 16px;
+  }
   .privacy-submit-btn {
+    width: 100%;
+    min-height: 48px;
+  }
+  .policy-modal-backdrop {
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .policy-modal-panel {
+    max-height: min(88dvh, 100%);
+    border-radius: 12px;
+  }
+  .policy-modal-header {
+    padding: 14px 16px;
+    align-items: flex-start;
+  }
+  .policy-modal-body {
+    padding: 16px;
+  }
+  .policy-modal-footer {
+    padding: 14px 16px;
+    gap: 10px;
+  }
+  .policy-modal-footer > div {
     width: 100%;
   }
 }
