@@ -4,7 +4,7 @@ import {
   type EducationCategory,
   type SourceType,
   type VerificationStatus,
-} from "./constants";
+} from "./constants.ts";
 
 export { EDUCATION_CATEGORIES, type EducationCategory, type SourceType, type VerificationStatus };
 
