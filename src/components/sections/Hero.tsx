@@ -72,9 +72,11 @@ export function Hero() {
       H = hero.clientHeight;
       phone = W < 760;
 
-      const size = phone ? Math.min(W * 0.104, 56) : Math.min(W * 0.072, H * 0.13, 144);
+      const size = phone
+        ? Math.min(W * 0.102, H * 0.068, 52)
+        : Math.min(W * 0.072, H * 0.13, 144);
       title.style.fontSize = `${size}px`;
-      const top = phone ? 106 : Math.max(100, H * 0.12);
+      const top = phone ? Math.max(86, H * 0.12) : Math.max(100, H * 0.12);
       title.style.top = `${top}px`;
 
       const tips = top + size * 2.04 - size * (phone ? 0.14 : 0.48);

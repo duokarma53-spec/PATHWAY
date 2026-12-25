@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ArrowRight } from "lucide-react";
 
 const LINKS = [
   { href: "/", label: "Home", key: "home" },
@@ -15,17 +16,35 @@ const LINKS = [
 
 export function SiteHeader() {
   const pathname = usePathname() || "/";
-  const [open, setOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const [openForPath, setOpenForPath] = useState<string | null>(null);
   const [inContactView, setInContactView] = useState(false);
   const [scrollState, setScrollState] = useState<{ away: boolean; solid: boolean }>({
     away: false,
     solid: false,
   });
 
+  const open = openForPath === pathname;
+  const closeMenu = () => setOpenForPath(null);
+  const toggleMenu = () => setOpenForPath((prev) => (prev === pathname ? null : pathname));
+
   useEffect(() => {
-    setOpen(false);
-    setInContactView(false);
-  }, [pathname]);
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeMenu();
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        closeMenu();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onPointerDown);
+    };
+  }, [open]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -76,7 +95,7 @@ export function SiteHeader() {
     .join(" ");
 
   return (
-    <header className={classes}>
+    <header ref={headerRef} className={classes}>
       <Link className="brand" href="/">
         <img
           src="/images/logo-sm.webp"
@@ -99,24 +118,34 @@ export function SiteHeader() {
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              onClick={() => setOpen(false)}
+              onClick={closeMenu}
             >
               {item.label}
             </Link>
           );
         })}
+
+        <Link
+          href="/#enquiry"
+          className="nav-mobile-cta"
+          onClick={closeMenu}
+        >
+          <span>Talk to a counsellor</span>
+          <ArrowRight size={15} aria-hidden="true" />
+        </Link>
       </nav>
 
-      <Link className="talk" href="/#enquiry" onClick={() => setOpen(false)}>
+      <Link className="talk" href="/#enquiry" onClick={closeMenu}>
         Talk to a counsellor
       </Link>
       <button
         type="button"
         className="menu"
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        aria-label={open ? "Close navigation menu" : "Open navigation menu"}
+        onClick={toggleMenu}
       >
-        Menu
+        {open ? "Close" : "Menu"}
       </button>
     </header>
   );
