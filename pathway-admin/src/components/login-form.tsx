@@ -69,7 +69,7 @@ export function LoginForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
+    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
       {resetStatus === "success" && !errorMessage && (
         <div
           role="status"

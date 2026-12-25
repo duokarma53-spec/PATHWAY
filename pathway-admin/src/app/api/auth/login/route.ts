@@ -108,12 +108,12 @@ export async function POST(req: NextRequest) {
 
     if (error || !data.user) {
       const newCount = (failData.count || 0) + 1;
-      const lockUntil = newCount >= 5 ? Date.now() + 10 * 60 * 1000 : undefined;
+      const lockUntil = newCount >= 5 ? Date.now() + 5 * 60 * 1000 : undefined;
 
       await logFailedLoginAttempt(email, newCount, "invalid_credentials");
 
       const msg = lockUntil
-        ? "Too many failed attempts. Wait 10 minutes before retrying."
+        ? "Too many failed attempts. Wait 5 minutes before retrying."
         : (error?.message || "").toLowerCase().includes("invalid")
           ? "Incorrect email address or password."
           : error?.message || "Unable to sign in. Please check your details.";
@@ -125,7 +125,7 @@ export async function POST(req: NextRequest) {
       errRes.cookies.set("sec_login_tracker", JSON.stringify({ count: newCount, lockUntil }), {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
-        maxAge: 900,
+        maxAge: 300,
         sameSite: "lax",
         path: "/",
       });
