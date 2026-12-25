@@ -16,9 +16,8 @@ export const HOME_DESTINATIONS: DestinationItem[] = [
     image: "/images/dest-uk.webp",
     imageAlt: "Historic stone university quadrangle in the United Kingdom",
     text: "Degrees across England, Scotland, Wales and Northern Ireland. Check current post-study work rules against official guidance before applying.",
-    coursesPlaceholder:
-      "[Placeholder: Add popular UK courses — e.g., Business, Engineering, Healthcare, Computing]",
-    intakesPlaceholder: "[Placeholder: Add verified UK intake months & deadlines]",
+    coursesPlaceholder: "Undergraduate and postgraduate degrees shortlisted by academic fit and budget",
+    intakesPlaceholder: "Timelines and post-study rules verified against official UK guidance",
     featured: true,
   },
   {
@@ -27,8 +26,8 @@ export const HOME_DESTINATIONS: DestinationItem[] = [
     image: "/images/dest-canada.webp",
     imageAlt: "Canadian university campus courtyard with stone buildings and autumn trees",
     text: "Universities and colleges across Canadian provinces, where early shortlisting helps plan around study-permit documentation.",
-    coursesPlaceholder: "[Placeholder: Add popular Canada courses & diploma pathways]",
-    intakesPlaceholder: "[Placeholder: Add verified Canada intake months & deadlines]",
+    coursesPlaceholder: "University degrees and college pathways aligned to your career goal",
+    intakesPlaceholder: "Planned early around yearly study-permit caps and application windows",
   },
   {
     num: "03",
@@ -36,8 +35,8 @@ export const HOME_DESTINATIONS: DestinationItem[] = [
     image: "/images/dest-usa.webp",
     imageAlt: "American university campus walkway and brick academic buildings",
     text: "Wide selection of undergraduate and postgraduate degrees with flexible major structures and research pathways.",
-    coursesPlaceholder: "[Placeholder: Add popular US majors & STEM / business programs]",
-    intakesPlaceholder: "[Placeholder: Add verified US intake months & deadlines]",
+    coursesPlaceholder: "Flexible undergraduate majors and specialized postgraduate programs",
+    intakesPlaceholder: "Mapped to institutional admission deadlines and testing schedules",
   },
   {
     num: "04",
@@ -45,7 +44,7 @@ export const HOME_DESTINATIONS: DestinationItem[] = [
     image: "/images/dest-australia.webp",
     imageAlt: "Australian university campus grounds under clear daylight",
     text: "Recognized universities across major Australian cities with structured entry criteria and clear documentation timelines.",
-    coursesPlaceholder: "[Placeholder: Add popular Australia courses & allied health fields]",
-    intakesPlaceholder: "[Placeholder: Add verified Australia intake months & deadlines]",
+    coursesPlaceholder: "Courses matched across major cities with transparent entry requirements",
+    intakesPlaceholder: "Intakes typically begin early and mid year depending on the university",
   },
 ];

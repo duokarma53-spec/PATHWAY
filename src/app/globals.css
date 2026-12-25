@@ -3993,10 +3993,22 @@ section.journey-editorial {
 
 @media (max-width: 760px) {
   section.journey-editorial {
-    padding: clamp(48px, 6.5vh, 64px) 18px;
+    padding: clamp(44px, 6vh, 58px) 18px;
+  }
+  .journey-head {
+    text-align: left;
+    margin: 0 0 32px;
+  }
+  .journey-heading {
+    font-size: clamp(28px, 7.6vw, 36px);
+  }
+  .journey-lead {
+    margin: 14px 0 0;
   }
   .journey-spine-track {
-    left: 20px;
+    left: 18px;
+    top: 22px;
+    bottom: 22px;
     transform: none;
   }
   .journey-item,
@@ -4004,7 +4016,7 @@ section.journey-editorial {
   .journey-item.is-right {
     width: 100%;
     margin-left: 0;
-    padding: 0 0 28px 58px;
+    padding: 0 0 22px 48px;
     text-align: left;
   }
   .journey-item:last-child {
@@ -4015,19 +4027,24 @@ section.journey-editorial {
     left: 0;
     right: auto;
     top: 14px;
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
+    font-size: 11px;
   }
   .journey-connector,
   .journey-item.is-left .journey-connector,
   .journey-item.is-right .journey-connector {
-    left: -18px;
+    left: -12px;
     right: auto;
-    width: 18px;
-    top: 33px;
+    width: 12px;
+    top: 31px;
   }
   .journey-panel {
-    padding: 20px 18px 22px;
+    padding: 18px 16px 20px;
+  }
+  .journey-stage-title {
+    font-size: clamp(23px, 6vw, 28px);
+    margin-bottom: 8px;
   }
   .journey-item.is-left .journey-stage-desc {
     margin-left: 0;
@@ -4293,10 +4310,15 @@ section.destinations-showcase {
   font-size: 13.5px;
   font-weight: 600;
   color: #FAF7F1;
-  border-bottom: 1px solid rgba(185, 154, 98, 0.65);
   padding-bottom: 3px;
   width: fit-content;
-  transition: color 0.25s ease, border-color 0.25s ease;
+  transition: color 0.25s ease;
+}
+
+.dest-link span {
+  border-bottom: 1px solid rgba(185, 154, 98, 0.65);
+  padding-bottom: 2px;
+  transition: border-color 0.25s ease;
 }
 
 .dest-link svg {
@@ -4306,6 +4328,10 @@ section.destinations-showcase {
 .dest-panel:hover .dest-link,
 .dest-link:hover {
   color: #CBB07A;
+}
+
+.dest-panel:hover .dest-link span,
+.dest-link:hover span {
   border-color: #CBB07A;
 }
 
@@ -4354,17 +4380,57 @@ section.destinations-showcase {
   }
 }
 
+@media (max-width: 1020px) {
+  .dest-link {
+    min-height: 44px;
+    padding: 8px 0;
+  }
+}
+
 @media (max-width: 760px) {
   section.destinations-showcase {
-    padding: clamp(48px, 6.5vh, 64px) 18px;
+    padding: clamp(44px, 6vh, 58px) 18px;
+  }
+  .destinations-head {
+    margin-bottom: 24px;
+    gap: 14px;
+  }
+  .destinations-heading {
+    font-size: clamp(28px, 7.6vw, 36px);
   }
   .dest-secondary-row {
     grid-template-columns: 1fr;
+    gap: 16px;
   }
   .dest-panel.is-featured,
   .dest-panel.is-secondary,
   .dest-panel.is-secondary:last-child {
-    min-height: 440px;
+    min-height: 390px;
+  }
+  .dest-panel-content {
+    padding: 20px 18px;
+    gap: 20px;
+  }
+  .dest-scrim,
+  .dest-scrim.is-featured-scrim {
+    background: linear-gradient(
+      180deg,
+      rgba(10, 23, 16, 0.36) 0%,
+      rgba(10, 23, 16, 0.62) 38%,
+      rgba(10, 23, 16, 0.94) 72%,
+      rgba(10, 23, 16, 0.98) 100%
+    );
+  }
+  .dest-country-title.is-featured-title {
+    font-size: clamp(28px, 7.6vw, 36px);
+  }
+  .dest-meta-ledger,
+  .dest-meta-ledger.is-compact {
+    padding: 12px 14px;
+    gap: 8px;
+  }
+  .destinations-footer {
+    margin-top: 24px;
   }
 }
 
@@ -4667,13 +4733,51 @@ section.stories-editorial {
   .stories-head,
   .stories-board {
     grid-template-columns: 1fr;
-    gap: 28px;
+    gap: 24px;
   }
 }
 
 @media (max-width: 760px) {
   section.stories-editorial {
-    padding: clamp(48px, 6.5vh, 64px) 18px;
+    padding: clamp(44px, 6vh, 58px) 18px;
+  }
+  .stories-head {
+    gap: 14px;
+    padding-bottom: 22px;
+  }
+  .stories-heading {
+    font-size: clamp(28px, 7.6vw, 36px);
+  }
+  .stories-board {
+    margin-top: 24px;
+    gap: 22px;
+  }
+  .story-featured {
+    padding: 24px 18px;
+  }
+  .story-featured-top {
+    margin-bottom: 14px;
+  }
+  .story-quote-mark {
+    font-size: 48px;
+    margin-top: 8px;
+  }
+  .story-featured-quote {
+    font-size: clamp(20px, 5.4vw, 24px);
+    margin-bottom: 20px;
+  }
+  .story-featured-caption {
+    padding-top: 16px;
+  }
+  .story-supporting-item {
+    padding: 20px 0 20px 14px;
+  }
+  .story-supporting-item:hover {
+    padding-left: 16px;
+  }
+  .story-supporting-quote {
+    font-size: clamp(17.5px, 4.6vw, 20px);
+    margin-bottom: 12px;
   }
 }
 

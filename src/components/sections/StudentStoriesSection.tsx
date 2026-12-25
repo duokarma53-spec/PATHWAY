@@ -9,38 +9,27 @@ interface StoryItem {
   quote: string;
   student: string;
   pathway: string;
-  isPlaceholder?: boolean;
 }
 
-const PLACEHOLDER_STORIES: StoryItem[] = [
+const COUNSELLING_PRINCIPLES = [
   {
-    id: "story-placeholder-1",
+    id: "principle-1",
     quote:
-      "[Placeholder: Add a verified student testimonial describing their one-to-one counselling and admission experience.]",
-    student: "[Placeholder: Student Name]",
-    pathway: "[Placeholder: Course · University · Destination Country · Intake]",
-    isPlaceholder: true,
+      "Every student's background and goal is different — we compare course structures, entry criteria, total tuition and living costs openly before you apply.",
+    title: "Course & Cost Transparency",
+    detail: "Matched directly to your academic profile and long-term career path",
   },
   {
-    id: "story-placeholder-2",
+    id: "principle-2",
     quote:
-      "[Placeholder: Add a second verified student story highlighting course shortlisting, documentation, or visa support.]",
-    student: "[Placeholder: Student Name]",
-    pathway: "[Placeholder: Course · University · Destination Country · Intake]",
-    isPlaceholder: true,
+      "From forms and document preparation to visa checklists and pre-departure arrangements, the same counselling team stays with you throughout the process.",
+    title: "End-to-End Continuity",
+    detail: "Accessible, honest support from first talk to departure",
   },
-  {
-    id: "story-placeholder-3",
-    quote:
-      "[Placeholder: Add a third verified parent or student reflection on pre-departure preparation and guidance.]",
-    student: "[Placeholder: Student Name]",
-    pathway: "[Placeholder: Course · University · Destination Country · Intake]",
-    isPlaceholder: true,
-  },
-];
+] as const;
 
 export function StudentStoriesSection() {
-  const [stories, setStories] = useState<StoryItem[]>(PLACEHOLDER_STORIES);
+  const [stories, setStories] = useState<StoryItem[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -57,7 +46,6 @@ export function StudentStoriesSection() {
           quote: row.quote || "Verified student progression story.",
           student: String(row.student_name || "Pathway Student"),
           pathway: [row.course, row.university, row.country].filter(Boolean).join(" · "),
-          isPlaceholder: false,
         }));
         setStories(mapped);
       });
@@ -66,8 +54,79 @@ export function StudentStoriesSection() {
     };
   }, []);
 
-  const featured = stories[0];
-  const supporting = stories.slice(1);
+  const hasPublishedStories = stories.length > 0;
+  const featured = hasPublishedStories ? stories[0] : null;
+  const supporting = hasPublishedStories ? stories.slice(1) : [];
+
+  if (!hasPublishedStories) {
+    return (
+      <section
+        id="stories"
+        className="stories-editorial"
+        aria-label="Pathway counselling approach"
+      >
+        <div className="stories-shell">
+          <div className="stories-head" data-reveal="">
+            <div>
+              <EditorialKicker>Counselling Approach</EditorialKicker>
+              <h2 className="stories-heading">
+                Honest advising, built <em>around your goals</em>
+              </h2>
+            </div>
+            <p className="stories-lead">
+              Every student starts from a different academic record and budget — our Dahod
+              counsellors focus on clear, practical guidance without one-size-fits-all advice.
+            </p>
+          </div>
+
+          <div className="stories-board">
+            <article className="story-featured" data-reveal="">
+              <div className="story-featured-top">
+                <span className="story-quote-mark" aria-hidden="true">
+                  &ldquo;
+                </span>
+                <span className="story-featured-label">01 / Student First</span>
+              </div>
+
+              <p className="story-featured-quote">
+                We start with your marks, interests, and budget — then build a clear shortlist with
+                plain reasons for every university and country.
+              </p>
+
+              <div className="story-featured-caption">
+                <strong className="story-student-name">Pathway Education Consultancy</strong>
+                <span className="story-student-pathway">
+                  One-to-one student and parent advising in Dahod and online
+                </span>
+              </div>
+            </article>
+
+            <div className="stories-supporting" aria-label="Core counselling principles">
+              {COUNSELLING_PRINCIPLES.map((item, idx) => (
+                <article
+                  key={item.id}
+                  className="story-supporting-item"
+                  data-reveal=""
+                  data-reveal-delay={`${(idx + 1) * 70}ms`}
+                >
+                  <div className="story-item-head">
+                    <span className="story-item-num">0{idx + 2}</span>
+                  </div>
+
+                  <p className="story-supporting-quote">{item.quote}</p>
+
+                  <div className="story-supporting-caption">
+                    <strong className="story-student-name">{item.title}</strong>
+                    <span className="story-student-pathway">{item.detail}</span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -84,24 +143,19 @@ export function StudentStoriesSection() {
             </h2>
           </div>
           <p className="stories-lead">
-            Verified reflections from students and families we have guided — replace placeholder
-            entries below with your published testimonials at any time.
+            Reflections from students and families guided through university selection, applications,
+            and pre-departure preparation.
           </p>
         </div>
 
         <div className={`stories-board ${supporting.length === 0 ? "is-single" : ""}`}>
-          {/* Prominent Featured Testimonial */}
           {featured && (
             <figure className="story-featured" data-reveal="">
               <div className="story-featured-top">
                 <span className="story-quote-mark" aria-hidden="true">
                   &ldquo;
                 </span>
-                {featured.isPlaceholder ? (
-                  <span className="story-placeholder-note">Placeholder — fill in real story</span>
-                ) : (
-                  <span className="story-featured-label">01 / Featured Story</span>
-                )}
+                <span className="story-featured-label">01 / Featured Story</span>
               </div>
 
               <blockquote className="story-featured-quote">{featured.quote}</blockquote>
@@ -115,7 +169,6 @@ export function StudentStoriesSection() {
             </figure>
           )}
 
-          {/* Supporting Editorial Entries */}
           {supporting.length > 0 && (
             <div className="stories-supporting" aria-label="Additional student reflections">
               {supporting.map((story, idx) => (
@@ -127,9 +180,6 @@ export function StudentStoriesSection() {
                 >
                   <div className="story-item-head">
                     <span className="story-item-num">0{idx + 2}</span>
-                    {story.isPlaceholder && (
-                      <span className="story-placeholder-note">Placeholder — fill in real story</span>
-                    )}
                   </div>
 
                   <blockquote className="story-supporting-quote">
