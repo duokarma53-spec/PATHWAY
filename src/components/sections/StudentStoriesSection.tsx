@@ -1,10 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Quote } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
-interface StoryCard {
+interface StoryItem {
   id: string;
   quote: string;
   student: string;
@@ -12,7 +11,7 @@ interface StoryCard {
   isPlaceholder?: boolean;
 }
 
-const PLACEHOLDER_STORIES: StoryCard[] = [
+const PLACEHOLDER_STORIES: StoryItem[] = [
   {
     id: "story-placeholder-1",
     quote:
@@ -40,7 +39,7 @@ const PLACEHOLDER_STORIES: StoryCard[] = [
 ];
 
 export function StudentStoriesSection() {
-  const [stories, setStories] = useState<StoryCard[]>(PLACEHOLDER_STORIES);
+  const [stories, setStories] = useState<StoryItem[]>(PLACEHOLDER_STORIES);
 
   useEffect(() => {
     let active = true;
@@ -52,7 +51,7 @@ export function StudentStoriesSection() {
       .limit(3)
       .then(({ data, error }) => {
         if (!active || error || !data || data.length === 0) return;
-        const mapped: StoryCard[] = data.map((row) => ({
+        const mapped: StoryItem[] = data.map((row) => ({
           id: String(row.id),
           quote: row.quote || "Verified student progression story.",
           student: String(row.student_name || "Pathway Student"),
@@ -66,37 +65,87 @@ export function StudentStoriesSection() {
     };
   }, []);
 
-  return (
-    <section id="stories" className="band-mist stories-section">
-      <div className="split stories-header" data-reveal="">
-        <div>
-          <span className="updates-kicker">Student Stories</span>
-          <h2>Experiences shared by our students</h2>
-        </div>
-        <p className="lead">
-          Verified reflections from students and families we have guided — replace placeholder cards
-          below with your published testimonials at any time.
-        </p>
-      </div>
+  const featured = stories[0];
+  const supporting = stories.slice(1);
 
-      <div className="stories-grid">
-        {stories.map((story) => (
-          <article key={story.id} className="story-card lit" data-reveal="">
-            <div className="story-card-top">
-              <span className="story-quote-icon" aria-hidden="true">
-                <Quote size={18} strokeWidth={1.7} />
-              </span>
-              {story.isPlaceholder && (
-                <span className="placeholder-tag">Placeholder — fill in real story</span>
-              )}
+  return (
+    <section
+      id="stories"
+      className="stories-editorial"
+      aria-label="Student stories and testimonials"
+    >
+      <div className="stories-shell">
+        <div className="stories-head" data-reveal="">
+          <div>
+            <span className="updates-kicker">Student Stories</span>
+            <h2 className="stories-heading">
+              Experiences shared <em>by our students</em>
+            </h2>
+          </div>
+          <p className="stories-lead">
+            Verified reflections from students and families we have guided — replace placeholder
+            entries below with your published testimonials at any time.
+          </p>
+        </div>
+
+        <div className={`stories-board ${supporting.length === 0 ? "is-single" : ""}`}>
+          {/* Prominent Featured Testimonial */}
+          {featured && (
+            <figure className="story-featured" data-reveal="">
+              <div className="story-featured-top">
+                <span className="story-quote-mark" aria-hidden="true">
+                  &ldquo;
+                </span>
+                {featured.isPlaceholder ? (
+                  <span className="story-placeholder-note">Placeholder — fill in real story</span>
+                ) : (
+                  <span className="story-featured-label">01 / Featured Story</span>
+                )}
+              </div>
+
+              <blockquote className="story-featured-quote">{featured.quote}</blockquote>
+
+              <figcaption className="story-featured-caption">
+                <strong className="story-student-name">{featured.student}</strong>
+                {featured.pathway && (
+                  <span className="story-student-pathway">{featured.pathway}</span>
+                )}
+              </figcaption>
+            </figure>
+          )}
+
+          {/* Supporting Editorial Entries */}
+          {supporting.length > 0 && (
+            <div className="stories-supporting" aria-label="Additional student reflections">
+              {supporting.map((story, idx) => (
+                <figure
+                  key={story.id}
+                  className="story-supporting-item"
+                  data-reveal=""
+                  data-reveal-delay={`${(idx + 1) * 70}ms`}
+                >
+                  <div className="story-item-head">
+                    <span className="story-item-num">0{idx + 2}</span>
+                    {story.isPlaceholder && (
+                      <span className="story-placeholder-note">Placeholder — fill in real story</span>
+                    )}
+                  </div>
+
+                  <blockquote className="story-supporting-quote">
+                    &ldquo;{story.quote}&rdquo;
+                  </blockquote>
+
+                  <figcaption className="story-supporting-caption">
+                    <strong className="story-student-name">{story.student}</strong>
+                    {story.pathway && (
+                      <span className="story-student-pathway">{story.pathway}</span>
+                    )}
+                  </figcaption>
+                </figure>
+              ))}
             </div>
-            <blockquote className="story-quote">&ldquo;{story.quote}&rdquo;</blockquote>
-            <footer className="story-meta">
-              <strong>{story.student}</strong>
-              <span>{story.pathway}</span>
-            </footer>
-          </article>
-        ))}
+          )}
+        </div>
       </div>
     </section>
   );

@@ -297,13 +297,14 @@ export function EnquirySection() {
           <div className="enq-grid">
             <div className="enq-field">
               <label htmlFor="enq-fullname">Full name *</label>
-              <div className="enq-input-wrap">
+              <div className={`enq-input-wrap ${fieldErrors.fullName ? "is-invalid" : ""}`}>
                 <User size={16} strokeWidth={1.7} className="enq-field-icon" aria-hidden="true" />
                 <input
                   id="enq-fullname"
                   type="text"
                   required
                   maxLength={120}
+                  aria-invalid={Boolean(fieldErrors.fullName)}
                   placeholder="Enter your full name"
                   value={formData.fullName}
                   onChange={(e) => {
@@ -313,19 +314,20 @@ export function EnquirySection() {
                 />
               </div>
               {fieldErrors.fullName && (
-                <span className="enq-error-msg">{fieldErrors.fullName}</span>
+                <span className="enq-error-msg" role="alert">{fieldErrors.fullName}</span>
               )}
             </div>
 
             <div className="enq-field">
               <label htmlFor="enq-phone">Contact number *</label>
-              <div className="enq-input-wrap">
+              <div className={`enq-input-wrap ${fieldErrors.phone ? "is-invalid" : ""}`}>
                 <Phone size={16} strokeWidth={1.7} className="enq-field-icon" aria-hidden="true" />
                 <input
                   id="enq-phone"
                   type="tel"
                   required
                   maxLength={25}
+                  aria-invalid={Boolean(fieldErrors.phone)}
                   placeholder="+91 98765 43210"
                   value={formData.phone}
                   onChange={(e) => {
@@ -334,17 +336,20 @@ export function EnquirySection() {
                   }}
                 />
               </div>
-              {fieldErrors.phone && <span className="enq-error-msg">{fieldErrors.phone}</span>}
+              {fieldErrors.phone && (
+                <span className="enq-error-msg" role="alert">{fieldErrors.phone}</span>
+              )}
             </div>
 
             <div className="enq-field">
               <label htmlFor="enq-email">Email address (optional)</label>
-              <div className="enq-input-wrap">
+              <div className={`enq-input-wrap ${fieldErrors.email ? "is-invalid" : ""}`}>
                 <Mail size={16} strokeWidth={1.7} className="enq-field-icon" aria-hidden="true" />
                 <input
                   id="enq-email"
                   type="email"
                   maxLength={180}
+                  aria-invalid={Boolean(fieldErrors.email)}
                   placeholder="you@example.com"
                   value={formData.email}
                   onChange={(e) => {
@@ -353,7 +358,9 @@ export function EnquirySection() {
                   }}
                 />
               </div>
-              {fieldErrors.email && <span className="enq-error-msg">{fieldErrors.email}</span>}
+              {fieldErrors.email && (
+                <span className="enq-error-msg" role="alert">{fieldErrors.email}</span>
+              )}
             </div>
 
             <div className="enq-field">
@@ -452,7 +459,7 @@ export function EnquirySection() {
               <div className="enq-grid">
                 <div className="enq-field">
                   <label htmlFor="enq-guardian-name">Parent / legal guardian name *</label>
-                  <div className="enq-input-wrap">
+                  <div className={`enq-input-wrap ${fieldErrors.guardianName ? "is-invalid" : ""}`}>
                     <User
                       size={16}
                       strokeWidth={1.7}
@@ -463,6 +470,7 @@ export function EnquirySection() {
                       id="enq-guardian-name"
                       type="text"
                       maxLength={120}
+                      aria-invalid={Boolean(fieldErrors.guardianName)}
                       placeholder="Guardian full name"
                       value={formData.guardianName}
                       onChange={(e) => {
@@ -473,7 +481,7 @@ export function EnquirySection() {
                     />
                   </div>
                   {fieldErrors.guardianName && (
-                    <span className="enq-error-msg">{fieldErrors.guardianName}</span>
+                    <span className="enq-error-msg" role="alert">{fieldErrors.guardianName}</span>
                   )}
                 </div>
 

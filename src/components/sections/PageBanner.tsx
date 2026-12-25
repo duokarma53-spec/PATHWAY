@@ -29,6 +29,7 @@ export function PageBanner({ line1, line2, note, styleVars }: PageBannerProps) {
     let tx = 0;
     let ty = 0;
     let rafId = 0;
+    let inView = true;
     let active = true;
 
     const draw = () => {
@@ -54,21 +55,36 @@ export function PageBanner({ line1, line2, note, styleVars }: PageBannerProps) {
     };
 
     const frame = () => {
-      if (!active) return;
-      tx += (mx - tx) * 0.055;
-      ty += (my - ty) * 0.055;
+      if (!active || !inView) {
+        rafId = 0;
+        return;
+      }
+      tx += (mx - tx) * 0.06;
+      ty += (my - ty) * 0.06;
       draw();
-      rafId = requestAnimationFrame(frame);
-    };
-
-    const onPointerMove = (e: PointerEvent) => {
-      if (e.pointerType === "mouse" && !still) {
-        mx = (e.clientX / window.innerWidth) * 2 - 1;
-        my = (e.clientY / window.innerHeight) * 2 - 1;
+      if (Math.abs(mx - tx) > 0.001 || Math.abs(my - ty) > 0.001) {
+        rafId = requestAnimationFrame(frame);
+      } else {
+        rafId = 0;
       }
     };
 
-    window.addEventListener("pointermove", onPointerMove);
+    const onPointerMove = (e: PointerEvent) => {
+      if (window.innerWidth < 760 || e.pointerType !== "mouse" || still || !inView) return;
+      mx = (e.clientX / window.innerWidth) * 2 - 1;
+      my = (e.clientY / window.innerHeight) * 2 - 1;
+      if (!rafId) rafId = requestAnimationFrame(frame);
+    };
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        inView = entries.some((e) => e.isIntersecting);
+      },
+      { rootMargin: "100px 0px" }
+    );
+
+    io.observe(box);
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("resize", layout);
     layout();
     if (document.fonts && document.fonts.ready) {
@@ -76,11 +92,11 @@ export function PageBanner({ line1, line2, note, styleVars }: PageBannerProps) {
         if (active) layout();
       });
     }
-    if (!still) frame();
 
     return () => {
       active = false;
-      cancelAnimationFrame(rafId);
+      io.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("resize", layout);
     };
@@ -96,8 +112,13 @@ export function PageBanner({ line1, line2, note, styleVars }: PageBannerProps) {
         </h1>
       </div>
       <div className="scene" ref={sceneRef}>
-        <img className="lawn" src="/images/hero-lawn.webp" alt="" />
-        <img className="stone" src="/images/hero-stone.webp" alt="" />
+        <img className="lawn" src="/images/hero-lawn.webp" alt="" decoding="async" />
+        <img
+          className="stone"
+          src="/images/hero-stone.webp"
+          alt="A stone college building with Gothic spires"
+          decoding="async"
+        />
       </div>
       <div className="note glass">{note}</div>
     </section>

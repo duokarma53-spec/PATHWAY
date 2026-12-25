@@ -37,9 +37,14 @@ export function SiteHeader() {
         setInContactView(false);
       }
 
+      const sheetEl = document.querySelector<HTMLElement>(".home-sheet");
+      const solid = sheetEl
+        ? sheetEl.getBoundingClientRect().top <= 160
+        : window.scrollY > 40;
+
       setScrollState({
         away: false,
-        solid: window.scrollY > 40,
+        solid,
       });
     };
 
@@ -73,7 +78,13 @@ export function SiteHeader() {
   return (
     <header className={classes}>
       <Link className="brand" href="/">
-        <img src="/images/logo.png" alt="Pathway Education Consultancy" />
+        <img
+          src="/images/logo-sm.webp"
+          alt="Pathway Education Consultancy"
+          width={52}
+          height={52}
+          decoding="async"
+        />
         <span>
           <b>Pathway</b>
           <small>Education Consultancy</small>

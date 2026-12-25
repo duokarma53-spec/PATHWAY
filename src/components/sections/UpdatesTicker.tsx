@@ -12,8 +12,8 @@ export function UpdatesTicker() {
   const tickerItems = items.slice(0, 8);
 
   return (
-    <div className="ticker" aria-label="Latest education updates ticker">
-      <b style={{ background: "var(--pathway-green)", color: "#fff" }}>Latest updates</b>
+    <div className="ticker ticker-editorial" aria-label="Latest education updates ticker">
+      <b className="ticker-badge">Latest updates</b>
       <div className="run">
         {tickerItems.map((item) => (
           <Link key={`a-${item.id}`} href="/updates">

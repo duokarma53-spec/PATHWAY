@@ -19,6 +19,9 @@ export function ScrollRevealObserver() {
       if (rect.top <= viewportH * 0.95) {
         el.classList.add("is-visible");
       } else {
+        if (el.dataset.revealDelay) {
+          el.style.transitionDelay = el.dataset.revealDelay;
+        }
         el.classList.add("reveal-ready");
       }
     });
@@ -33,7 +36,7 @@ export function ScrollRevealObserver() {
         });
       },
       {
-        rootMargin: "120px 0px 40px 0px",
+        rootMargin: "160px 0px 80px 0px",
         threshold: 0.01,
       }
     );

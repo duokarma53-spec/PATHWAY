@@ -46,7 +46,6 @@ export function SiteFooter() {
     <footer className="pw-footer-dark" id="contact">
       <div className="footer-photo-right" aria-hidden="true" />
       <div className="footer-dark-overlay" aria-hidden="true" />
-      <div className="footer-corner-wave" aria-hidden="true" />
 
       <div className="footer-inner">
         <div className="footer-cols">
@@ -54,7 +53,14 @@ export function SiteFooter() {
           <div className="footer-col footer-brand-col">
             <Link className="footer-brand" href="/">
               <span className="footer-logo-ring">
-                <img src="/images/logo.png" alt="Pathway Education Consultancy" />
+                <img
+                  src="/images/logo-sm.webp"
+                  alt="Pathway Education Consultancy"
+                  width={48}
+                  height={48}
+                  loading="lazy"
+                  decoding="async"
+                />
               </span>
               <span>
                 <b>Pathway</b>
