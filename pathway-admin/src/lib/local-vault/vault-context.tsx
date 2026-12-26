@@ -22,11 +22,13 @@ import {
   buildVaultRelativePath,
   checkVaultPermission,
   computeFileSha256,
+  ensureStudentFolder,
   isLocalVaultSupported,
   moveFileToTrash,
   pickVaultDirectory,
   readFileFromVault,
   readOrInitVaultManifest,
+  resolveUniqueStudentFilePath,
   scanVaultDirectoryStats,
   writeFileToVault,
 } from "./vault-fs";
@@ -34,6 +36,7 @@ import {
 interface SaveLocalDocInput {
   docId?: string;
   studentId: string;
+  studentName?: string;
   documentType: string;
   category: string;
   file: File;
@@ -60,6 +63,7 @@ interface LocalVaultContextValue {
   unlockVault: () => Promise<boolean>;
   disconnectVault: () => Promise<void>;
   refreshStats: () => Promise<VaultStats | null>;
+  ensureStudentFolderInVault: (studentName: string, studentId?: string) => Promise<string | null>;
   saveDocumentToVault: (input: SaveLocalDocInput) => Promise<SaveLocalDocResult>;
   readDocumentFromVault: (relativePath: string) => Promise<File | null>;
   deleteDocumentFromVault: (docId: string, relativePath?: string | null) => Promise<boolean>;
@@ -277,6 +281,19 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
     return refreshStatsWithHandle(handle, vaultMeta);
   }, [handle, status, vaultMeta, refreshStatsWithHandle]);
 
+  const ensureStudentFolderInVault = React.useCallback(
+    async (studentName: string, studentId?: string): Promise<string | null> => {
+      if (!handle || status !== "unlocked" || !studentName.trim()) return null;
+      try {
+        const res = await ensureStudentFolder(handle, studentName, studentId);
+        return res.relativeFolderPath;
+      } catch {
+        return null;
+      }
+    },
+    [handle, status]
+  );
+
   const saveDocumentToVault = React.useCallback(
     async (input: SaveLocalDocInput): Promise<SaveLocalDocResult> => {
       if (!handle || !vaultMeta || status !== "unlocked") {
@@ -285,17 +302,24 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
           docId: input.docId || "",
           relativePath: "",
           sha256: "",
-          error: "Local Vault is not unlocked on this device.",
+          error: "Documents folder is locked. Click Unlock Folder to save files.",
         };
       }
 
       const docId = input.docId || crypto.randomUUID();
-      const relativePath = buildVaultRelativePath(
-        input.studentId,
-        input.category,
-        docId,
-        input.file.name
-      );
+      const relativePath = input.studentName?.trim()
+        ? await resolveUniqueStudentFilePath(
+            handle,
+            input.studentName,
+            input.file.name,
+            input.studentId
+          )
+        : buildVaultRelativePath(
+            input.studentId,
+            input.category,
+            docId,
+            input.file.name
+          );
       const sha256 = await computeFileSha256(input.file);
       const sizeKb = Math.max(1, Math.round(input.file.size / 1024));
       const mimeType = input.file.type || "application/octet-stream";
@@ -407,6 +431,7 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
     unlockVault,
     disconnectVault,
     refreshStats,
+    ensureStudentFolderInVault,
     saveDocumentToVault,
     readDocumentFromVault,
     deleteDocumentFromVault,

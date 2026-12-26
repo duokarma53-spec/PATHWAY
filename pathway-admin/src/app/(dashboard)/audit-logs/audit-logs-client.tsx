@@ -187,7 +187,7 @@ export function AuditLogsClientView() {
           <PwStatCard
             title="Protection"
             value="Append-Only"
-            subtitle="Update & delete blocked by RLS"
+            subtitle="History cannot be altered or deleted"
             icon={ShieldCheck}
           />
           <PwStatCard

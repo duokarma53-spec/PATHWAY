@@ -574,35 +574,6 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
               </div>
             </div>
           )}
-
-          {matchedUniversities.length > 0 && (
-            <div className="py-2">
-              <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#77736C]">
-                <Landmark className="h-3.5 w-3.5 text-[#59AD58]" /> Universities ({matchedUniversities.length})
-              </div>
-              <div className="space-y-1">
-                {matchedUniversities.map((u) => (
-                  <button
-                    key={u.id}
-                    type="button"
-                    onClick={() => handleSelect(`/universities`)}
-                    className="w-full text-left flex items-center justify-between p-2.5 rounded-[12px] hover:bg-white/55 transition-colors group cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#33312E] group-hover:text-[#B45D14] transition-colors flex items-center gap-2">
-                        <span>{u.name}</span>
-                        <span className="text-[10px] text-[#77736C]">#{u.ranking} Global</span>
-                      </div>
-                      <div className="text-xs text-[#77736C] mt-0.5 truncate">
-                        {u.city}, {u.country} • {u.tuitionRange}
-                      </div>
-                    </div>
-                    <ArrowRight className="h-4 w-4 text-[#77736C] group-hover:text-[#E99445] shrink-0" />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </DialogContent>
     </Dialog>

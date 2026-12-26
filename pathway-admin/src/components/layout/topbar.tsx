@@ -33,16 +33,9 @@ const GlobalSearchDialog = dynamic(
 
 const SECONDARY_MODULES = [
   { label: "Counselling Sessions", href: "/appointments" },
-  { label: "Education Updates", href: "/updates" },
-  { label: "Staff & Counsellors", href: "/staff" },
   { label: "Documents Vault", href: "/documents" },
   { label: "Communications", href: "/communications" },
   { label: "Audit Logs", href: "/audit-logs" },
-  { label: "Website Enquiries", href: "/inquiries" },
-  { label: "Consultations", href: "/consultations" },
-  { label: "Services & FAQs", href: "/services" },
-  { label: "Success Stories", href: "/success-stories" },
-  { label: "Blog & Insights", href: "/insights" },
 ]
 
 export function Topbar() {

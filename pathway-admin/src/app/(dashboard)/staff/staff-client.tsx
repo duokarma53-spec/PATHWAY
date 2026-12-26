@@ -229,7 +229,7 @@ export function StaffClientView() {
         <PwEmptyState
           icon={Users}
           title="No profiles recorded yet"
-          description="Registered owner profiles appear here once added via Supabase Authentication."
+          description="Registered team accounts will appear here once created."
         />
       ) : filteredStaff.length === 0 ? (
         <PwEmptyState

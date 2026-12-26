@@ -18,7 +18,7 @@ export default function DashboardLayout({
       <RightSidebarProvider>
         <LocalVaultProvider>
           <DashboardThemeShell>
-            <div className="flex flex-1 flex-col items-center min-h-0 w-full px-3 lg:px-5 pt-2.5 pb-3 gap-2.5 overflow-hidden">
+            <div className="flex flex-1 flex-col items-center min-h-0 w-full px-2 sm:px-3 lg:px-5 pt-2 pb-2.5 sm:pt-2.5 sm:pb-3 gap-2 sm:gap-2.5 overflow-hidden">
               {/* Centered Floating Top Capsule Toolbar */}
               <Topbar />
 
@@ -37,7 +37,7 @@ export default function DashboardLayout({
                     }}
                   />
 
-                  <main className="relative z-[2] flex-1 overflow-y-auto px-5 py-5 lg:px-7 lg:py-6 min-w-0 custom-scrollbar">
+                  <main className="relative z-[2] flex-1 overflow-y-auto px-3.5 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6 min-w-0 custom-scrollbar">
                     <PwaRegister />
                     {children}
                   </main>

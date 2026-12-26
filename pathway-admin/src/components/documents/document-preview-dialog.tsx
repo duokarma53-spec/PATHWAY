@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Download, Lock, HardDrive, FileText, ShieldCheck, AlertTriangle } from "lucide-react";
+import { Download, ExternalLink, Lock, HardDrive, FileText, ShieldCheck, AlertTriangle } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -53,9 +53,9 @@ export function DocumentPreviewDialog({
     <Dialog open={Boolean(doc)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-[780px] bg-[var(--ds-surface)] border border-[var(--ds-border)] text-[var(--ds-text)] rounded-[8px] max-h-[90vh] flex flex-col">
         <DialogHeader>
-          <DialogTitle className="text-base font-bold flex items-center gap-2 pr-6 truncate">
-            <FileText className="h-4 w-4 text-[var(--ds-accent)] shrink-0" />
-            <span className="truncate">{doc.fileName}</span>
+          <DialogTitle className="text-base font-bold flex items-start gap-2 pr-6 min-w-0">
+            <FileText className="h-4 w-4 text-[var(--ds-accent)] shrink-0 mt-0.5" />
+            <span className="break-words [overflow-wrap:anywhere] min-w-0">{doc.fileName}</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-[var(--ds-text-secondary)] flex flex-wrap items-center gap-2">
             <span>{doc.studentName}</span>
@@ -134,18 +134,27 @@ export function DocumentPreviewDialog({
         <DialogFooter className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2">
           <div className="flex items-center gap-1.5 text-[11px] text-[var(--ds-text-secondary)]">
             <HardDrive className="h-3.5 w-3.5 text-[var(--ds-accent)]" />
-            <span>{doc.vaultLabel ? `Vault: ${doc.vaultLabel}` : "Metadata synced via Supabase"}</span>
+            <span>{doc.vaultLabel ? `Folder: ${doc.vaultLabel}` : "Document details saved"}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="ghost" onClick={onClose} className="text-xs text-[var(--ds-text-secondary)]">
               Close
             </Button>
+            {canAccessLocalFile && objectUrl && (
+              <Button
+                variant="outline"
+                onClick={() => window.open(objectUrl, "_blank", "noopener,noreferrer")}
+                className="text-xs font-semibold rounded-[8px]"
+              >
+                <ExternalLink className="h-3.5 w-3.5 mr-1.5" /> Open in New Tab
+              </Button>
+            )}
             {canAccessLocalFile && previewFile && onDownloadLocal && (
               <Button
                 onClick={onDownloadLocal}
                 className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white text-xs font-semibold rounded-[8px]"
               >
-                <Download className="h-3.5 w-3.5 mr-1.5" /> Save / Open File
+                <Download className="h-3.5 w-3.5 mr-1.5" /> Save / Download
               </Button>
             )}
           </div>

@@ -211,7 +211,7 @@ export function CRMQuickActions({
         if (error) throw error
         invalidateCachePrefix("leads:")
         invalidateCachePrefix("today:")
-        toast.success("Lead saved to Supabase")
+        toast.success("Enquiry saved")
       } else if (activeModal === "application") {
         const appRef = `APP-${Date.now().toString().slice(-6)}`
         const { error } = await supabase.from("applications").insert([
@@ -227,7 +227,7 @@ export function CRMQuickActions({
         if (error) throw error
         invalidateCachePrefix("applications:")
         invalidateCachePrefix("today:")
-        toast.success(`Application ${appRef} created in Supabase`)
+        toast.success(`Application ${appRef} created`)
       } else if (activeModal === "task") {
         const dueIso = combineIstDateTimeToIso(
           formData.taskDueDate || toIstDateKey(new Date()),
@@ -250,7 +250,7 @@ export function CRMQuickActions({
         if (error) throw error
         invalidateCachePrefix("tasks:")
         invalidateCachePrefix("today:")
-        toast.success("Task scheduled in Supabase")
+        toast.success("Follow-up scheduled")
       }
 
       setDirty(false)
@@ -528,7 +528,7 @@ export function CRMQuickActions({
                 onChange={(e) => updateField("appStudentId", e.target.value)}
               >
                 {students.length === 0 ? (
-                  <option value="">No students in Supabase yet</option>
+                  <option value="">No students added yet</option>
                 ) : (
                   students.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -552,7 +552,7 @@ export function CRMQuickActions({
                 onChange={(e) => updateField("appUniId", e.target.value)}
               >
                 {universities.length === 0 ? (
-                  <option value="">No universities in Supabase yet</option>
+                  <option value="">No universities available</option>
                 ) : (
                   universities.map((u) => (
                     <option key={u.id} value={u.id}>

@@ -705,6 +705,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
       const res = await saveDocumentToVault({
         docId: fulfillingDoc?.id,
         studentId,
+        studentName: student?.name,
         documentType: docTitle.trim() || docCategory,
         category: categoryDb,
         file: selectedFile,
@@ -717,20 +718,48 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
         return
       }
 
+      const savedFileRef = selectedFile
       await recalculateStudentDocumentProgress(studentId)
       await logDocumentAudit("document_uploaded_local", res.docId, profile.name, {
-        fileName: selectedFile.name,
+        fileName: savedFileRef.name,
       })
       pwToast.success(
         res.queuedOffline
-          ? "Saved locally — metadata queued for sync"
-          : "Saved to Laptop Local Vault & synced"
+          ? `Saved to ${res.relativePath} — details will sync once online`
+          : `Saved to ${res.relativePath}`
       )
       setDocModalDirty(false)
       setShowDocModal(false)
       setFulfillingDoc(null)
       setSelectedFile(null)
       loadStudentBundle()
+
+      // Immediately open preview so the saved document can be viewed right away
+      setPreviewDoc({
+        id: res.docId,
+        studentId,
+        studentName: student?.name || "Student",
+        documentType: docTitle.trim() || docCategory,
+        category: docCategory,
+        categoryDb,
+        fileName: savedFileRef.name,
+        fileSizeKb: Math.max(1, Math.round(savedFileRef.size / 1024)),
+        fileSize: `${Math.max(1, Math.round(savedFileRef.size / 1024))} KB`,
+        mimeType: savedFileRef.type || "application/octet-stream",
+        storageMode: "local_vault",
+        vaultId: null,
+        vaultLabel: res.relativePath,
+        localRelativePath: res.relativePath,
+        fileHashSha256: res.sha256,
+        pendingLocalDelete: false,
+        uploadDate: new Date().toISOString().split("T")[0],
+        expiryDate: docExpiry || undefined,
+        status: "Under Review",
+        statusDb: "under_review",
+        verified: false,
+        notes: docNotes || undefined,
+      })
+      setPreviewFile(savedFileRef)
     } catch (err: unknown) {
       pwToast.error(err instanceof Error ? err.message : "Failed")
     } finally {

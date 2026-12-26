@@ -428,3 +428,35 @@
   }
 }
 
+/* Mobile-only safeguards: prevent mid-word "..." truncation and button/text border overflow */
+@media (max-width: 639px) {
+  main .glass-card,
+  main .glass-panel,
+  main section {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  main .truncate {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  main button,
+  main a[role="button"] {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  main h1,
+  main h2,
+  main h3,
+  main p {
+    overflow-wrap: anywhere;
+  }
+}
+

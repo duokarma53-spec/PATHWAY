@@ -18,7 +18,7 @@ export default function NewStudentPage() {
             Add New Student
           </h1>
           <p className="text-[14px] text-[var(--pw-ink-secondary)] mt-0.5">
-            Register an enrolled student profile in Supabase.
+            Create a new enrolled student profile.
           </p>
         </div>
       </div>

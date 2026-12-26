@@ -65,7 +65,6 @@ const AppointmentFormModal = dynamic(
   { ssr: false }
 )
 
-type ScopeMode = "mine" | "all"
 type ChartRange = "7d" | "30d" | "90d" | "12m"
 
 interface TaskRow {
@@ -379,7 +378,6 @@ export function DashboardClientView() {
 
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
-  const [scope, setScope] = React.useState<ScopeMode>("all")
   const [chartRange, setChartRange] = React.useState<ChartRange>("30d")
   const [userId, setUserId] = React.useState<string | null>(null)
   const [isOwner, setIsOwner] = React.useState(false)
@@ -414,7 +412,6 @@ export function DashboardClientView() {
   const applyPayload = React.useCallback((payload: TodayCachePayload) => {
     setUserId(payload.userId)
     setIsOwner(payload.isOwner)
-    if (!payload.isOwner) setScope("mine")
     setTasks(payload.tasks)
     setAppointments(payload.appointments)
     setLeads(payload.leads)
@@ -590,43 +587,13 @@ export function DashboardClientView() {
     return () => setSummaryOverride(null)
   }, [setSummaryOverride])
 
-  const matchesMine = React.useCallback(
-    (ownerCol: string | null | undefined) => {
-      if (scope === "all" && isOwner) return true
-      if (!userId) return true
-      return ownerCol === userId
-    },
-    [isOwner, scope, userId]
-  )
-
-  const filteredTasks = React.useMemo(
-    () => tasks.filter((t) => matchesMine(t.assigned_to)),
-    [matchesMine, tasks]
-  )
-  const filteredAppointments = React.useMemo(
-    () => appointments.filter((a) => matchesMine(a.counsellor_id)),
-    [appointments, matchesMine]
-  )
-  const filteredLeads = React.useMemo(
-    () => leads.filter((l) => matchesMine(l.assigned_counsellor)),
-    [leads, matchesMine]
-  )
-  const filteredStudents = React.useMemo(
-    () => students.filter((s) => matchesMine(s.assigned_counsellor)),
-    [matchesMine, students]
-  )
-  const filteredApps = React.useMemo(
-    () => applications.filter((a) => matchesMine(a.assigned_counsellor)),
-    [applications, matchesMine]
-  )
-  const filteredDocs = React.useMemo(
-    () => docs.filter((d) => matchesMine(d.students?.assigned_counsellor)),
-    [docs, matchesMine]
-  )
-  const filteredPayments = React.useMemo(
-    () => payments.filter((p) => matchesMine(p.students?.assigned_counsellor)),
-    [matchesMine, payments]
-  )
+  const filteredTasks = tasks
+  const filteredAppointments = appointments
+  const filteredLeads = leads
+  const filteredStudents = students
+  const filteredApps = applications
+  const filteredDocs = docs
+  const filteredPayments = payments
 
   // Real metrics derived strictly from database rows
   const activeStudents = React.useMemo(
@@ -1130,45 +1097,12 @@ export function DashboardClientView() {
               className="h-2 w-2 rounded-full bg-[#E99445] shrink-0"
             />
           </div>
-          <p className="text-[12.5px] text-[#77736C] mt-0.5 truncate">
+          <p className="text-[12.5px] text-[#77736C] mt-0.5 break-words">
             Here&apos;s what&apos;s happening at your consultancy today · {formattedToday}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {isOwner && (
-            <div
-              role="group"
-              aria-label="Dashboard scope"
-              className="glass-pill inline-flex items-center rounded-full p-0.5"
-            >
-              <button
-                type="button"
-                onClick={() => setScope("mine")}
-                className={cn(
-                  "px-3 py-1 rounded-full text-[11.5px] font-semibold transition-colors cursor-pointer",
-                  scope === "mine"
-                    ? "bg-[#E99445] text-white shadow-sm"
-                    : "text-[#77736C] hover:text-[#33312E]"
-                )}
-              >
-                My Work
-              </button>
-              <button
-                type="button"
-                onClick={() => setScope("all")}
-                className={cn(
-                  "px-3 py-1 rounded-full text-[11.5px] font-semibold transition-colors cursor-pointer",
-                  scope === "all"
-                    ? "bg-[#E99445] text-white shadow-sm"
-                    : "text-[#77736C] hover:text-[#33312E]"
-                )}
-              >
-                All Team
-              </button>
-            </div>
-          )}
-
           <button
             type="button"
             onClick={() => setSearchOpen(true)}

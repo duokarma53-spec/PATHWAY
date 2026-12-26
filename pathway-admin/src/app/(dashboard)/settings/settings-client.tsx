@@ -473,7 +473,7 @@ function AdminSecurityAndPrivacyPanel() {
       friendlyName: "Pathway Authenticator",
     })
     if (error || !data) {
-      pwToast.error("Unable to start TOTP MFA enrollment", error?.message)
+      pwToast.error("Unable to start authenticator app setup", error?.message)
       setEnrolling(false)
       return
     }
@@ -556,14 +556,14 @@ function AdminSecurityAndPrivacyPanel() {
         <div className="px-6 py-4 border-b border-[#8F8270]/20 flex items-center justify-between gap-2">
           <div>
             <h2 className="text-[16px] font-semibold text-[var(--pw-ink)]">
-              Multi-Factor Authentication (TOTP)
+              Two-Factor Authentication (Authenticator App)
             </h2>
             <p className="text-[12px] text-[var(--pw-ink-secondary)]">
               Protect privileged owner accounts with an authenticator app.
             </p>
           </div>
           <PwStatusBadge
-            status={mfaEnabled ? "MFA Enabled" : "Not Enrolled"}
+            status={mfaEnabled ? "Enabled" : "Not Set Up"}
             tone={mfaEnabled ? "success" : "neutral"}
           />
         </div>
@@ -577,7 +577,7 @@ function AdminSecurityAndPrivacyPanel() {
 
           {!qrSvg ? (
             <PwButton type="button" variant="secondary" size="sm" onClick={startTotpEnroll} loading={enrolling}>
-              {enrolling ? "Starting..." : "Enroll Authenticator App (TOTP)"}
+              {enrolling ? "Starting..." : "Set Up Authenticator App"}
             </PwButton>
           ) : (
             <form onSubmit={verifyTotpEnroll} className="space-y-3 max-w-sm">
@@ -587,7 +587,7 @@ function AdminSecurityAndPrivacyPanel() {
               <Image
                 unoptimized
                 src={qrSvg}
-                alt="TOTP MFA QR code"
+                alt="Authenticator app QR code"
                 width={160}
                 height={160}
                 className="h-40 w-40 border border-[var(--pw-border)] rounded-[14px] bg-white p-1.5"
@@ -616,7 +616,7 @@ function AdminSecurityAndPrivacyPanel() {
             Data Retention &amp; Privacy Requests
           </h2>
           <p className="text-[12px] text-[var(--pw-ink-secondary)]">
-            Configure enquiry retention duration, trigger cleanup, and review DPDP rights requests.
+            Choose how long old website enquiries are kept, run cleanup, and review privacy requests.
           </p>
         </div>
         <div className="p-6 space-y-5">
@@ -691,8 +691,7 @@ function AdminSecurityAndPrivacyPanel() {
                     className="flex items-center justify-between border-b border-[var(--pw-border)] py-2"
                   >
                     <span>
-                      [{ev.severity}] <strong className="text-[var(--pw-ink)]">{ev.event_type}</strong> on{" "}
-                      {ev.route}
+                      <strong className="text-[var(--pw-ink)] capitalize">{ev.event_type.replace(/_/g, " ")}</strong>
                     </span>
                     <span className="text-[var(--pw-ink-muted)]">
                       {new Date(ev.created_at).toLocaleString("en-IN")}

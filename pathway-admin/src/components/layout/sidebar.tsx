@@ -11,13 +11,11 @@ import {
   CheckSquare,
   Calendar,
   CreditCard,
-  Landmark,
+  FolderOpen,
   BarChart3,
-  Newspaper,
   Settings,
   LogOut,
   ShieldAlert,
-  UserCheck,
 } from "lucide-react"
 import { useState, useEffect, useRef } from "react"
 import { createClient } from "@/lib/supabase/client"
@@ -35,7 +33,7 @@ export const PRIMARY_CAPSULE_ITEMS = [
   { name: "Enquiries", href: "/leads", icon: Users },
   { name: "Students", href: "/students", icon: GraduationCap },
   { name: "Applications", href: "/applications", icon: FileText },
-  { name: "Universities", href: "/universities", icon: Landmark },
+  { name: "Documents", href: "/documents", icon: FolderOpen },
   { name: "Follow-ups", href: "/tasks", icon: CheckSquare },
   { name: "Payments", href: "/payments", icon: CreditCard },
   { name: "Reports", href: "/reports", icon: BarChart3 },
@@ -50,6 +48,7 @@ export const SIDEBAR_GROUPS = [
       { name: "Enquiries", href: "/leads", icon: Users },
       { name: "Students", href: "/students", icon: GraduationCap },
       { name: "Applications", href: "/applications", icon: FileText },
+      { name: "Documents", href: "/documents", icon: FolderOpen },
       { name: "Follow-ups", href: "/tasks", icon: CheckSquare },
       { name: "Sessions", href: "/appointments", icon: Calendar },
     ],
@@ -61,9 +60,6 @@ export const SIDEBAR_GROUPS = [
   {
     label: "MANAGEMENT",
     items: [
-      { name: "Universities", href: "/universities", icon: Landmark },
-      { name: "Updates", href: "/updates", icon: Newspaper },
-      { name: "Team", href: "/staff", icon: UserCheck },
       { name: "Reports", href: "/reports", icon: BarChart3 },
       { name: "Settings", href: "/settings", icon: Settings },
     ],

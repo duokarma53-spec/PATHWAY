@@ -136,7 +136,7 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
 
               <p className="text-[11px] text-[var(--ds-text-secondary)] mt-0.5">
                 {status === "unlocked" &&
-                  `${stats ? `${stats.totalFiles} local files • ${formatBytesSize(stats.totalBytes, false)} on SSD` : "Ready"} — Zero cloud file storage used.`}
+                  `${stats ? `${stats.totalFiles} local files • ${formatBytesSize(stats.totalBytes, false)} on this computer` : "Ready"} — Saved in your Student Documents folder.`}
                 {status === "locked" &&
                   "Click Unlock Vault once to access, preview, and upload heavy PDFs from your laptop folder."}
                 {status === "unlinked" &&
@@ -210,11 +210,11 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
                     variant="outline"
                     onClick={() => {
                       exportVaultManifestJson(documents, vaultMeta?.label);
-                      toast.success("Exported vault manifest JSON for backup");
+                      toast.success("Exported document backup list");
                     }}
                     className="h-8 text-xs rounded-[9999px]"
                   >
-                    <Download className="h-3.5 w-3.5 mr-1.5" /> Manifest
+                    <Download className="h-3.5 w-3.5 mr-1.5" /> Backup List
                   </Button>
                 )}
 

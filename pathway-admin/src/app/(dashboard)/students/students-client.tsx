@@ -776,7 +776,7 @@ export function StudentsClientView({
                 variant="orange"
                 title="Enrolled Students"
                 value={summaryStats.total}
-                subtitle="Live Supabase records"
+                subtitle="Active student profiles"
                 icon={GraduationCap}
               />
               <PwStatCard

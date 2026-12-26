@@ -429,9 +429,11 @@ export function DocumentsClientView({
         return
       }
 
+      const targetStudent = students.find((s) => s.id === selectedStudentId)
       const result = await saveDocumentToVault({
         docId: fulfillingDoc?.id,
         studentId: selectedStudentId,
+        studentName: targetStudent?.name,
         documentType: docTitle.trim() || docCategory,
         category: categoryDb,
         file: selectedFile,
@@ -444,17 +446,18 @@ export function DocumentsClientView({
         return
       }
 
+      const savedFileRef = selectedFile
       await recalculateStudentDocumentProgress(selectedStudentId)
       await logDocumentAudit("document_uploaded_local", result.docId, profile.name, {
-        fileName: selectedFile.name,
+        fileName: savedFileRef.name,
         category: docCategory,
         sha256: result.sha256.slice(0, 12),
       })
 
       if (result.queuedOffline) {
-        pwToast.warning("Saved locally to laptop SSD — metadata queued to sync once online")
+        pwToast.warning(`Saved to ${result.relativePath} — details will sync once online`)
       } else {
-        pwToast.success("Saved to Laptop Local Vault & synced metadata")
+        pwToast.success(`Saved to ${result.relativePath}`)
       }
 
       setDocDirty(false)
@@ -462,6 +465,33 @@ export function DocumentsClientView({
       setFulfillingDoc(null)
       setSelectedFile(null)
       fetchAll()
+
+      // Immediately open preview so the saved document is directly accessible without manual hunting
+      setPreviewDoc({
+        id: result.docId,
+        studentId: selectedStudentId,
+        studentName: targetStudent?.name || "Student",
+        documentType: docTitle.trim() || docCategory,
+        category: docCategory,
+        categoryDb,
+        fileName: savedFileRef.name,
+        fileSizeKb: Math.max(1, Math.round(savedFileRef.size / 1024)),
+        fileSize: `${Math.max(1, Math.round(savedFileRef.size / 1024))} KB`,
+        mimeType: savedFileRef.type || "application/octet-stream",
+        storageMode: "local_vault",
+        vaultId: vaultMeta?.vaultId || null,
+        vaultLabel: result.relativePath,
+        localRelativePath: result.relativePath,
+        fileHashSha256: result.sha256,
+        pendingLocalDelete: false,
+        uploadDate: new Date().toISOString().split("T")[0],
+        expiryDate: expiryDate || undefined,
+        status: "Under Review",
+        statusDb: "under_review",
+        verified: false,
+        notes: notes || undefined,
+      })
+      setPreviewFile(savedFileRef)
     } catch (err: unknown) {
       pwToast.error(toFriendlyErrorMessage(err, "Document operation failed. Please try again."))
     } finally {
@@ -880,7 +910,7 @@ export function DocumentsClientView({
         }
         description={
           modalMode === "upload"
-            ? "The file writes directly to your laptop folder. Metadata syncs to Supabase."
+            ? "The file saves directly into the student's folder on your computer."
             : "Creates a checklist item synced across devices until the file is saved locally."
         }
         size="md"

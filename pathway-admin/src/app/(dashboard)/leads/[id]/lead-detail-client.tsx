@@ -27,6 +27,7 @@ import {
   LEAD_STATUS_UI_TO_DB,
   mapDbLeadToLead,
 } from "@/lib/leads/lead-mapper"
+import { useLocalVault } from "@/lib/local-vault/vault-context"
 import {
   PwButton,
   PwEmptyState,
@@ -65,6 +66,7 @@ const DEFAULT_EMPTY_LEAD: Lead = {
 
 export function LeadDetailClient({ leadId }: { leadId: string }) {
   const router = useRouter()
+  const { ensureStudentFolderInVault } = useLocalVault()
   const [lead, setLead] = React.useState<Lead>(DEFAULT_EMPTY_LEAD)
   const [loading, setLoading] = React.useState(true)
   const [loadError, setLoadError] = React.useState<string | null>(null)
@@ -359,10 +361,13 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
         emailToUse = prompted.trim()
       }
       const res = await convertLeadToStudentRecord(supabase, lead, emailToUse)
+      const createdFolder = await ensureStudentFolderInVault(lead.name, res.studentId)
       pwToast.success(
         res.alreadyExisted
           ? `${lead.name} linked to existing student`
-          : `${lead.name} converted to Student`
+          : createdFolder
+            ? `${lead.name} converted — folder created: ${createdFolder}`
+            : `${lead.name} converted to Student`
       )
       router.push(`/students/${res.studentId}`)
     } catch (err: unknown) {

@@ -82,6 +82,84 @@ export function sanitizeFileName(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]/g, "_");
 }
 
+export function sanitizeFolderName(name: string): string {
+  const cleaned = (name || "")
+    .replace(/[<>:"/\\|?*\u0000-\u001F]/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/[. ]+$/g, "")
+    .trim();
+  return cleaned || "Unnamed Student";
+}
+
+export function sanitizeReadableFileName(name: string): string {
+  const cleaned = (name || "")
+    .replace(/[<>:"/\\|?*\u0000-\u001F]/g, "_")
+    .replace(/\s+/g, " ")
+    .replace(/[. ]+$/g, "")
+    .trim();
+  return cleaned || "document";
+}
+
+export const STUDENT_DOCUMENTS_ROOT_FOLDER = "Student Documents";
+
+export async function ensureStudentFolder(
+  root: FileSystemDirectoryHandleWithPerms,
+  studentName: string,
+  studentId?: string
+): Promise<{ folderName: string; relativeFolderPath: string }> {
+  const baseName = sanitizeFolderName(studentName);
+  const docsRoot = await resolveDirectoryPath(root, [STUDENT_DOCUMENTS_ROOT_FOLDER], true);
+  let folderName = baseName;
+
+  // Preserve clean "Hatim Suttar" folder names; only add a short suffix if needed later
+  try {
+    await docsRoot.getDirectoryHandle(folderName, { create: true });
+  } catch {
+    if (studentId) {
+      folderName = `${baseName} (${studentId.slice(0, 6)})`;
+      await docsRoot.getDirectoryHandle(folderName, { create: true });
+    } else {
+      throw new Error("Could not create student folder.");
+    }
+  }
+
+  return {
+    folderName,
+    relativeFolderPath: `${STUDENT_DOCUMENTS_ROOT_FOLDER}/${folderName}`,
+  };
+}
+
+export async function resolveUniqueStudentFilePath(
+  root: FileSystemDirectoryHandleWithPerms,
+  studentName: string,
+  fileName: string,
+  studentId?: string
+): Promise<string> {
+  const { relativeFolderPath } = await ensureStudentFolder(root, studentName, studentId);
+  const dirSegments = relativeFolderPath.split("/").filter(Boolean);
+  const targetDir = await resolveDirectoryPath(root, dirSegments, true);
+
+  const safeName = sanitizeReadableFileName(fileName);
+  const dotIdx = safeName.lastIndexOf(".");
+  const stem = dotIdx > 0 ? safeName.slice(0, dotIdx) : safeName;
+  const ext = dotIdx > 0 ? safeName.slice(dotIdx) : "";
+
+  let candidate = safeName;
+  let counter = 2;
+  while (counter < 100) {
+    try {
+      await targetDir.getFileHandle(candidate, { create: false });
+      candidate = `${stem} (${counter})${ext}`;
+      counter += 1;
+    } catch {
+      // Does not exist yet — safe to use
+      break;
+    }
+  }
+
+  return `${relativeFolderPath}/${candidate}`;
+}
+
 export function buildVaultRelativePath(
   studentId: string,
   category: string,

@@ -35,6 +35,7 @@ import {
   LEAD_STATUS_UI_TO_DB,
   mapDbLeadToLead,
 } from "@/lib/leads/lead-mapper"
+import { useLocalVault } from "@/lib/local-vault/vault-context"
 import {
   ListPagination,
   SortableHead,
@@ -199,6 +200,7 @@ export function LeadsClientView({
   initialTab?: "all" | "enquiries" | "uncontacted"
 }) {
   const searchParams = useSearchParams()
+  const { ensureStudentFolderInVault } = useLocalVault()
   const urlTab = searchParams.get("tab")
   const urlStatus = searchParams.get("status")
   const resolvedInitialTab: "all" | "enquiries" | "uncontacted" =
@@ -602,7 +604,7 @@ export function LeadsClientView({
         ])
         invalidateCachePrefix("leads:")
         invalidateCachePrefix("today:")
-        pwToast.success("Lead created in Supabase")
+        pwToast.success("Enquiry saved")
         fetchLiveLeads(true)
       }
       setFormOpen(false)
@@ -715,7 +717,8 @@ export function LeadsClientView({
       if (newStatus === "Converted to Student") {
         const target = previous.find((l) => l.id === id)
         if (!target) throw new Error("Lead not found")
-        await convertLeadToStudentRecord(supabase, target)
+        const res = await convertLeadToStudentRecord(supabase, target)
+        await ensureStudentFolderInVault(target.name, res.studentId)
       } else {
         const { error } = await supabase
           .from("leads")
@@ -750,7 +753,8 @@ export function LeadsClientView({
       if (newStatus === "Converted to Student") {
         const selectedRecords = previous.filter((l) => targetIds.includes(l.id))
         for (const leadItem of selectedRecords) {
-          await convertLeadToStudentRecord(supabase, leadItem)
+          const res = await convertLeadToStudentRecord(supabase, leadItem)
+          await ensureStudentFolderInVault(leadItem.name, res.studentId)
         }
       } else {
         const { error } = await supabase
@@ -1548,7 +1552,7 @@ export function LeadsClientView({
         description={
           leadForm.id
             ? "Update applicant contact and course preferences."
-            : "Create a new enquiry record in Supabase."
+            : "Add a new student enquiry."
         }
         size="lg"
         footer={

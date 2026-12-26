@@ -507,7 +507,7 @@ export function PaymentsClientView() {
   const requestDeletePayment = (p: PaymentRecord) => {
     setPendingConfirm({
       title: `Delete Invoice ${p.invoiceRef}?`,
-      summary: "This permanently removes the selected payment record from Supabase.",
+      summary: "This permanently removes the selected payment record.",
       details: [
         `Student: ${p.studentName}`,
         `Service: ${p.service}`,

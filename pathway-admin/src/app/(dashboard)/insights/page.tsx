@@ -46,8 +46,8 @@ export default async function InsightsPage() {
 
       {tableMissing ? (
         <PwErrorState
-          title="Blog module not yet enabled in database"
-          message="The blog posts table is not configured in the current Supabase schema. Use Education Updates for live public announcements, or create the blog schema first."
+          title="Blog module is not enabled yet"
+          message="This section is not turned on yet. Contact the administrator if you need blog posts enabled."
         />
       ) : error ? (
         <PwErrorState
