@@ -64,9 +64,22 @@ export async function updateOwnerPassword(formData: FormData): Promise<ResetPass
 
     const { error: updateError } = await supabase.auth.updateUser({ password })
     if (updateError) {
+      const msg = updateError.message.toLowerCase()
+      if (msg.includes('different from the old') || msg.includes('same password')) {
+        return {
+          ok: false,
+          error: 'Please choose a new password that is different from your current password.',
+        }
+      }
+      if (msg.includes('weak') || msg.includes('short')) {
+        return {
+          ok: false,
+          error: 'Password is too weak. Use at least 8 characters with a mix of letters and numbers.',
+        }
+      }
       return {
         ok: false,
-        error: 'Unable to update password right now. Please try again.',
+        error: 'Unable to update password right now. Please request a new reset link and try again.',
       }
     }
 

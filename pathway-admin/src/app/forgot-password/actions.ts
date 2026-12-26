@@ -2,6 +2,7 @@
 
 import { headers } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
+import { resolveAuthOrigin } from '@/lib/auth/site-url'
 
 export type ForgotPasswordResult =
   | { ok: true; message: string }
@@ -28,16 +29,27 @@ export async function sendPasswordResetEmail(formData: FormData): Promise<Forgot
 
   try {
     const headerList = await headers()
-    const host = headerList.get('x-forwarded-host') || headerList.get('host') || 'localhost:3000'
-    const proto =
-      headerList.get('x-forwarded-proto') ||
-      (host.startsWith('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https')
-    const origin = `${proto}://${host}`
+    const origin = resolveAuthOrigin({
+      forwardedHost: headerList.get('x-forwarded-host'),
+      host: headerList.get('host'),
+      forwardedProto: headerList.get('x-forwarded-proto'),
+    })
 
     const supabase = await createClient()
-    await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${origin}/auth/callback?next=/reset-password`,
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${origin}/reset-password`,
     })
+
+    if (error) {
+      const msg = error.message.toLowerCase()
+      if (msg.includes('rate limit') || msg.includes('too many') || msg.includes('seconds')) {
+        return {
+          ok: false,
+          error: 'Too many reset requests. Please wait a minute before trying again.',
+        }
+      }
+      console.error('[forgot-password] resetPasswordForEmail failed:', error.message)
+    }
 
     // Always return the same confirmation whether or not the email exists
     return {

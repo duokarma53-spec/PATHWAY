@@ -8,6 +8,29 @@ import { PasswordField } from "@/components/auth/password-field";
 import { createClient } from "@/lib/supabase/client";
 import { updateOwnerPassword } from "./actions";
 
+function formatRecoveryError(
+  error: string | null,
+  errorCode: string | null,
+  errorDescription?: string | null
+): string | null {
+  if (!error && !errorCode) return null;
+
+  const code = (errorCode || "").toLowerCase();
+  const err = (error || "").toLowerCase();
+  const desc = (errorDescription || "").toLowerCase();
+
+  if (code === "otp_expired" || desc.includes("expired")) {
+    return "This password reset link has expired. Please request a new reset link.";
+  }
+  if (code === "exchange_failed") {
+    return "This reset link could not be verified in this browser. Please open the link in the same browser you requested it from, or request a new reset link.";
+  }
+  if (code === "invalid_link" || err === "access_denied") {
+    return "This password reset link is invalid or has already been used. Please request a new one.";
+  }
+  return "This password reset link is invalid or has expired. Please request a new one.";
+}
+
 export function ResetPasswordForm({
   initialHasSession,
 }: {
@@ -16,31 +39,101 @@ export function ResetPasswordForm({
   const router = useRouter();
   const searchParams = useSearchParams();
   const linkError = searchParams.get("error");
+  const linkErrorCode = searchParams.get("error_code");
+  const linkErrorDescription = searchParams.get("error_description");
 
   const [hasSession, setHasSession] = React.useState(initialHasSession);
-  const [errorMessage, setErrorMessage] = React.useState<string | null>(
-    linkError ? "This password reset link is invalid or has expired." : null
+  const [checkingHash, setCheckingHash] = React.useState(!initialHasSession);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(() =>
+    formatRecoveryError(linkError, linkErrorCode, linkErrorDescription)
   );
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
-  // Support hash-fragment recovery tokens if Supabase opens in implicit mode
+  // Support implicit hash-fragment recovery tokens (#access_token=...&type=recovery)
+  // and hash-fragment errors (#error=access_denied&error_code=otp_expired)
   React.useEffect(() => {
-    if (initialHasSession) return;
+    if (initialHasSession) {
+      setCheckingHash(false);
+      return;
+    }
+
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+
     try {
       const supabase = createClient();
       const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+        if (cancelled) return;
         if ((event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") && session?.user) {
           setHasSession(true);
           setErrorMessage(null);
+          setCheckingHash(false);
         }
       });
-      return () => {
-        listener.subscription.unsubscribe();
-      };
+      unsubscribe = () => listener.subscription.unsubscribe();
+
+      const rawHash = typeof window !== "undefined" ? window.location.hash : "";
+      if (rawHash && rawHash.length > 1) {
+        const hashParams = new URLSearchParams(rawHash.slice(1));
+        const hashError = hashParams.get("error");
+        const hashErrorCode = hashParams.get("error_code");
+        const hashErrorDescription = hashParams.get("error_description");
+        const accessToken = hashParams.get("access_token");
+        const refreshToken = hashParams.get("refresh_token");
+
+        if (hashError || hashErrorCode) {
+          setErrorMessage(
+            formatRecoveryError(hashError, hashErrorCode, hashErrorDescription)
+          );
+          setCheckingHash(false);
+          window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        } else if (accessToken && refreshToken) {
+          supabase.auth
+            .setSession({ access_token: accessToken, refresh_token: refreshToken })
+            .then(({ data, error }) => {
+              if (cancelled) return;
+              if (error || !data.session?.user) {
+                setErrorMessage(
+                  "This password reset link is invalid or has expired. Please request a new one."
+                );
+              } else {
+                setHasSession(true);
+                setErrorMessage(null);
+              }
+              setCheckingHash(false);
+              window.history.replaceState(null, "", window.location.pathname);
+            })
+            .catch(() => {
+              if (cancelled) return;
+              setErrorMessage(
+                "Unable to verify your reset link right now. Please try again."
+              );
+              setCheckingHash(false);
+            });
+        } else {
+          setCheckingHash(false);
+        }
+      } else {
+        setCheckingHash(false);
+      }
     } catch {
-      return undefined;
+      if (!cancelled) setCheckingHash(false);
     }
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, [initialHasSession]);
+
+  if (checkingHash) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 py-8 text-[13px] text-white/80">
+        <Loader2 className="h-5 w-5 animate-spin text-white" aria-hidden="true" />
+        <span>Verifying reset link…</span>
+      </div>
+    );
+  }
 
   if (!hasSession) {
     return (
