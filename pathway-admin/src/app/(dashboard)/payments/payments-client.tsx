@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useSearchParams } from "next/navigation"
 import {
   AlertTriangle,
   CheckCircle2,
@@ -123,6 +124,7 @@ const PAYMENT_LIST_COLUMNS =
   "id, invoice_ref, student_id, service_description, total_amount, paid_amount, payment_method, payment_date, status, created_at, students(first_name, last_name)"
 
 export function PaymentsClientView() {
+  const searchParams = useSearchParams()
   const [payments, setPayments] = React.useState<PaymentRecord[]>([])
   const [students, setStudents] = React.useState<StudentOption[]>([])
   const [loading, setLoading] = React.useState(true)
@@ -287,13 +289,19 @@ export function PaymentsClientView() {
   const totalOverdueAmount = overdueRecords.reduce((acc, p) => acc + p.remaining, 0)
   const unlinkedPayments = React.useMemo(() => payments.filter((p) => !p.studentId), [payments])
 
-  const openCreateModal = () => {
+  const openCreateModal = React.useCallback(() => {
     void loadStudentOptions()
     setFormState({ ...EMPTY_FORM, paymentDate: toIstDateKey(new Date()) })
     setPayErrors({})
     setPayDirty(false)
     setFormOpen(true)
-  }
+  }, [loadStudentOptions])
+
+  React.useEffect(() => {
+    if (searchParams.get("new") === "1") {
+      openCreateModal()
+    }
+  }, [searchParams, openCreateModal])
 
   const openEditModal = (p: PaymentRecord) => {
     void loadStudentOptions()

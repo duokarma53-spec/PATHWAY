@@ -1,3 +1,5 @@
+import * as React from "react"
+import { RouteLoadingSkeleton } from "@/components/layout/route-skeleton"
 import { PaymentsClientView } from "./payments-client"
 
 export const metadata = {
@@ -6,5 +8,9 @@ export const metadata = {
 }
 
 export default function PaymentsPage() {
-  return <PaymentsClientView />
+  return (
+    <React.Suspense fallback={<RouteLoadingSkeleton withStats columns={7} rows={8} />}>
+      <PaymentsClientView />
+    </React.Suspense>
+  )
 }

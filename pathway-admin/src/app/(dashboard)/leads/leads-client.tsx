@@ -200,6 +200,7 @@ export function LeadsClientView({
 }) {
   const searchParams = useSearchParams()
   const urlTab = searchParams.get("tab")
+  const urlStatus = searchParams.get("status")
   const resolvedInitialTab: "all" | "enquiries" | "uncontacted" =
     initialTab ||
     (urlTab === "enquiries"
@@ -207,6 +208,9 @@ export function LeadsClientView({
       : urlTab === "uncontacted"
       ? "uncontacted"
       : "all")
+
+  const resolvedInitialStatus =
+    urlStatus && STATUS_UI_TO_DB_FILTER[urlStatus] ? urlStatus : "ALL"
 
   const [activeTab, setActiveTab] = React.useState<"all" | "enquiries" | "uncontacted">(
     resolvedInitialTab
@@ -226,7 +230,15 @@ export function LeadsClientView({
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const [search, setSearch] = React.useState("")
   const [debouncedSearch, setDebouncedSearch] = React.useState("")
-  const [statusFilter, setStatusFilter] = React.useState("ALL")
+  const [statusFilter, setStatusFilter] = React.useState(resolvedInitialStatus)
+
+  React.useEffect(() => {
+    if (urlStatus && STATUS_UI_TO_DB_FILTER[urlStatus]) {
+      setStatusFilter(urlStatus)
+    } else if (!urlStatus) {
+      setStatusFilter("ALL")
+    }
+  }, [urlStatus])
   const [priorityFilter, setPriorityFilter] = React.useState("ALL")
   const [destFilter, setDestFilter] = React.useState("ALL")
   const [sourceFilter, setSourceFilter] = React.useState("ALL")

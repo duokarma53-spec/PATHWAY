@@ -164,29 +164,29 @@ export function PwaRegister() {
   if (!showInstall && !showNotifBanner) return null;
 
   return (
-    <div className="space-y-3 mb-4 max-w-7xl mx-auto w-full">
+    <div className="space-y-2 mb-4 max-w-[1440px] mx-auto w-full">
       {showInstall && (
         <div
           role="region"
           aria-label="Install Pathway CRM"
-          className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] px-4 py-3"
+          className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 rounded-[12px] bg-[#21130E]/90 border border-[rgba(245,238,231,0.12)] px-3.5 py-2 shadow-[0_8px_20px_-10px_rgba(6,3,2,0.65)]"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-10 w-10 rounded-[12px] bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)] flex items-center justify-center shrink-0 overflow-hidden">
-              <img src="/images/logo.png" alt="Pathway CRM" className="h-7 w-7 object-contain" />
+            <div className="h-8 w-8 rounded-[8px] bg-[#140D0A] border border-[rgba(245,238,231,0.12)] flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="/images/logo.png" alt="Pathway CRM" className="h-5 w-5 object-contain" />
             </div>
             <div className="min-w-0">
-              <p className="text-[14px] font-semibold text-[var(--pw-ink)] leading-tight">
+              <p className="text-[13px] font-semibold text-[#F5EEE7] leading-tight truncate">
                 Install Pathway CRM
               </p>
-              <p className="text-[12px] text-[var(--pw-ink-secondary)] leading-snug mt-0.5">
-                Install on this device for quicker desktop and offline access.
+              <p className="text-[11.5px] text-[#B9A99D] leading-snug truncate">
+                Faster access and offline functionality.
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0 ml-auto">
-            <PwButton type="button" variant="primary" size="sm" onClick={handleInstall}>
+            <PwButton type="button" variant="primary" size="sm" onClick={handleInstall} className="h-8 rounded-[8px] px-3 text-[12px]">
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Install</span>
             </PwButton>
@@ -194,9 +194,9 @@ export function PwaRegister() {
               type="button"
               onClick={handleDismissInstall}
               aria-label="Dismiss install prompt"
-              className="h-8 w-8 rounded-[9999px] border border-[var(--pw-border)] bg-[var(--pw-surface)] text-[var(--pw-ink-secondary)] hover:text-[var(--pw-ink)] hover:bg-[var(--pw-surface-subtle)] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]"
+              className="h-7 w-7 rounded-[8px] border border-[rgba(245,238,231,0.14)] bg-[#140D0A] text-[#B9A99D] hover:text-[#F5EEE7] hover:bg-[#2B1912] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28A35]"
             >
-              <X className="h-4 w-4" aria-hidden="true" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -206,33 +206,33 @@ export function PwaRegister() {
         <div
           role="region"
           aria-label="Enable notifications"
-          className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] px-4 py-3"
+          className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 rounded-[12px] bg-[#21130E]/90 border border-[rgba(245,238,231,0.12)] px-3.5 py-2 shadow-[0_8px_20px_-10px_rgba(6,3,2,0.65)]"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-10 w-10 rounded-[12px] bg-[var(--pw-orange-soft)] border border-[var(--pw-border)] flex items-center justify-center shrink-0">
-              <BellRing className="h-4 w-4 text-[var(--pw-orange)]" aria-hidden="true" />
+            <div className="h-8 w-8 rounded-[8px] bg-[rgba(242,138,53,0.14)] border border-[rgba(242,138,53,0.28)] flex items-center justify-center shrink-0">
+              <BellRing className="h-4 w-4 text-[#F28A35]" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <p className="text-[14px] font-semibold text-[var(--pw-ink)] leading-tight">
+              <p className="text-[13px] font-semibold text-[#F5EEE7] leading-tight truncate">
                 Enable Desktop Notifications
               </p>
-              <p className="text-[12px] text-[var(--pw-ink-secondary)] leading-snug mt-0.5">
-                Receive alerts when new student enquiries arrive.
+              <p className="text-[11.5px] text-[#B9A99D] leading-snug truncate">
+                Receive instant alerts when new student enquiries arrive.
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0 ml-auto">
-            <PwButton type="button" variant="dark" size="sm" onClick={handleRequestNotifications}>
+            <PwButton type="button" variant="secondary" size="sm" onClick={handleRequestNotifications} className="h-8 rounded-[8px] px-3 text-[12px]">
               Allow
             </PwButton>
             <button
               type="button"
               onClick={handleDismissNotif}
               aria-label="Dismiss notification prompt"
-              className="h-8 w-8 rounded-[9999px] border border-[var(--pw-border)] bg-[var(--pw-surface)] text-[var(--pw-ink-secondary)] hover:text-[var(--pw-ink)] hover:bg-[var(--pw-surface-subtle)] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]"
+              className="h-7 w-7 rounded-[8px] border border-[rgba(245,238,231,0.14)] bg-[#140D0A] text-[#B9A99D] hover:text-[#F5EEE7] hover:bg-[#2B1912] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28A35]"
             >
-              <X className="h-4 w-4" aria-hidden="true" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>

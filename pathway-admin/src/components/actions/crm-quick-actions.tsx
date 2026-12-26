@@ -2,8 +2,18 @@
 
 import * as React from "react"
 import dynamic from "next/dynamic"
+import Link from "next/link"
 import { NativeSelect } from "@/components/ui/select"
-import { Plus, UserPlus, FileText, CheckSquare, Calendar, ChevronDown } from "lucide-react"
+import {
+  Plus,
+  UserPlus,
+  GraduationCap,
+  FileText,
+  CheckSquare,
+  Calendar,
+  CreditCard,
+  ChevronDown,
+} from "lucide-react"
 import { PwButton } from "@/components/design-system"
 import { Button } from "@/components/ui/button"
 import { Modal } from "@/components/ui/modal"
@@ -263,7 +273,7 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
         {dropdownOpen && (
           <div
             role="menu"
-            className="origin-top-right absolute right-0 mt-2 w-52 rounded-[24px] bg-[#1E130D] border border-[rgba(246,215,176,0.26)] shadow-[inset_0_1.5px_0_rgba(251,243,234,0.28),0_28px_60px_-16px_rgba(8,4,2,0.92)] p-1.5 z-50 space-y-0.5"
+            className="origin-top-right absolute right-0 mt-2 w-56 rounded-[14px] bg-[#21130E] border border-[rgba(245,238,231,0.16)] shadow-[0_20px_44px_-12px_rgba(6,3,2,0.9)] p-1.5 z-50 space-y-0.5"
           >
             <button
               type="button"
@@ -272,11 +282,20 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
                 setActiveModal("lead")
                 setDropdownOpen(false)
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#FBF3EA] hover:bg-[rgba(246,215,176,0.1)] rounded-[14px] transition-colors text-left cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#F5EEE7] hover:bg-[rgba(245,238,231,0.08)] rounded-[10px] transition-colors text-left cursor-pointer"
             >
-              <UserPlus className="h-4 w-4 text-[#F4A261] shrink-0" aria-hidden="true" />
-              <span>New Lead</span>
+              <UserPlus className="h-4 w-4 text-[#F28A35] shrink-0" aria-hidden="true" />
+              <span>New Enquiry</span>
             </button>
+            <Link
+              href="/students/new"
+              role="menuitem"
+              onClick={() => setDropdownOpen(false)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#F5EEE7] hover:bg-[rgba(245,238,231,0.08)] rounded-[10px] transition-colors text-left"
+            >
+              <GraduationCap className="h-4 w-4 text-[#F28A35] shrink-0" aria-hidden="true" />
+              <span>Add Student</span>
+            </Link>
             <button
               type="button"
               role="menuitem"
@@ -284,10 +303,10 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
                 setActiveModal("application")
                 setDropdownOpen(false)
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#FBF3EA] hover:bg-[rgba(246,215,176,0.1)] rounded-[14px] transition-colors text-left cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#F5EEE7] hover:bg-[rgba(245,238,231,0.08)] rounded-[10px] transition-colors text-left cursor-pointer"
             >
-              <FileText className="h-4 w-4 text-[#F4A261] shrink-0" aria-hidden="true" />
-              <span>New Application</span>
+              <FileText className="h-4 w-4 text-[#F28A35] shrink-0" aria-hidden="true" />
+              <span>Create Application</span>
             </button>
             <button
               type="button"
@@ -296,10 +315,10 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
                 setActiveModal("appointment")
                 setDropdownOpen(false)
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#FBF3EA] hover:bg-[rgba(246,215,176,0.1)] rounded-[14px] transition-colors text-left cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#F5EEE7] hover:bg-[rgba(245,238,231,0.08)] rounded-[10px] transition-colors text-left cursor-pointer"
             >
-              <Calendar className="h-4 w-4 text-[#F4A261] shrink-0" aria-hidden="true" />
-              <span>New Appointment</span>
+              <Calendar className="h-4 w-4 text-[#F28A35] shrink-0" aria-hidden="true" />
+              <span>Schedule Session</span>
             </button>
             <button
               type="button"
@@ -308,11 +327,20 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
                 setActiveModal("task")
                 setDropdownOpen(false)
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#FBF3EA] hover:bg-[rgba(246,215,176,0.1)] rounded-[14px] transition-colors text-left cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#F5EEE7] hover:bg-[rgba(245,238,231,0.08)] rounded-[10px] transition-colors text-left cursor-pointer"
             >
-              <CheckSquare className="h-4 w-4 text-[#F4A261] shrink-0" aria-hidden="true" />
-              <span>New Task</span>
+              <CheckSquare className="h-4 w-4 text-[#F28A35] shrink-0" aria-hidden="true" />
+              <span>New Follow-up</span>
             </button>
+            <Link
+              href="/payments?new=1"
+              role="menuitem"
+              onClick={() => setDropdownOpen(false)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#F5EEE7] hover:bg-[rgba(245,238,231,0.08)] rounded-[10px] transition-colors text-left"
+            >
+              <CreditCard className="h-4 w-4 text-[#F28A35] shrink-0" aria-hidden="true" />
+              <span>Record Payment</span>
+            </Link>
           </div>
         )}
       </div>

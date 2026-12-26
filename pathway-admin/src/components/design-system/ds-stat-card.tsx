@@ -37,10 +37,8 @@ export function PwStatCard({
       <div className="flex items-start justify-between gap-3">
         <p
           className={cn(
-            "text-[13px] font-medium truncate",
-            isOrange
-              ? "font-semibold text-[#140D0A]/85"
-              : "text-[#C9B5A6]"
+            "text-[11.5px] font-semibold uppercase tracking-[0.06em] truncate",
+            isOrange ? "text-[#F28A35]" : "text-[#B9A99D]"
           )}
         >
           {title}
@@ -48,12 +46,10 @@ export function PwStatCard({
         {Icon && (
           <span
             className={cn(
-              "h-9 w-9 rounded-[9999px] flex items-center justify-center shrink-0 border",
+              "h-8 w-8 rounded-[10px] flex items-center justify-center shrink-0 border",
               isOrange
-                ? "bg-[rgba(20,13,10,0.14)] border-[rgba(20,13,10,0.22)] text-[#140D0A]"
-                : isDark
-                ? "bg-[rgba(232,116,44,0.16)] border-[rgba(246,215,176,0.26)] text-[#F4A261]"
-                : "bg-[rgba(246,215,176,0.1)] border-[rgba(246,215,176,0.22)] text-[#F6D7B0]"
+                ? "bg-[rgba(242,138,53,0.16)] border-[rgba(242,138,53,0.34)] text-[#F28A35]"
+                : "bg-[rgba(245,238,231,0.06)] border-[rgba(245,238,231,0.12)] text-[#A6754B]"
             )}
             aria-hidden="true"
           >
@@ -62,26 +58,19 @@ export function PwStatCard({
         )}
       </div>
 
-      <div
-        className={cn(
-          "mt-3 text-[32px] leading-[1.08] font-bold tracking-[-0.02em] tabular-nums",
-          isOrange ? "text-[#140D0A]" : "text-[#FBF3EA]"
-        )}
-      >
+      <div className="mt-3 text-[28px] leading-[1.1] font-bold tracking-[-0.02em] text-[#F5EEE7] tabular-nums">
         {value}
       </div>
 
       {(delta || subtitle) && (
-        <div className="mt-3.5 flex items-center gap-2 text-[12px]">
+        <div className="mt-2.5 flex items-center gap-2 text-[12px]">
           {delta && (
             <span
               className={cn(
-                "inline-flex items-center gap-0.5 px-2 py-0.5 rounded-[9999px] font-semibold tabular-nums shrink-0",
-                isOrange
-                  ? "bg-[rgba(20,13,10,0.16)] text-[#140D0A]"
-                  : deltaPositive
-                  ? "bg-[rgba(244,162,97,0.18)] text-[#F4A261]"
-                  : "bg-[rgba(194,83,28,0.3)] text-[#F6D7B0]"
+                "inline-flex items-center gap-0.5 px-2 py-0.5 rounded-[6px] font-semibold tabular-nums shrink-0",
+                deltaPositive
+                  ? "bg-[rgba(88,185,135,0.14)] text-[#58B987]"
+                  : "bg-[rgba(240,113,103,0.14)] text-[#F07167]"
               )}
             >
               {deltaPositive ? (
@@ -93,14 +82,7 @@ export function PwStatCard({
             </span>
           )}
           {subtitle && (
-            <span
-              className={cn(
-                "truncate",
-                isOrange ? "text-[#140D0A]/80 font-medium" : "text-[#C9B5A6]"
-              )}
-            >
-              {subtitle}
-            </span>
+            <span className="truncate text-[#B9A99D]">{subtitle}</span>
           )}
         </div>
       )}

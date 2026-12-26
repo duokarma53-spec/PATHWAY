@@ -21,19 +21,19 @@ export function DashboardThemeShell({ children }: { children: React.ReactNode })
       className={cn(
         "relative flex h-screen flex-col overflow-hidden",
         isLiquid
-          ? "pw-liquid-scope bg-[#140D0A] text-[#FBF3EA]"
+          ? "pw-liquid-scope bg-[#140D0A] text-[#F5EEE7]"
           : "bg-[var(--pw-bg)] text-[var(--pw-ink)]"
       )}
     >
       {isLiquid && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden z-0 bg-[radial-gradient(90%_60%_at_22%_8%,rgba(30,19,13,0.92)_0%,#140D0A_68%)]"
+          className="pointer-events-none absolute inset-0 overflow-hidden z-0 bg-[radial-gradient(90%_60%_at_18%_6%,rgba(33,19,14,0.88)_0%,#140D0A_70%)]"
         >
-          {/* Large fluid amber & copper shapes refracting behind liquid cards */}
-          <div className="pw-ambient-orb-1 absolute -top-[160px] -left-[120px] h-[600px] w-[600px] rounded-full blur-[78px] opacity-80" />
-          <div className="pw-ambient-orb-2 absolute top-[18%] -right-[140px] h-[640px] w-[640px] rounded-full blur-[88px] opacity-75" />
-          <div className="pw-ambient-orb-3 absolute -bottom-[190px] left-[20%] h-[560px] w-[680px] rounded-full blur-[92px] opacity-70" />
+          {/* Subtle atmospheric amber & bronze refraction behind smoked-glass panels */}
+          <div className="pw-ambient-orb-1 absolute -top-[180px] -left-[140px] h-[560px] w-[560px] rounded-full blur-[88px] opacity-35" />
+          <div className="pw-ambient-orb-2 absolute top-[20%] -right-[160px] h-[600px] w-[600px] rounded-full blur-[96px] opacity-30" />
+          <div className="pw-ambient-orb-3 absolute -bottom-[200px] left-[22%] h-[520px] w-[640px] rounded-full blur-[96px] opacity-25" />
         </div>
       )}
 

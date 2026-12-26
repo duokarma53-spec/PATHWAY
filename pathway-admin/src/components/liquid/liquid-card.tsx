@@ -44,8 +44,7 @@ export function LiquidCard({
       className={cn(baseClass, "overflow-hidden", className)}
       {...props}
     >
-      <span className="pw-liquid-sheen" aria-hidden="true" />
-      <div className="relative z-[3] h-full">{children}</div>
+      <div className="relative z-[2] h-full">{children}</div>
     </Component>
   )
 }

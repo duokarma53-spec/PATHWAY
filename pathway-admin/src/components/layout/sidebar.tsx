@@ -17,6 +17,9 @@ import {
   Settings,
   LogOut,
   ShieldAlert,
+  UserCheck,
+  ChevronsLeft,
+  ChevronsRight,
 } from "lucide-react"
 import { useState, useEffect, useRef } from "react"
 import { createClient } from "@/lib/supabase/client"
@@ -28,20 +31,34 @@ const SESSION_DURATION_MS = 5 * 60 * 60 * 1000 // 5 hours
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000 // 30 minutes inactivity timeout
 export const SESSION_START_KEY = "pathway_session_start"
 
-export const TOP_NAV_ITEMS = [
-  { name: "Today", href: "/", icon: LayoutDashboard },
-  { name: "Leads", href: "/leads", icon: Users },
-  { name: "Students", href: "/students", icon: GraduationCap },
-  { name: "Applications", href: "/applications", icon: FileText },
-  { name: "Payments", href: "/payments", icon: CreditCard },
-  { name: "Reports", href: "/reports", icon: BarChart3 },
-] as const
-
-export const RAIL_TOP_ITEMS = [
-  { name: "Tasks", href: "/tasks", icon: CheckSquare },
-  { name: "Appointments", href: "/appointments", icon: Calendar },
-  { name: "Universities", href: "/universities", icon: Landmark },
-  { name: "Updates", href: "/updates", icon: Newspaper },
+export const SIDEBAR_GROUPS = [
+  {
+    label: "WORKSPACE",
+    items: [
+      { name: "Dashboard", href: "/", icon: LayoutDashboard },
+      { name: "Enquiries", href: "/leads", icon: Users },
+      { name: "Students", href: "/students", icon: GraduationCap },
+      { name: "Applications", href: "/applications", icon: FileText },
+      { name: "Follow-ups", href: "/tasks", icon: CheckSquare },
+      { name: "Sessions", href: "/appointments", icon: Calendar },
+    ],
+  },
+  {
+    label: "FINANCE",
+    items: [
+      { name: "Payments", href: "/payments", icon: CreditCard },
+    ],
+  },
+  {
+    label: "MANAGEMENT",
+    items: [
+      { name: "Universities", href: "/universities", icon: Landmark },
+      { name: "Updates", href: "/updates", icon: Newspaper },
+      { name: "Team", href: "/staff", icon: UserCheck },
+      { name: "Reports", href: "/reports", icon: BarChart3 },
+      { name: "Settings", href: "/settings", icon: Settings },
+    ],
+  },
 ] as const
 
 function SecurityReminderBanner({ onLogout }: { onLogout: () => void }) {
@@ -95,19 +112,19 @@ function SecurityReminderBanner({ onLogout }: { onLogout: () => void }) {
     <div
       className={cn(
         "fixed bottom-4 right-4 z-[200] w-[calc(100vw-32px)] max-w-sm",
-        "rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-overlay)] p-4"
+        "rounded-[16px] bg-[#21130E] border border-[rgba(245,238,231,0.16)] shadow-[var(--pw-shadow-overlay)] p-4"
       )}
     >
       <div className="flex items-start gap-3 mb-3">
-        <div className="h-9 w-9 rounded-[9999px] bg-[var(--pw-orange-soft)] border border-[var(--pw-border)] flex items-center justify-center shrink-0">
-          <ShieldAlert className="h-4 w-4 text-[var(--pw-orange)]" aria-hidden="true" />
+        <div className="h-9 w-9 rounded-[10px] bg-[rgba(242,138,53,0.15)] border border-[rgba(242,138,53,0.28)] flex items-center justify-center shrink-0">
+          <ShieldAlert className="h-4 w-4 text-[#F28A35]" aria-hidden="true" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-[14px] font-semibold text-[var(--pw-ink)] leading-tight">
+          <p className="text-[14px] font-semibold text-[#F5EEE7] leading-tight">
             Security Reminder
           </p>
-          <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-1 leading-snug">
-            You&apos;ve been logged in for <strong className="text-[var(--pw-ink)] font-semibold">5 hours</strong>. Please log out and sign back in.
+          <p className="text-[12px] text-[#B9A99D] mt-1 leading-snug">
+            You&apos;ve been logged in for <strong className="text-[#F5EEE7] font-semibold">5 hours</strong>. Please log out and sign back in.
           </p>
         </div>
       </div>
@@ -139,9 +156,8 @@ function SecurityReminderBanner({ onLogout }: { onLogout: () => void }) {
 
 export function Sidebar() {
   const pathname = usePathname()
-  const isLiquid = true
   const router = useRouter()
-  const { isOpen, setIsOpen } = useSidebar()
+  const { isOpen, setIsOpen, isCollapsed, toggleCollapsed } = useSidebar()
   const [tooltip, setTooltip] = useState<{ label: string; top: number; left: number } | null>(null)
 
   const handleLogout = async () => {
@@ -157,11 +173,12 @@ export function Sidebar() {
   }
 
   const showTip = (label: string, el: HTMLElement) => {
+    if (!isCollapsed) return
     const rect = el.getBoundingClientRect()
     setTooltip({
       label,
       top: rect.top + rect.height / 2,
-      left: rect.right + 12,
+      left: rect.right + 10,
     })
   }
 
@@ -174,94 +191,93 @@ export function Sidebar() {
     <>
       <SecurityReminderBanner onLogout={handleLogout} />
 
-      {/* Desktop Left Icon Rail (>= 1024px) */}
+      {/* Desktop Left Sidebar (>= 1024px) */}
       <aside
-        aria-label="Operations icon navigation"
-        className="hidden lg:flex flex-col items-center justify-between w-[72px] shrink-0 pl-4 py-4 select-none z-20"
+        aria-label="CRM module navigation"
+        className={cn(
+          "hidden lg:flex flex-col justify-between shrink-0 border-r border-[rgba(245,238,231,0.08)] bg-[#190F0B]/90 backdrop-blur-md transition-[width] duration-200 select-none z-20",
+          isCollapsed ? "w-[68px]" : "w-[228px]"
+        )}
       >
-        <div
-          className={cn(
-            "w-[52px] rounded-[26px] py-2 flex flex-col items-center gap-1.5",
-            isLiquid
-              ? "pw-liquid-shell-pill"
-              : "border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)]"
-          )}
-        >
-          {RAIL_TOP_ITEMS.map((item) => {
-            const Icon = item.icon
-            const active = isRouteActive(item.href)
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                prefetch={true}
-                title={item.name}
-                aria-label={item.name}
-                aria-current={active ? "page" : undefined}
-                onMouseEnter={(e) => showTip(item.name, e.currentTarget)}
-                onMouseLeave={hideTip}
-                onFocus={(e) => showTip(item.name, e.currentTarget)}
-                onBlur={hideTip}
-                className={cn(
-                  "h-10 w-10 rounded-[9999px] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2",
-                  isLiquid
-                    ? cn(
-                        "focus-visible:ring-[#F4A261]",
+        <div className="flex-1 overflow-y-auto custom-scrollbar py-4 px-2.5 space-y-5">
+          {SIDEBAR_GROUPS.map((group) => (
+            <div key={group.label} className="space-y-1">
+              {!isCollapsed && (
+                <p className="px-2.5 pb-1 text-[10.5px] font-semibold tracking-[0.09em] uppercase text-[#B9A99D]/75">
+                  {group.label}
+                </p>
+              )}
+              <nav aria-label={group.label} className="space-y-0.5">
+                {group.items.map((item) => {
+                  const Icon = item.icon
+                  const active = isRouteActive(item.href)
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      prefetch={true}
+                      title={isCollapsed ? item.name : undefined}
+                      aria-label={item.name}
+                      aria-current={active ? "page" : undefined}
+                      onMouseEnter={(e) => showTip(item.name, e.currentTarget)}
+                      onMouseLeave={hideTip}
+                      onFocus={(e) => showTip(item.name, e.currentTarget)}
+                      onBlur={hideTip}
+                      className={cn(
+                        "relative flex items-center rounded-[10px] text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28A35]",
+                        isCollapsed ? "h-10 w-10 mx-auto justify-center" : "gap-2.5 px-2.5 py-2",
                         active
-                          ? "bg-[#E8742C] text-[#140D0A]"
-                          : "text-[#C9B5A6] hover:bg-[rgba(246,215,176,0.12)] hover:text-[#FBF3EA]"
-                      )
-                    : cn(
-                        "focus-visible:ring-[var(--pw-orange)]",
-                        active
-                          ? "bg-[var(--pw-ink)] text-white"
-                          : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-surface-muted)] hover:text-[var(--pw-ink)]"
-                      )
-                )}
-              >
-                <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-              </Link>
-            )
-          })}
+                          ? "bg-[rgba(242,138,53,0.16)] text-[#F5EEE7] font-semibold"
+                          : "text-[#B9A99D] hover:bg-[rgba(245,238,231,0.06)] hover:text-[#F5EEE7] font-medium"
+                      )}
+                    >
+                      {active && !isCollapsed && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#F28A35]"
+                        />
+                      )}
+                      <Icon
+                        className={cn(
+                          "h-[17px] w-[17px] shrink-0",
+                          active ? "text-[#F28A35]" : "text-current"
+                        )}
+                        aria-hidden="true"
+                      />
+                      {!isCollapsed && <span className="truncate">{item.name}</span>}
+                    </Link>
+                  )
+                })}
+              </nav>
+            </div>
+          ))}
         </div>
 
-        <div
-          className={cn(
-            "w-[52px] rounded-[26px] py-2 flex flex-col items-center gap-1.5",
-            isLiquid
-              ? "pw-liquid-shell-pill"
-              : "border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)]"
-          )}
-        >
-          <Link
-            href="/settings"
-            prefetch={true}
-            title="Settings"
-            aria-label="Settings"
-            aria-current={isRouteActive("/settings") ? "page" : undefined}
-            onMouseEnter={(e) => showTip("Settings", e.currentTarget)}
+        {/* Bottom Collapse Toggle & Logout */}
+        <div className="border-t border-[rgba(245,238,231,0.08)] p-2.5 space-y-1">
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onMouseEnter={(e) => showTip(isCollapsed ? "Expand sidebar" : "Collapse sidebar", e.currentTarget)}
             onMouseLeave={hideTip}
-            onFocus={(e) => showTip("Settings", e.currentTarget)}
+            onFocus={(e) => showTip(isCollapsed ? "Expand sidebar" : "Collapse sidebar", e.currentTarget)}
             onBlur={hideTip}
             className={cn(
-              "h-10 w-10 rounded-[9999px] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2",
-              isLiquid
-                ? cn(
-                    "focus-visible:ring-[#F4A261]",
-                    isRouteActive("/settings")
-                      ? "bg-[#E8742C] text-[#140D0A]"
-                      : "text-[#C9B5A6] hover:bg-[rgba(246,215,176,0.12)] hover:text-[#FBF3EA]"
-                  )
-                : cn(
-                    "focus-visible:ring-[var(--pw-orange)]",
-                    isRouteActive("/settings")
-                      ? "bg-[var(--pw-ink)] text-white"
-                      : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-surface-muted)] hover:text-[var(--pw-ink)]"
-                  )
+              "flex items-center rounded-[10px] text-[13px] font-medium text-[#B9A99D] hover:bg-[rgba(245,238,231,0.06)] hover:text-[#F5EEE7] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28A35]",
+              isCollapsed ? "h-10 w-10 mx-auto justify-center" : "w-full gap-2.5 px-2.5 py-2"
             )}
           >
-            <Settings className="h-[18px] w-[18px]" aria-hidden="true" />
-          </Link>
+            {isCollapsed ? (
+              <ChevronsRight className="h-[17px] w-[17px]" aria-hidden="true" />
+            ) : (
+              <>
+                <ChevronsLeft className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
+                <span>Collapse sidebar</span>
+              </>
+            )}
+          </button>
 
           <button
             type="button"
@@ -273,134 +289,75 @@ export function Sidebar() {
             onFocus={(e) => showTip("Logout", e.currentTarget)}
             onBlur={hideTip}
             className={cn(
-              "h-10 w-10 rounded-[9999px] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2",
-              isLiquid
-                ? "text-[#C9B5A6] hover:bg-[rgba(194,83,28,0.28)] hover:text-[#F4A261] focus-visible:ring-[#F4A261]"
-                : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-danger-soft)] hover:text-[var(--pw-danger)] focus-visible:ring-[var(--pw-orange)]"
+              "flex items-center rounded-[10px] text-[13px] font-medium text-[#B9A99D] hover:bg-[rgba(240,113,103,0.14)] hover:text-[#F07167] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28A35]",
+              isCollapsed ? "h-10 w-10 mx-auto justify-center" : "w-full gap-2.5 px-2.5 py-2"
             )}
           >
-            <LogOut className="h-[18px] w-[18px]" aria-hidden="true" />
+            <LogOut className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
+            {!isCollapsed && <span>Logout</span>}
           </button>
         </div>
 
-        {tooltip && (
+        {tooltip && isCollapsed && (
           <div
             role="tooltip"
             style={{ top: tooltip.top, left: tooltip.left }}
-            className={cn(
-              "fixed -translate-y-1/2 px-3 py-1.5 rounded-[9999px] text-[12px] font-medium whitespace-nowrap pointer-events-none z-[120] shadow-[var(--pw-shadow-overlay)]",
-              isLiquid
-                ? "bg-[#1E130D] text-[#FBF3EA] border border-[rgba(246,215,176,0.24)]"
-                : "bg-[var(--pw-ink)] text-white"
-            )}
+            className="fixed -translate-y-1/2 px-2.5 py-1 rounded-[8px] text-[12px] font-medium whitespace-nowrap pointer-events-none z-[120] bg-[#21130E] text-[#F5EEE7] border border-[rgba(245,238,231,0.18)] shadow-[var(--pw-shadow-overlay)]"
           >
             {tooltip.label}
           </div>
         )}
       </aside>
 
-      {/* Mobile & Tablet Drawer (< 1024px) holding ALL navigation */}
+      {/* Mobile & Tablet Drawer (< 1024px) holding ALL grouped navigation */}
       <PwDrawer
         open={isOpen}
         onOpenChange={setIsOpen}
         title="Navigation"
-        description="Switch workspaces, tools, or account settings."
+        description="Switch workspaces, finance tools, or account settings."
         width="sm"
-        className={cn(
-          "lg:hidden",
-          isLiquid && "bg-[#1E130D] text-[#FBF3EA] border-[rgba(246,215,176,0.22)]"
-        )}
+        className="lg:hidden bg-[#21130E] text-[#F5EEE7] border-[rgba(245,238,231,0.14)]"
         footer={
-          <PwButton
-            type="button"
-            variant="danger"
-            onClick={handleLogout}
-            className="w-full"
-          >
+          <PwButton type="button" variant="danger" onClick={handleLogout} className="w-full">
             <LogOut className="h-4 w-4" aria-hidden="true" />
             <span>Logout</span>
           </PwButton>
         }
       >
-        <div className="space-y-6">
-          <div className="space-y-1.5">
-            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--pw-ink-muted)]">
-              Workspace
-            </p>
-            <nav aria-label="Workspace navigation" className="space-y-1">
-              {TOP_NAV_ITEMS.map((item) => {
-                const Icon = item.icon
-                const active = isRouteActive(item.href)
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setIsOpen(false)}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex items-center gap-3 px-3.5 py-2.5 rounded-[14px] text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]",
-                      active
-                        ? isLiquid
-                          ? "bg-[#E8742C] text-[#140D0A] font-semibold"
-                          : "bg-[var(--pw-ink)] text-white font-semibold"
-                        : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-surface-subtle)] hover:text-[var(--pw-ink)]"
-                    )}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{item.name}</span>
-                  </Link>
-                )
-              })}
-            </nav>
-          </div>
-
-          <div className="space-y-1.5 pt-4 border-t border-[var(--pw-border)]">
-            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--pw-ink-muted)]">
-              Operations &amp; Account
-            </p>
-            <nav aria-label="Operations navigation" className="space-y-1">
-              {RAIL_TOP_ITEMS.map((item) => {
-                const Icon = item.icon
-                const active = isRouteActive(item.href)
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setIsOpen(false)}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex items-center gap-3 px-3.5 py-2.5 rounded-[14px] text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]",
-                      active
-                        ? isLiquid
-                          ? "bg-[#E8742C] text-[#140D0A] font-semibold"
-                          : "bg-[var(--pw-ink)] text-white font-semibold"
-                        : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-surface-subtle)] hover:text-[var(--pw-ink)]"
-                    )}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{item.name}</span>
-                  </Link>
-                )
-              })}
-
-              <Link
-                href="/settings"
-                onClick={() => setIsOpen(false)}
-                aria-current={isRouteActive("/settings") ? "page" : undefined}
-                className={cn(
-                  "flex items-center gap-3 px-3.5 py-2.5 rounded-[14px] text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]",
-                  isRouteActive("/settings")
-                    ? isLiquid
-                      ? "bg-[#E8742C] text-[#140D0A] font-semibold"
-                      : "bg-[var(--pw-ink)] text-white font-semibold"
-                    : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-surface-subtle)] hover:text-[var(--pw-ink)]"
-                )}
-              >
-                <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Settings</span>
-              </Link>
-            </nav>
-          </div>
+        <div className="space-y-5">
+          {SIDEBAR_GROUPS.map((group) => (
+            <div key={group.label} className="space-y-1.5">
+              <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#B9A99D]">
+                {group.label}
+              </p>
+              <nav aria-label={group.label} className="space-y-1">
+                {group.items.map((item) => {
+                  const Icon = item.icon
+                  const active = isRouteActive(item.href)
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setIsOpen(false)}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex items-center gap-3 px-3.5 py-2.5 rounded-[10px] text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28A35]",
+                        active
+                          ? "bg-[rgba(242,138,53,0.18)] text-[#F5EEE7] font-semibold"
+                          : "text-[#B9A99D] hover:bg-[rgba(245,238,231,0.06)] hover:text-[#F5EEE7] font-medium"
+                      )}
+                    >
+                      <Icon
+                        className={cn("h-4 w-4 shrink-0", active && "text-[#F28A35]")}
+                        aria-hidden="true"
+                      />
+                      <span>{item.name}</span>
+                    </Link>
+                  )
+                })}
+              </nav>
+            </div>
+          ))}
         </div>
       </PwDrawer>
     </>

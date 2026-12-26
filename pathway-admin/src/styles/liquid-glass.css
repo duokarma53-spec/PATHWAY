@@ -1,83 +1,83 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   PATHWAY CRM — WARM AMBER & COPPER LIQUID GLASS THEME
-   Shared palette tokens exclusively:
-     #140D0A (espresso canvas)
-     #1E130D (deep warm surface)
-     #C2531C (burnt orange)
-     #E8742C (tangerine primary accent)
-     #F4A261 (apricot)
-     #F6D7B0 (champagne highlight & specular edges)
-     #8C3F1D (copper)
-     #FBF3EA (primary text)
-     #C9B5A6 (secondary text)
+   PATHWAY CRM — SMOKED ESPRESSO & AMBER SAAS DESIGN SYSTEM
+   Palette:
+     #140D0A (deep espresso main background)
+     #21130E (dark chocolate secondary background)
+     #241610 (smoked charcoal brown card surface)
+     #F28A35 (warm amber/orange primary accent)
+     #A6754B (muted bronze secondary accent)
+     #F5EEE7 (warm ivory primary text)
+     #B9A99D (muted beige secondary text)
    ───────────────────────────────────────────────────────────────────────────── */
 
 :root {
   --pw-lg-bg: #140D0A;
-  --pw-lg-area: #1E130D;
-  --pw-lg-burnt: #C2531C;
-  --pw-lg-tangerine: #E8742C;
+  --pw-lg-area: #21130E;
+  --pw-lg-card: #241610;
+  --pw-lg-burnt: #C8631D;
+  --pw-lg-tangerine: #F28A35;
   --pw-lg-apricot: #F4A261;
-  --pw-lg-champagne: #F6D7B0;
+  --pw-lg-bronze: #A6754B;
+  --pw-lg-champagne: #F5EEE7;
   --pw-lg-copper: #8C3F1D;
-  --pw-lg-text: #FBF3EA;
-  --pw-lg-text-secondary: #C9B5A6;
+  --pw-lg-text: #F5EEE7;
+  --pw-lg-text-secondary: #B9A99D;
 }
 
 .pw-liquid-scope {
   color-scheme: dark;
 
-  /* Remap shared --pw-* component tokens inside liquid glass viewports */
+  /* Remap shared --pw-* component tokens inside smoked-glass viewports */
   --pw-bg: var(--pw-lg-bg);
-  --pw-canvas: var(--pw-lg-bg);
-  --pw-surface: rgba(30, 19, 13, 0.92);
-  --pw-surface-subtle: rgba(30, 19, 13, 0.72);
-  --pw-surface-muted: rgba(140, 63, 29, 0.22);
+  --pw-canvas: var(--pw-lg-area);
+  --pw-surface: rgba(33, 19, 14, 0.88);
+  --pw-surface-subtle: rgba(20, 13, 10, 0.62);
+  --pw-surface-muted: rgba(166, 117, 75, 0.16);
   --pw-ink: var(--pw-lg-text);
   --pw-ink-secondary: var(--pw-lg-text-secondary);
-  --pw-ink-muted: #C9B5A6;
-  --pw-border: rgba(246, 215, 176, 0.16);
-  --pw-border-strong: rgba(246, 215, 176, 0.28);
+  --pw-ink-muted: #B9A99D;
+  --pw-border: rgba(245, 238, 231, 0.1);
+  --pw-border-strong: rgba(245, 238, 231, 0.2);
 
   --pw-orange: var(--pw-lg-tangerine);
-  --pw-orange-hover: var(--pw-lg-apricot);
-  --pw-orange-soft: rgba(232, 116, 44, 0.18);
-  --pw-orange-subtle: rgba(232, 116, 44, 0.18);
+  --pw-orange-hover: #F59D52;
+  --pw-orange-soft: rgba(242, 138, 53, 0.15);
+  --pw-orange-subtle: rgba(242, 138, 53, 0.15);
   --pw-orange-ink: var(--pw-lg-bg);
-  --pw-orange-text: var(--pw-lg-apricot);
+  --pw-orange-text: #F4A261;
 
-  /* Semantic tones mapped strictly to the warm copper/amber palette */
-  --pw-success: var(--pw-lg-apricot);
-  --pw-success-soft: rgba(244, 162, 97, 0.16);
-  --pw-success-subtle: rgba(244, 162, 97, 0.16);
-  --pw-warning: var(--pw-lg-champagne);
-  --pw-warning-soft: rgba(246, 215, 176, 0.14);
-  --pw-warning-subtle: rgba(246, 215, 176, 0.14);
-  --pw-danger: var(--pw-lg-apricot);
-  --pw-danger-hover: var(--pw-lg-tangerine);
-  --pw-danger-soft: rgba(194, 83, 28, 0.28);
-  --pw-danger-subtle: rgba(194, 83, 28, 0.28);
-  --pw-info: var(--pw-lg-champagne);
-  --pw-info-soft: rgba(246, 215, 176, 0.12);
+  /* Semantic tones tuned for legible dark SaaS surfaces */
+  --pw-success: #58B987;
+  --pw-success-soft: rgba(88, 185, 135, 0.14);
+  --pw-success-subtle: rgba(88, 185, 135, 0.14);
+  --pw-warning: #F2B05E;
+  --pw-warning-soft: rgba(242, 176, 94, 0.14);
+  --pw-warning-subtle: rgba(242, 176, 94, 0.14);
+  --pw-danger: #F07167;
+  --pw-danger-hover: #E0594E;
+  --pw-danger-soft: rgba(240, 113, 103, 0.16);
+  --pw-danger-subtle: rgba(240, 113, 103, 0.16);
+  --pw-info: #D9B79C;
+  --pw-info-soft: rgba(166, 117, 75, 0.16);
 
-  --pw-radius-card: 28px;
-  --pw-radius-modal: 28px;
-  --pw-radius-control: 9999px;
-  --pw-shadow-card: 0 24px 48px -18px rgba(10, 5, 3, 0.72), 0 8px 22px -8px rgba(20, 13, 10, 0.62);
-  --pw-shadow-overlay: 0 28px 60px -16px rgba(10, 5, 3, 0.85), 0 10px 26px -8px rgba(20, 13, 10, 0.7);
+  --pw-radius-card: 16px;
+  --pw-radius-modal: 18px;
+  --pw-radius-control: 10px;
+  --pw-shadow-card: 0 10px 28px -12px rgba(8, 4, 2, 0.65), 0 2px 8px -2px rgba(14, 7, 4, 0.45);
+  --pw-shadow-overlay: 0 22px 48px -14px rgba(6, 3, 2, 0.86), 0 6px 18px -6px rgba(14, 7, 4, 0.65);
 
-  /* Also align legacy --ds-* tokens so portaled dialogs/dropdowns stay warm espresso */
+  /* Align legacy --ds-* tokens so shared dialogs/inputs stay consistent */
   --ds-bg: var(--pw-lg-bg);
   --ds-surface: var(--pw-lg-area);
-  --ds-border: rgba(246, 215, 176, 0.2);
+  --ds-border: rgba(245, 238, 231, 0.12);
   --ds-text: var(--pw-lg-text);
   --ds-text-secondary: var(--pw-lg-text-secondary);
   --ds-accent: var(--pw-lg-tangerine);
-  --ds-accent-hover: var(--pw-lg-apricot);
-  --ds-accent-subtle: rgba(232, 116, 44, 0.18);
-  --ds-success: var(--pw-lg-apricot);
-  --ds-warning: var(--pw-lg-champagne);
-  --ds-danger: var(--pw-lg-apricot);
+  --ds-accent-hover: #F59D52;
+  --ds-accent-subtle: rgba(242, 138, 53, 0.15);
+  --ds-success: #58B987;
+  --ds-warning: #F2B05E;
+  --ds-danger: #F07167;
 
   background-color: var(--pw-lg-bg);
   color: var(--pw-lg-text);
@@ -85,313 +85,173 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Refractive Ambient Backdrop Shapes */
-@keyframes pwAmberFloatOne {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(28px, 18px, 0) scale(1.06); }
-}
-
-@keyframes pwAmberFloatTwo {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(-26px, -22px, 0) scale(1.05); }
-}
-
-@keyframes pwAmberFloatThree {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(18px, -16px, 0) scale(0.96); }
-}
-
+/* Subtle warm ambient backdrop depth (restrained so foreground stays crisp) */
 .pw-ambient-orb-1 {
-  background: radial-gradient(circle at 35% 35%, rgba(244, 162, 97, 0.36) 0%, rgba(232, 116, 44, 0.22) 38%, rgba(194, 83, 28, 0.08) 65%, transparent 78%);
-  animation: pwAmberFloatOne 26s ease-in-out infinite;
+  background: radial-gradient(circle at 35% 35%, rgba(242, 138, 53, 0.14) 0%, rgba(166, 117, 75, 0.08) 45%, transparent 76%);
 }
 
 .pw-ambient-orb-2 {
-  background: radial-gradient(circle at 50% 45%, rgba(194, 83, 28, 0.34) 0%, rgba(140, 63, 29, 0.22) 45%, rgba(30, 19, 13, 0) 76%);
-  animation: pwAmberFloatTwo 32s ease-in-out infinite;
+  background: radial-gradient(circle at 50% 45%, rgba(166, 117, 75, 0.12) 0%, rgba(33, 19, 14, 0) 74%);
 }
 
 .pw-ambient-orb-3 {
-  background: radial-gradient(circle at 45% 55%, rgba(246, 215, 176, 0.14) 0%, rgba(140, 63, 29, 0.24) 42%, transparent 74%);
-  animation: pwAmberFloatThree 29s ease-in-out infinite;
+  background: radial-gradient(circle at 45% 55%, rgba(200, 99, 29, 0.1) 0%, rgba(33, 19, 14, 0) 72%);
 }
 
-/* Liquid Glass Cards — Prominent top lens reflection, bright champagne TL bevel, deep warm lift */
+/* Smoked Charcoal-Brown Translucent SaaS Cards */
 .pw-liquid-card {
   position: relative;
-  border-radius: 28px;
+  border-radius: 16px;
+  border: 1px solid rgba(245, 238, 231, 0.1);
   background: linear-gradient(
-    155deg,
-    rgba(56, 33, 21, 0.56) 0%,
-    rgba(34, 21, 14, 0.52) 48%,
-    rgba(22, 14, 10, 0.72) 100%
+    160deg,
+    rgba(39, 23, 17, 0.86) 0%,
+    rgba(28, 17, 13, 0.88) 100%
   );
-  -webkit-backdrop-filter: blur(28px) saturate(140%);
-  backdrop-filter: blur(28px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(115%);
+  backdrop-filter: blur(12px) saturate(115%);
   box-shadow:
-    inset 0 1.5px 0 rgba(251, 243, 234, 0.36),
-    inset 0 -22px 34px -14px rgba(10, 5, 3, 0.88),
-    inset 0 -3px 10px rgba(20, 13, 10, 0.68),
-    0 30px 64px -16px rgba(8, 4, 2, 0.9),
-    0 12px 28px -8px rgba(14, 7, 4, 0.75);
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease;
+    inset 0 1px 0 rgba(245, 238, 231, 0.08),
+    0 12px 30px -14px rgba(6, 3, 2, 0.72);
+  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
 }
 
 .pw-liquid-card-opaque {
   position: relative;
-  border-radius: 28px;
+  border-radius: 16px;
+  border: 1px solid rgba(245, 238, 231, 0.1);
   background: linear-gradient(
-    155deg,
-    rgba(42, 25, 16, 0.94) 0%,
-    rgba(30, 19, 13, 0.92) 55%,
-    rgba(20, 13, 10, 0.96) 100%
+    160deg,
+    rgba(35, 21, 15, 0.95) 0%,
+    rgba(24, 15, 11, 0.97) 100%
   );
-  -webkit-backdrop-filter: blur(28px) saturate(140%);
-  backdrop-filter: blur(28px) saturate(140%);
   box-shadow:
-    inset 0 1.5px 0 rgba(251, 243, 234, 0.32),
-    inset 0 -22px 34px -14px rgba(10, 5, 3, 0.9),
-    inset 0 -3px 10px rgba(20, 13, 10, 0.7),
-    0 32px 66px -16px rgba(8, 4, 2, 0.92),
-    0 12px 28px -8px rgba(14, 7, 4, 0.78);
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease;
+    inset 0 1px 0 rgba(245, 238, 231, 0.07),
+    0 14px 32px -14px rgba(6, 3, 2, 0.78);
+  transition: border-color 180ms ease, transform 180ms ease;
 }
 
 .pw-liquid-card-hero {
   position: relative;
-  border-radius: 28px;
+  border-radius: 16px;
+  border: 1px solid rgba(242, 138, 53, 0.34);
   background: linear-gradient(
-    144deg,
-    #F6D7B0 0%,
-    #F4A261 24%,
-    #E8742C 66%,
-    #C2531C 100%
+    155deg,
+    rgba(56, 30, 19, 0.92) 0%,
+    rgba(33, 19, 14, 0.94) 100%
   );
-  color: #140D0A;
-  -webkit-backdrop-filter: blur(28px) saturate(140%);
-  backdrop-filter: blur(28px) saturate(140%);
+  color: #F5EEE7;
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  backdrop-filter: blur(12px) saturate(120%);
   box-shadow:
-    inset 0 2px 0 rgba(251, 243, 234, 0.88),
-    inset 0 -24px 36px -12px rgba(140, 63, 29, 0.65),
-    inset 0 -3px 10px rgba(20, 13, 10, 0.32),
-    0 32px 64px -16px rgba(10, 5, 3, 0.88),
-    0 14px 30px -8px rgba(194, 83, 28, 0.42);
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease;
+    inset 0 1px 0 rgba(242, 138, 53, 0.28),
+    0 14px 32px -14px rgba(6, 3, 2, 0.78);
+  transition: border-color 180ms ease, transform 180ms ease;
 }
 
-/* 1px Champagne top-left bright edge bevel fading cleanly toward bottom-right */
 .pw-liquid-card::before,
 .pw-liquid-card-opaque::before,
 .pw-liquid-card-hero::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(
-    135deg,
-    rgba(251, 243, 234, 0.82) 0%,
-    rgba(246, 215, 176, 0.56) 18%,
-    rgba(244, 162, 97, 0.22) 45%,
-    rgba(140, 63, 29, 0.08) 72%,
-    rgba(20, 13, 10, 0) 100%
-  );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  z-index: 2;
+  display: none;
 }
 
-.pw-liquid-card-hero::before {
-  background: linear-gradient(
-    135deg,
-    rgba(251, 243, 234, 0.96) 0%,
-    rgba(246, 215, 176, 0.68) 26%,
-    rgba(194, 83, 28, 0.16) 66%,
-    rgba(20, 13, 10, 0) 100%
-  );
-}
-
-/* Curved top lens specular arc + smooth cursor sheen */
 .pw-liquid-sheen {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: 1;
-  background:
-    radial-gradient(
-      96% 40% at 50% -8%,
-      rgba(251, 243, 234, 0.28) 0%,
-      rgba(246, 215, 176, 0.16) 34%,
-      rgba(244, 162, 97, 0.04) 56%,
-      transparent 72%
-    ),
-    radial-gradient(
-      72% 26% at 22% 2%,
-      rgba(251, 243, 234, 0.16) 0%,
-      transparent 62%
-    ),
-    radial-gradient(
-      340px circle at var(--lx, 24%) var(--ly, 16%),
-      rgba(246, 215, 176, 0.14) 0%,
-      rgba(244, 162, 97, 0.04) 44%,
-      transparent 72%
-    );
-  opacity: 0.96;
-  transition: opacity 250ms ease;
-}
-
-.pw-liquid-card-hero .pw-liquid-sheen {
-  background:
-    radial-gradient(
-      96% 42% at 50% -8%,
-      rgba(251, 243, 234, 0.52) 0%,
-      rgba(246, 215, 176, 0.2) 38%,
-      transparent 70%
-    ),
-    radial-gradient(
-      68% 24% at 22% 2%,
-      rgba(251, 243, 234, 0.26) 0%,
-      transparent 62%
-    ),
-    radial-gradient(
-      320px circle at var(--lx, 24%) var(--ly, 16%),
-      rgba(251, 243, 234, 0.28) 0%,
-      rgba(246, 215, 176, 0.08) 45%,
-      transparent 70%
-    );
+  display: none;
 }
 
 .pw-liquid-card:hover,
 .pw-liquid-card-opaque:hover,
 .pw-liquid-card-hero:hover {
-  transform: translateY(-2px);
+  border-color: rgba(242, 138, 53, 0.26);
   box-shadow:
-    inset 0 1.5px 0 rgba(251, 243, 234, 0.44),
-    inset 0 -22px 34px -14px rgba(10, 5, 3, 0.9),
-    inset 0 -3px 10px rgba(20, 13, 10, 0.72),
-    0 36px 72px -16px rgba(8, 4, 2, 0.94),
-    0 14px 30px -8px rgba(14, 7, 4, 0.8);
+    inset 0 1px 0 rgba(245, 238, 231, 0.12),
+    0 16px 36px -14px rgba(6, 3, 2, 0.84);
 }
 
-.pw-liquid-card-hero:hover {
-  box-shadow:
-    inset 0 2px 0 rgba(251, 243, 234, 0.94),
-    inset 0 -24px 36px -12px rgba(140, 63, 29, 0.68),
-    inset 0 -3px 10px rgba(20, 13, 10, 0.34),
-    0 38px 74px -16px rgba(10, 5, 3, 0.92),
-    0 16px 34px -8px rgba(194, 83, 28, 0.48);
-}
-
-/* Raised Pill Buttons sitting noticeably above glass cards */
+/* Strategic Pill & Action Buttons */
 .pw-liquid-scope button[data-pw-variant="primary"],
 .pw-liquid-scope a[data-pw-variant="primary"] {
-  background: linear-gradient(155deg, #F6D7B0 0%, #F4A261 24%, #E8742C 78%, #C2531C 100%);
+  background: #F28A35;
   color: #140D0A;
-  border: 1px solid rgba(251, 243, 234, 0.55);
-  box-shadow:
-    inset 0 1.5px 0 rgba(251, 243, 234, 0.78),
-    inset 0 -3px 6px rgba(140, 63, 29, 0.38),
-    0 10px 22px -6px rgba(10, 5, 3, 0.86),
-    0 3px 10px -2px rgba(232, 116, 44, 0.32);
+  border: 1px solid #F28A35;
+  box-shadow: 0 6px 16px -6px rgba(242, 138, 53, 0.45);
 }
 
 .pw-liquid-scope button[data-pw-variant="primary"]:hover,
 .pw-liquid-scope a[data-pw-variant="primary"]:hover {
-  background: linear-gradient(155deg, #FBF3EA 0%, #F6D7B0 28%, #F4A261 80%, #E8742C 100%);
-  transform: translateY(-1px);
+  background: #F59D52;
+  border-color: #F59D52;
 }
 
 .pw-liquid-scope button[data-pw-variant="secondary"],
 .pw-liquid-scope a[data-pw-variant="secondary"] {
-  background: linear-gradient(160deg, rgba(66, 39, 25, 0.88) 0%, rgba(34, 21, 14, 0.95) 100%);
-  color: #FBF3EA;
-  border: 1px solid rgba(246, 215, 176, 0.36);
-  box-shadow:
-    inset 0 1px 0 rgba(251, 243, 234, 0.44),
-    inset 0 -3px 8px rgba(10, 5, 3, 0.65),
-    0 8px 18px -5px rgba(10, 5, 3, 0.84);
+  background: rgba(39, 23, 17, 0.9);
+  color: #F5EEE7;
+  border: 1px solid rgba(245, 238, 231, 0.16);
+  box-shadow: 0 4px 12px -6px rgba(6, 3, 2, 0.65);
 }
 
 .pw-liquid-scope button[data-pw-variant="secondary"]:hover,
 .pw-liquid-scope a[data-pw-variant="secondary"]:hover {
-  background: linear-gradient(160deg, rgba(84, 49, 30, 0.92) 0%, rgba(44, 26, 17, 0.96) 100%);
-  border-color: rgba(246, 215, 176, 0.56);
-  transform: translateY(-1px);
+  background: rgba(52, 31, 23, 0.95);
+  border-color: rgba(245, 238, 231, 0.28);
 }
 
 .pw-liquid-scope button[data-pw-variant="dark"],
 .pw-liquid-scope a[data-pw-variant="dark"] {
-  background: linear-gradient(160deg, #2C1A11 0%, #140D0A 100%);
-  color: #FBF3EA;
-  border: 1px solid rgba(246, 215, 176, 0.36);
-  box-shadow:
-    inset 0 1px 0 rgba(251, 243, 234, 0.42),
-    inset 0 -3px 8px rgba(10, 5, 3, 0.72),
-    0 10px 22px -6px rgba(10, 5, 3, 0.88);
+  background: #21130E;
+  color: #F5EEE7;
+  border: 1px solid rgba(245, 238, 231, 0.18);
+  box-shadow: 0 4px 12px -6px rgba(6, 3, 2, 0.72);
 }
 
 .pw-liquid-scope button[data-pw-variant="dark"]:hover,
 .pw-liquid-scope a[data-pw-variant="dark"]:hover {
-  background: linear-gradient(160deg, #3A2216 0%, #1E130D 100%);
-  border-color: rgba(246, 215, 176, 0.54);
-  transform: translateY(-1px);
+  background: #2D1A13;
+  border-color: rgba(242, 138, 53, 0.35);
 }
 
 .pw-liquid-scope button[data-pw-variant="danger"],
 .pw-liquid-scope a[data-pw-variant="danger"] {
-  background: linear-gradient(155deg, #E8742C 0%, #C2531C 58%, #8C3F1D 100%);
-  color: #FBF3EA;
-  border: 1px solid rgba(246, 215, 176, 0.4);
-  box-shadow:
-    inset 0 1.5px 0 rgba(251, 243, 234, 0.42),
-    inset 0 -3px 8px rgba(20, 13, 10, 0.55),
-    0 10px 20px -6px rgba(10, 5, 3, 0.85);
+  background: rgba(240, 113, 103, 0.18);
+  color: #F5EEE7;
+  border: 1px solid rgba(240, 113, 103, 0.45);
+  box-shadow: none;
 }
 
 .pw-liquid-scope button[data-pw-variant="danger"]:hover,
 .pw-liquid-scope a[data-pw-variant="danger"]:hover {
-  background: linear-gradient(155deg, #F4A261 0%, #C2531C 62%, #8C3F1D 100%);
-  transform: translateY(-1px);
+  background: #E0594E;
+  color: #140D0A;
 }
 
 .pw-liquid-scope button[data-pw-variant="ghost"],
 .pw-liquid-scope a[data-pw-variant="ghost"] {
-  color: #C9B5A6;
+  color: #B9A99D;
 }
 
 .pw-liquid-scope button[data-pw-variant="ghost"]:hover,
 .pw-liquid-scope a[data-pw-variant="ghost"]:hover {
-  background: rgba(246, 215, 176, 0.12);
-  color: #FBF3EA;
+  background: rgba(245, 238, 231, 0.08);
+  color: #F5EEE7;
 }
 
-/* Liquid Shell Primitives (Topbar, Rail & Tab Tracks) */
+/* Navbar & Sidebar Surfaces */
 .pw-liquid-scope .pw-liquid-shell-pill {
   position: relative;
-  background: linear-gradient(
-    152deg,
-    rgba(48, 28, 18, 0.82) 0%,
-    rgba(28, 17, 12, 0.78) 100%
-  );
-  -webkit-backdrop-filter: blur(28px) saturate(140%);
-  backdrop-filter: blur(28px) saturate(140%);
-  border: 1px solid rgba(246, 215, 176, 0.3);
-  box-shadow:
-    inset 0 1.5px 0 rgba(251, 243, 234, 0.36),
-    inset 0 -12px 20px -10px rgba(10, 5, 3, 0.82),
-    0 22px 44px -14px rgba(8, 4, 2, 0.86);
+  background: rgba(26, 15, 11, 0.92);
+  -webkit-backdrop-filter: blur(14px) saturate(115%);
+  backdrop-filter: blur(14px) saturate(115%);
+  border: 1px solid rgba(245, 238, 231, 0.1);
+  box-shadow: 0 10px 26px -12px rgba(6, 3, 2, 0.72);
 }
 
-/* Nested recessed slots inside liquid cards */
+/* Nested recessed slots inside cards */
 .pw-liquid-scope .pw-liquid-well {
-  border-radius: 18px;
-  border: 1px solid rgba(246, 215, 176, 0.16);
-  background: rgba(14, 8, 5, 0.68);
-  box-shadow: inset 0 2px 8px rgba(10, 5, 3, 0.78);
+  border-radius: 12px;
+  border: 1px solid rgba(245, 238, 231, 0.09);
+  background: rgba(20, 13, 10, 0.65);
+  box-shadow: inset 0 1px 0 rgba(245, 238, 231, 0.04);
 }
 
 .pw-liquid-no-lift:hover {
@@ -399,16 +259,16 @@
 }
 
 .pw-liquid-scope select option {
-  background-color: #1E130D;
-  color: #FBF3EA;
+  background-color: #21130E;
+  color: #F5EEE7;
 }
 
 .pw-liquid-scope input,
 .pw-liquid-scope select,
 .pw-liquid-scope textarea {
-  background-color: rgba(20, 13, 10, 0.92);
+  background-color: rgba(20, 13, 10, 0.88);
   color: var(--pw-lg-text);
-  border-color: rgba(246, 215, 176, 0.22);
+  border-color: rgba(245, 238, 231, 0.14);
 }
 
 .pw-liquid-scope input::placeholder,
@@ -417,20 +277,18 @@
   opacity: 0.72;
 }
 
-/* Keep modals & dropdown menus dark espresso & crisp with subtle specular bevel */
+/* Keep modals & dropdown menus dark chocolate & crisp */
 .pw-liquid-scope [role="menu"],
 .pw-liquid-scope [role="dialog"] {
-  background-color: #1E130D;
+  background-color: #21130E;
   color: var(--pw-lg-text);
-  border-color: rgba(246, 215, 176, 0.28);
-  box-shadow:
-    inset 0 1.5px 0 rgba(251, 243, 234, 0.28),
-    0 28px 60px -16px rgba(8, 4, 2, 0.92);
+  border-color: rgba(245, 238, 231, 0.16);
+  box-shadow: 0 24px 52px -16px rgba(6, 3, 2, 0.9);
 }
 
 .pw-liquid-sliding-indicator {
   transition-property: transform, opacity;
-  transition-duration: 280ms;
+  transition-duration: 240ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform, opacity;
 }
@@ -440,22 +298,12 @@
   .pw-liquid-card,
   .pw-liquid-card-opaque,
   .pw-liquid-scope .pw-liquid-shell-pill {
-    background: #1E130D;
-  }
-
-  .pw-liquid-card-hero {
-    background: #E8742C;
+    background: #21130E;
   }
 }
 
 /* Respect reduced motion strictly */
 @media (prefers-reduced-motion: reduce) {
-  .pw-ambient-orb-1,
-  .pw-ambient-orb-2,
-  .pw-ambient-orb-3 {
-    animation: none !important;
-  }
-
   .pw-liquid-card,
   .pw-liquid-card-opaque,
   .pw-liquid-card-hero,
