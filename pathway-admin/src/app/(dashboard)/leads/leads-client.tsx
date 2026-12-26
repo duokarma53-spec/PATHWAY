@@ -934,8 +934,7 @@ export function LeadsClientView({
       )}
 
       {/* Filter & Search Bar */}
-      <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4 space-y-3">
-        <span className="pw-liquid-sheen" aria-hidden="true" />
+      <div className="glass-panel p-4 space-y-3">
         <div className="relative z-[3] space-y-3">
         <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
           <div className="flex-1 min-w-0">
@@ -1021,7 +1020,7 @@ export function LeadsClientView({
         </div>
 
         {selectedLeads.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 p-3 pw-liquid-well">
+          <div className="glass-pill rounded-[14px] flex flex-wrap items-center justify-between gap-2 p-3">
             <span className="text-[13px] font-semibold text-[var(--pw-ink)] tabular-nums">
               {selectedLeads.length} lead{selectedLeads.length > 1 ? "s" : ""} selected
             </span>
@@ -1061,8 +1060,7 @@ export function LeadsClientView({
       </div>
 
       {/* Main Leads Table */}
-      <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-        <span className="pw-liquid-sheen" aria-hidden="true" />
+      <div className="gymos-table overflow-hidden">
         <div className="relative z-[3]">
         {loading ? (
           <PwTableSkeleton rows={6} columns={7} />
@@ -1103,7 +1101,7 @@ export function LeadsClientView({
             <div className="overflow-x-auto custom-scrollbar">
               <table className="w-full text-left border-collapse text-[14px] tabular-nums">
                 <thead>
-                  <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)] text-[#C9B5A6]">
+                  <tr className="border-b border-[#8F8270]/20 text-[#77736C]">
                     <th className="py-3 px-4 w-10">
                       <input
                         type="checkbox"
@@ -1160,7 +1158,7 @@ export function LeadsClientView({
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[rgba(246,215,176,0.1)]">
+                <tbody className="divide-y divide-[#8F8270]/15">
                   {pagedLeads.map((lead) => {
                     const isSelected = selectedLeads.includes(lead.id)
                     const cleanPhone = (lead.phone || "").replace(/[^0-9]/g, "")
@@ -1170,8 +1168,8 @@ export function LeadsClientView({
                         onClick={() => openLeadDrawer(lead)}
                         className={`cursor-pointer transition-colors ${
                           isSelected
-                            ? "bg-[rgba(232,116,44,0.16)]"
-                            : "hover:bg-[rgba(246,215,176,0.06)]"
+                            ? "bg-[#E99445]/16"
+                            : "hover:bg-white/45"
                         }`}
                       >
                         <td className="py-3.5 px-4" onClick={(e) => e.stopPropagation()}>
@@ -1186,7 +1184,7 @@ export function LeadsClientView({
 
                         <td className="py-3.5 px-3 min-w-[200px]">
                           <div className="flex items-center gap-2.5">
-                            <div className="h-9 w-9 rounded-[9999px] bg-[linear-gradient(135deg,#F4A261_0%,#E8742C_100%)] border border-[rgba(251,243,234,0.45)] text-[#140D0A] flex items-center justify-center font-bold text-[12px] shrink-0">
+                            <div className="h-9 w-9 rounded-full bg-[#E99445] border border-white/50 text-white flex items-center justify-center font-bold text-[12px] shrink-0 shadow-sm">
                               {lead.avatar || lead.name.slice(0, 2).toUpperCase()}
                             </div>
                             <div className="min-w-0">

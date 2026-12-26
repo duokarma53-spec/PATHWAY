@@ -565,26 +565,25 @@ export function DocumentsClientView({
             {students.slice(0, 3).map((s) => (
               <div
                 key={s.id}
-                className="pw-liquid-card p-4"
+                className="glass-card glass-card-interactive p-4"
               >
-                <span className="pw-liquid-sheen" aria-hidden="true" />
                 <div className="relative z-[3] space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[13px] font-semibold text-[#FBF3EA] truncate">
+                  <span className="text-[13px] font-semibold text-[#33312E] truncate">
                     {s.name}
                   </span>
-                  <span className="text-[13px] font-bold text-[#F4A261] tabular-nums">
+                  <span className="text-[13px] font-bold text-[#B45D14] tabular-nums">
                     {s.documentProgress}%
                   </span>
                 </div>
-                <div className="h-2 rounded-full bg-[rgba(246,215,176,0.12)] overflow-hidden">
+                <div className="h-2 rounded-full bg-[#8F8270]/18 overflow-hidden">
                   <div
-                    className="h-full bg-[linear-gradient(90deg,#C2531C_0%,#F6D7B0_100%)] rounded-full transition-all duration-500"
+                    className="h-full bg-[#59AD58] rounded-full transition-all duration-500"
                     style={{ width: `${Math.min(100, Math.max(0, s.documentProgress))}%` }}
                   />
                 </div>
-                <p className="text-[11px] text-[#C9B5A6] truncate">
-                  Target: <strong className="text-[#FBF3EA]">{s.destination}</strong>
+                <p className="text-[11px] text-[#77736C] truncate">
+                  Target: <strong className="text-[#33312E]">{s.destination}</strong>
                 </p>
                 </div>
               </div>
@@ -594,8 +593,7 @@ export function DocumentsClientView({
       )}
 
       {/* Filter Toolbar */}
-      <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4">
-        <span className="pw-liquid-sheen" aria-hidden="true" />
+      <div className="glass-panel p-4">
         <div className="relative z-[3] flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
           <div className="flex-1 min-w-0">
             <PwInput
@@ -675,13 +673,12 @@ export function DocumentsClientView({
           onAction={clearFilters}
         />
       ) : (
-        <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-          <span className="pw-liquid-sheen" aria-hidden="true" />
+        <div className="gymos-table overflow-hidden">
           <div className="relative z-[3]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-[14px] min-w-[780px] tabular-nums">
               <thead>
-                <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)]">
+                <tr className="border-b border-[#8F8270]/20 text-[#77736C]">
                   <SortableHead
                     label="Document File"
                     active={sort.key === "fileName"}
@@ -721,13 +718,13 @@ export function DocumentsClientView({
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[rgba(246,215,176,0.1)]">
+              <tbody className="divide-y divide-[#8F8270]/15">
                 {pagedDocs.map((doc) => {
                   const localReadable = canReadDocLocally(doc)
                   return (
                     <tr
                       key={doc.id}
-                      className="hover:bg-[rgba(246,215,176,0.06)] transition-colors"
+                      className="hover:bg-white/45 transition-colors"
                     >
                       <td className="py-3.5 px-5 min-w-[210px]">
                         <div className="flex items-center gap-3">

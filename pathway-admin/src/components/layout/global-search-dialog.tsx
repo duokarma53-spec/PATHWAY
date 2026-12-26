@@ -339,51 +339,51 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl p-0 overflow-hidden bg-[#21130E] border border-[rgba(245,238,231,0.16)] rounded-[18px] text-[#F5EEE7] shadow-[0_24px_56px_-14px_rgba(6,3,2,0.92)]">
-        <div className="flex items-center px-4 py-3.5 border-b border-[rgba(245,238,231,0.1)] gap-3">
-          <Search className="h-4 w-4 text-[#F28A35] shrink-0" aria-hidden="true" />
+      <DialogContent className="glass-overlay max-w-2xl p-0 overflow-hidden rounded-[24px] text-[#33312E]">
+        <div className="flex items-center px-4 py-3.5 border-b border-[#8F8270]/20 bg-white/30 gap-3 pr-12">
+          <Search className="h-4 w-4 text-[#E99445] shrink-0" aria-hidden="true" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search students, enquiries, applications, follow-ups, payments..."
-            className="flex-1 bg-transparent border-0 text-sm text-[#F5EEE7] placeholder:text-[#B9A99D] outline-none font-medium"
+            className="flex-1 bg-transparent border-0 text-sm text-[#33312E] placeholder:text-[#77736C] outline-none font-medium"
             autoFocus
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery("")}
-              className="p-1.5 rounded-[8px] text-[#B9A99D] hover:text-[#F5EEE7] hover:bg-[rgba(245,238,231,0.08)]"
+              className="p-1.5 rounded-full text-[#77736C] hover:text-[#33312E] hover:bg-white/50"
               aria-label="Clear query"
             >
               <X className="h-4 w-4" />
             </button>
           )}
-          <span className="text-[11px] tabular-nums bg-[#140D0A] text-[#B9A99D] px-2 py-0.5 rounded-[6px] border border-[rgba(245,238,231,0.14)]">
+          <span className="text-[11px] tabular-nums bg-white/60 text-[#77736C] px-2 py-0.5 rounded-full border border-[#8F8270]/25">
             ESC
           </span>
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto p-3 custom-scrollbar divide-y divide-[rgba(245,238,231,0.08)]">
+        <div className="max-h-[60vh] overflow-y-auto p-3 custom-scrollbar divide-y divide-[#8F8270]/15">
           {!cleanQuery && (
-            <div className="py-10 text-center text-[#B9A99D] space-y-2">
-              <Search className="h-7 w-7 mx-auto opacity-50 text-[#F28A35]" />
-              <p className="text-sm font-medium text-[#F5EEE7]">
+            <div className="py-10 text-center text-[#77736C] space-y-2">
+              <Search className="h-7 w-7 mx-auto opacity-55 text-[#E99445]" />
+              <p className="text-sm font-medium text-[#33312E]">
                 Search across live Pathway CRM records
               </p>
-              <p className="text-xs text-[#B9A99D]">
+              <p className="text-xs text-[#77736C]">
                 Type a student name, enquiry, invoice reference, university, or follow-up task
               </p>
             </div>
           )}
 
           {cleanQuery && !hasResults && (
-            <div className="py-10 text-center text-[#B9A99D]">
-              <p className="text-sm font-medium text-[#F5EEE7]">
+            <div className="py-10 text-center text-[#77736C]">
+              <p className="text-sm font-medium text-[#33312E]">
                 No results found for &quot;{query}&quot;
               </p>
-              <p className="text-xs mt-1 text-[#B9A99D]">
+              <p className="text-xs mt-1 text-[#77736C]">
                 Try searching by student name, country, invoice ref, or university.
               </p>
             </div>
@@ -391,8 +391,8 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
 
           {matchedStudents.length > 0 && (
             <div className="py-2">
-              <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#B9A99D]">
-                <GraduationCap className="h-3.5 w-3.5 text-[#58B987]" /> Students ({matchedStudents.length})
+              <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#77736C]">
+                <GraduationCap className="h-3.5 w-3.5 text-[#59AD58]" /> Students ({matchedStudents.length})
               </div>
               <div className="space-y-1">
                 {matchedStudents.map((s) => (
@@ -400,20 +400,20 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
                     key={s.id}
                     type="button"
                     onClick={() => handleSelect(`/students/${s.id}`)}
-                    className="w-full text-left flex items-center justify-between p-2.5 rounded-[10px] hover:bg-[rgba(245,238,231,0.06)] transition-colors group cursor-pointer"
+                    className="w-full text-left flex items-center justify-between p-2.5 rounded-[12px] hover:bg-white/55 transition-colors group cursor-pointer"
                   >
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#F5EEE7] group-hover:text-[#F28A35] transition-colors flex items-center gap-2">
+                      <div className="text-sm font-semibold text-[#33312E] group-hover:text-[#B45D14] transition-colors flex items-center gap-2">
                         <span>{s.name}</span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#140D0A] text-[#B9A99D] tabular-nums">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/70 border border-[#8F8270]/20 text-[#77736C] tabular-nums">
                           {s.studentCode}
                         </span>
                       </div>
-                      <div className="text-xs text-[#B9A99D] mt-0.5 truncate">
+                      <div className="text-xs text-[#77736C] mt-0.5 truncate">
                         {s.course} • {s.destination} • {s.email}
                       </div>
                     </div>
-                    <ArrowRight className="h-4 w-4 text-[#B9A99D] group-hover:text-[#F28A35] shrink-0" />
+                    <ArrowRight className="h-4 w-4 text-[#77736C] group-hover:text-[#E99445] shrink-0" />
                   </button>
                 ))}
               </div>
@@ -422,8 +422,8 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
 
           {matchedLeads.length > 0 && (
             <div className="py-2">
-              <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#B9A99D]">
-                <Users className="h-3.5 w-3.5 text-[#F28A35]" /> Enquiries ({matchedLeads.length})
+              <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#77736C]">
+                <Users className="h-3.5 w-3.5 text-[#E99445]" /> Enquiries ({matchedLeads.length})
               </div>
               <div className="space-y-1">
                 {matchedLeads.map((l) => (
@@ -431,23 +431,23 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
                     key={l.id}
                     type="button"
                     onClick={() => handleSelect(`/leads/${l.id}`)}
-                    className="w-full text-left flex items-center justify-between p-2.5 rounded-[10px] hover:bg-[rgba(245,238,231,0.06)] transition-colors group cursor-pointer"
+                    className="w-full text-left flex items-center justify-between p-2.5 rounded-[12px] hover:bg-white/55 transition-colors group cursor-pointer"
                   >
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#F5EEE7] group-hover:text-[#F28A35] transition-colors flex items-center gap-2">
+                      <div className="text-sm font-semibold text-[#33312E] group-hover:text-[#B45D14] transition-colors flex items-center gap-2">
                         <span>{l.name}</span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#140D0A] text-[#B9A99D] tabular-nums">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/70 border border-[#8F8270]/20 text-[#77736C] tabular-nums">
                           {l.leadCode}
                         </span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-[rgba(242,138,53,0.16)] text-[#F28A35] font-medium">
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#E99445]/18 text-[#B45D14] font-medium">
                           {l.status}
                         </span>
                       </div>
-                      <div className="text-xs text-[#B9A99D] mt-0.5 truncate">
+                      <div className="text-xs text-[#77736C] mt-0.5 truncate">
                         {l.course} • {l.preferredDestination} • {l.email || "No email"}
                       </div>
                     </div>
-                    <ArrowRight className="h-4 w-4 text-[#B9A99D] group-hover:text-[#F28A35] shrink-0" />
+                    <ArrowRight className="h-4 w-4 text-[#77736C] group-hover:text-[#E99445] shrink-0" />
                   </button>
                 ))}
               </div>
@@ -456,8 +456,8 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
 
           {matchedApplications.length > 0 && (
             <div className="py-2">
-              <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#B9A99D]">
-                <FileText className="h-3.5 w-3.5 text-[#A6754B]" /> Applications ({matchedApplications.length})
+              <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#77736C]">
+                <FileText className="h-3.5 w-3.5 text-[#2876C5]" /> Applications ({matchedApplications.length})
               </div>
               <div className="space-y-1">
                 {matchedApplications.map((a) => (
@@ -465,20 +465,20 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
                     key={a.id}
                     type="button"
                     onClick={() => handleSelect(`/applications/${a.id}`)}
-                    className="w-full text-left flex items-center justify-between p-2.5 rounded-[10px] hover:bg-[rgba(245,238,231,0.06)] transition-colors group cursor-pointer"
+                    className="w-full text-left flex items-center justify-between p-2.5 rounded-[12px] hover:bg-white/55 transition-colors group cursor-pointer"
                   >
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#F5EEE7] group-hover:text-[#F28A35] transition-colors flex items-center gap-2">
+                      <div className="text-sm font-semibold text-[#33312E] group-hover:text-[#B45D14] transition-colors flex items-center gap-2">
                         <span>{a.university}</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-[rgba(166,117,75,0.18)] text-[#F5EEE7] font-medium">
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#2876C5]/14 text-[#1E5B9A] font-medium">
                           {a.applicationCode}
                         </span>
                       </div>
-                      <div className="text-xs text-[#B9A99D] mt-0.5 truncate">
+                      <div className="text-xs text-[#77736C] mt-0.5 truncate">
                         {a.studentName} • {a.course} ({a.intake})
                       </div>
                     </div>
-                    <ArrowRight className="h-4 w-4 text-[#B9A99D] group-hover:text-[#F28A35] shrink-0" />
+                    <ArrowRight className="h-4 w-4 text-[#77736C] group-hover:text-[#E99445] shrink-0" />
                   </button>
                 ))}
               </div>
@@ -487,8 +487,8 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
 
           {matchedTasks.length > 0 && (
             <div className="py-2">
-              <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#B9A99D]">
-                <CheckSquare className="h-3.5 w-3.5 text-[#F2B05E]" /> Follow-ups ({matchedTasks.length})
+              <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#77736C]">
+                <CheckSquare className="h-3.5 w-3.5 text-[#B5761D]" /> Follow-ups ({matchedTasks.length})
               </div>
               <div className="space-y-1">
                 {matchedTasks.map((t) => (
@@ -496,20 +496,20 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
                     key={t.id}
                     type="button"
                     onClick={() => handleSelect(`/tasks`)}
-                    className="w-full text-left flex items-center justify-between p-2.5 rounded-[10px] hover:bg-[rgba(245,238,231,0.06)] transition-colors group cursor-pointer"
+                    className="w-full text-left flex items-center justify-between p-2.5 rounded-[12px] hover:bg-white/55 transition-colors group cursor-pointer"
                   >
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#F5EEE7] group-hover:text-[#F28A35] transition-colors flex items-center gap-2">
+                      <div className="text-sm font-semibold text-[#33312E] group-hover:text-[#B45D14] transition-colors flex items-center gap-2">
                         <span>{t.title}</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-[rgba(242,176,94,0.14)] text-[#F2B05E] font-medium">
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D8A65E]/20 text-[#8B5912] font-medium">
                           {t.priority}
                         </span>
                       </div>
-                      <div className="text-xs text-[#B9A99D] mt-0.5 truncate">
+                      <div className="text-xs text-[#77736C] mt-0.5 truncate">
                         Assigned to {t.assignedStaff} • {t.entityName}
                       </div>
                     </div>
-                    <ArrowRight className="h-4 w-4 text-[#B9A99D] group-hover:text-[#F28A35] shrink-0" />
+                    <ArrowRight className="h-4 w-4 text-[#77736C] group-hover:text-[#E99445] shrink-0" />
                   </button>
                 ))}
               </div>
@@ -518,8 +518,8 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
 
           {matchedPayments.length > 0 && (
             <div className="py-2">
-              <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#B9A99D]">
-                <CreditCard className="h-3.5 w-3.5 text-[#F28A35]" /> Payments ({matchedPayments.length})
+              <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#77736C]">
+                <CreditCard className="h-3.5 w-3.5 text-[#2876C5]" /> Payments ({matchedPayments.length})
               </div>
               <div className="space-y-1">
                 {matchedPayments.map((p) => (
@@ -527,20 +527,20 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
                     key={p.id}
                     type="button"
                     onClick={() => handleSelect(`/payments`)}
-                    className="w-full text-left flex items-center justify-between p-2.5 rounded-[10px] hover:bg-[rgba(245,238,231,0.06)] transition-colors group cursor-pointer"
+                    className="w-full text-left flex items-center justify-between p-2.5 rounded-[12px] hover:bg-white/55 transition-colors group cursor-pointer"
                   >
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#F5EEE7] group-hover:text-[#F28A35] transition-colors flex items-center gap-2">
+                      <div className="text-sm font-semibold text-[#33312E] group-hover:text-[#B45D14] transition-colors flex items-center gap-2">
                         <span>{p.invoiceRef}</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-[rgba(245,238,231,0.08)] text-[#B9A99D] font-medium capitalize">
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/70 border border-[#8F8270]/20 text-[#77736C] font-medium capitalize">
                           {p.status}
                         </span>
                       </div>
-                      <div className="text-xs text-[#B9A99D] mt-0.5 truncate tabular-nums">
+                      <div className="text-xs text-[#77736C] mt-0.5 truncate tabular-nums">
                         {p.studentName} • {p.service} • ₹{p.totalAmount.toLocaleString("en-IN")}
                       </div>
                     </div>
-                    <ArrowRight className="h-4 w-4 text-[#B9A99D] group-hover:text-[#F28A35] shrink-0" />
+                    <ArrowRight className="h-4 w-4 text-[#77736C] group-hover:text-[#E99445] shrink-0" />
                   </button>
                 ))}
               </div>
@@ -549,8 +549,8 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
 
           {matchedSessions.length > 0 && (
             <div className="py-2">
-              <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#B9A99D]">
-                <Calendar className="h-3.5 w-3.5 text-[#A6754B]" /> Sessions ({matchedSessions.length})
+              <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#77736C]">
+                <Calendar className="h-3.5 w-3.5 text-[#E99445]" /> Sessions ({matchedSessions.length})
               </div>
               <div className="space-y-1">
                 {matchedSessions.map((s) => (
@@ -558,17 +558,17 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
                     key={s.id}
                     type="button"
                     onClick={() => handleSelect(`/appointments`)}
-                    className="w-full text-left flex items-center justify-between p-2.5 rounded-[10px] hover:bg-[rgba(245,238,231,0.06)] transition-colors group cursor-pointer"
+                    className="w-full text-left flex items-center justify-between p-2.5 rounded-[12px] hover:bg-white/55 transition-colors group cursor-pointer"
                   >
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#F5EEE7] group-hover:text-[#F28A35] transition-colors">
+                      <div className="text-sm font-semibold text-[#33312E] group-hover:text-[#B45D14] transition-colors">
                         {s.studentName} — {s.type}
                       </div>
-                      <div className="text-xs text-[#B9A99D] mt-0.5">
+                      <div className="text-xs text-[#77736C] mt-0.5">
                         {s.mode} • {s.status}
                       </div>
                     </div>
-                    <ArrowRight className="h-4 w-4 text-[#B9A99D] group-hover:text-[#F28A35] shrink-0" />
+                    <ArrowRight className="h-4 w-4 text-[#77736C] group-hover:text-[#E99445] shrink-0" />
                   </button>
                 ))}
               </div>
@@ -577,8 +577,8 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
 
           {matchedUniversities.length > 0 && (
             <div className="py-2">
-              <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#B9A99D]">
-                <Landmark className="h-3.5 w-3.5 text-[#A6754B]" /> Universities ({matchedUniversities.length})
+              <div className="px-2 pb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#77736C]">
+                <Landmark className="h-3.5 w-3.5 text-[#59AD58]" /> Universities ({matchedUniversities.length})
               </div>
               <div className="space-y-1">
                 {matchedUniversities.map((u) => (
@@ -586,18 +586,18 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
                     key={u.id}
                     type="button"
                     onClick={() => handleSelect(`/universities`)}
-                    className="w-full text-left flex items-center justify-between p-2.5 rounded-[10px] hover:bg-[rgba(245,238,231,0.06)] transition-colors group cursor-pointer"
+                    className="w-full text-left flex items-center justify-between p-2.5 rounded-[12px] hover:bg-white/55 transition-colors group cursor-pointer"
                   >
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#F5EEE7] group-hover:text-[#F28A35] transition-colors flex items-center gap-2">
+                      <div className="text-sm font-semibold text-[#33312E] group-hover:text-[#B45D14] transition-colors flex items-center gap-2">
                         <span>{u.name}</span>
-                        <span className="text-[10px] text-[#B9A99D]">#{u.ranking} Global</span>
+                        <span className="text-[10px] text-[#77736C]">#{u.ranking} Global</span>
                       </div>
-                      <div className="text-xs text-[#B9A99D] mt-0.5 truncate">
+                      <div className="text-xs text-[#77736C] mt-0.5 truncate">
                         {u.city}, {u.country} • {u.tuitionRange}
                       </div>
                     </div>
-                    <ArrowRight className="h-4 w-4 text-[#B9A99D] group-hover:text-[#F28A35] shrink-0" />
+                    <ArrowRight className="h-4 w-4 text-[#77736C] group-hover:text-[#E99445] shrink-0" />
                   </button>
                 ))}
               </div>

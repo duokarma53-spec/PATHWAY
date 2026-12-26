@@ -18,18 +18,29 @@ import {
   LogOut,
   ShieldAlert,
   UserCheck,
-  ChevronsLeft,
-  ChevronsRight,
 } from "lucide-react"
 import { useState, useEffect, useRef } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { clearAllCrmCache } from "@/lib/cache/crm-cache"
 import { useSidebar } from "@/contexts/sidebar-context"
+import { BrandLogo } from "@/components/ui/brand-logo"
 import { PwButton, PwDrawer } from "@/components/design-system"
 
 const SESSION_DURATION_MS = 5 * 60 * 60 * 1000 // 5 hours
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000 // 30 minutes inactivity timeout
 export const SESSION_START_KEY = "pathway_session_start"
+
+export const PRIMARY_CAPSULE_ITEMS = [
+  { name: "Dashboard", href: "/", icon: LayoutDashboard },
+  { name: "Enquiries", href: "/leads", icon: Users },
+  { name: "Students", href: "/students", icon: GraduationCap },
+  { name: "Applications", href: "/applications", icon: FileText },
+  { name: "Universities", href: "/universities", icon: Landmark },
+  { name: "Follow-ups", href: "/tasks", icon: CheckSquare },
+  { name: "Payments", href: "/payments", icon: CreditCard },
+  { name: "Reports", href: "/reports", icon: BarChart3 },
+  { name: "Settings", href: "/settings", icon: Settings },
+] as const
 
 export const SIDEBAR_GROUPS = [
   {
@@ -45,9 +56,7 @@ export const SIDEBAR_GROUPS = [
   },
   {
     label: "FINANCE",
-    items: [
-      { name: "Payments", href: "/payments", icon: CreditCard },
-    ],
+    items: [{ name: "Payments", href: "/payments", icon: CreditCard }],
   },
   {
     label: "MANAGEMENT",
@@ -112,19 +121,19 @@ function SecurityReminderBanner({ onLogout }: { onLogout: () => void }) {
     <div
       className={cn(
         "fixed bottom-4 right-4 z-[200] w-[calc(100vw-32px)] max-w-sm",
-        "rounded-[16px] bg-[#21130E] border border-[rgba(245,238,231,0.16)] shadow-[var(--pw-shadow-overlay)] p-4"
+        "glass-overlay rounded-[20px] p-4"
       )}
     >
       <div className="flex items-start gap-3 mb-3">
-        <div className="h-9 w-9 rounded-[10px] bg-[rgba(242,138,53,0.15)] border border-[rgba(242,138,53,0.28)] flex items-center justify-center shrink-0">
-          <ShieldAlert className="h-4 w-4 text-[#F28A35]" aria-hidden="true" />
+        <div className="h-9 w-9 rounded-[12px] bg-[#E99445]/20 border border-[#E99445]/40 flex items-center justify-center shrink-0">
+          <ShieldAlert className="h-4 w-4 text-[#B45D14]" aria-hidden="true" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-[14px] font-semibold text-[#F5EEE7] leading-tight">
+          <p className="text-[14px] font-semibold text-[#33312E] leading-tight">
             Security Reminder
           </p>
-          <p className="text-[12px] text-[#B9A99D] mt-1 leading-snug">
-            You&apos;ve been logged in for <strong className="text-[#F5EEE7] font-semibold">5 hours</strong>. Please log out and sign back in.
+          <p className="text-[12px] text-[#77736C] mt-1 leading-snug">
+            You&apos;ve been logged in for <strong className="text-[#33312E] font-semibold">5 hours</strong>. Please log out and sign back in.
           </p>
         </div>
       </div>
@@ -157,7 +166,7 @@ function SecurityReminderBanner({ onLogout }: { onLogout: () => void }) {
 export function Sidebar() {
   const pathname = usePathname()
   const router = useRouter()
-  const { isOpen, setIsOpen, isCollapsed, toggleCollapsed } = useSidebar()
+  const { isOpen, setIsOpen } = useSidebar()
   const [tooltip, setTooltip] = useState<{ label: string; top: number; left: number } | null>(null)
 
   const handleLogout = async () => {
@@ -173,12 +182,11 @@ export function Sidebar() {
   }
 
   const showTip = (label: string, el: HTMLElement) => {
-    if (!isCollapsed) return
     const rect = el.getBoundingClientRect()
     setTooltip({
       label,
       top: rect.top + rect.height / 2,
-      left: rect.right + 10,
+      left: rect.right + 12,
     })
   }
 
@@ -191,118 +199,89 @@ export function Sidebar() {
     <>
       <SecurityReminderBanner onLogout={handleLogout} />
 
-      {/* Desktop Left Sidebar (>= 1024px) */}
+      {/* Desktop Floating Left Vertical Capsule (.glass-capsule, 58px wide, max-h 650px) */}
       <aside
         aria-label="CRM module navigation"
-        className={cn(
-          "hidden lg:flex flex-col justify-between shrink-0 border-r border-[rgba(245,238,231,0.08)] bg-[#190F0B]/90 backdrop-blur-md transition-[width] duration-200 select-none z-20",
-          isCollapsed ? "w-[68px]" : "w-[228px]"
-        )}
+        className="hidden lg:flex flex-col items-center justify-between self-center w-[58px] max-h-[650px] h-fit shrink-0 glass-capsule rounded-full py-3 select-none z-20"
       >
-        <div className="flex-1 overflow-y-auto custom-scrollbar py-4 px-2.5 space-y-5">
-          {SIDEBAR_GROUPS.map((group) => (
-            <div key={group.label} className="space-y-1">
-              {!isCollapsed && (
-                <p className="px-2.5 pb-1 text-[10.5px] font-semibold tracking-[0.09em] uppercase text-[#B9A99D]/75">
-                  {group.label}
-                </p>
-              )}
-              <nav aria-label={group.label} className="space-y-0.5">
-                {group.items.map((item) => {
-                  const Icon = item.icon
-                  const active = isRouteActive(item.href)
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      prefetch={true}
-                      title={isCollapsed ? item.name : undefined}
-                      aria-label={item.name}
-                      aria-current={active ? "page" : undefined}
-                      onMouseEnter={(e) => showTip(item.name, e.currentTarget)}
-                      onMouseLeave={hideTip}
-                      onFocus={(e) => showTip(item.name, e.currentTarget)}
-                      onBlur={hideTip}
-                      className={cn(
-                        "relative flex items-center rounded-[10px] text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28A35]",
-                        isCollapsed ? "h-10 w-10 mx-auto justify-center" : "gap-2.5 px-2.5 py-2",
-                        active
-                          ? "bg-[rgba(242,138,53,0.16)] text-[#F5EEE7] font-semibold"
-                          : "text-[#B9A99D] hover:bg-[rgba(245,238,231,0.06)] hover:text-[#F5EEE7] font-medium"
-                      )}
-                    >
-                      {active && !isCollapsed && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#F28A35]"
-                        />
-                      )}
-                      <Icon
-                        className={cn(
-                          "h-[17px] w-[17px] shrink-0",
-                          active ? "text-[#F28A35]" : "text-current"
-                        )}
-                        aria-hidden="true"
-                      />
-                      {!isCollapsed && <span className="truncate">{item.name}</span>}
-                    </Link>
-                  )
-                })}
-              </nav>
-            </div>
-          ))}
-        </div>
+        {/* Top Consultancy Brand Mark */}
+        <Link
+          href="/"
+          title="Pathway Education CRM"
+          aria-label="Pathway Dashboard"
+          className="mb-2.5 flex items-center justify-center size-9 rounded-full bg-white/60 border border-white/75 shadow-sm hover:scale-105 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
+        >
+          <BrandLogo size="xs" className="border-0 bg-transparent p-0 rounded-full" />
+        </Link>
 
-        {/* Bottom Collapse Toggle & Logout */}
-        <div className="border-t border-[rgba(245,238,231,0.08)] p-2.5 space-y-1">
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            onMouseEnter={(e) => showTip(isCollapsed ? "Expand sidebar" : "Collapse sidebar", e.currentTarget)}
+        {/* 9 Primary Module Icons */}
+        <nav aria-label="Primary CRM navigation" className="flex flex-col items-center gap-1.5">
+          {PRIMARY_CAPSULE_ITEMS.map((item) => {
+            const Icon = item.icon
+            const active = isRouteActive(item.href)
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                prefetch={true}
+                aria-label={item.name}
+                aria-current={active ? "page" : undefined}
+                onMouseEnter={(e) => showTip(item.name, e.currentTarget)}
+                onMouseLeave={hideTip}
+                onFocus={(e) => showTip(item.name, e.currentTarget)}
+                onBlur={hideTip}
+                className={cn(
+                  "flex items-center justify-center size-9 rounded-[12px] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]",
+                  active
+                    ? "bg-[#E99445] text-white shadow-[0_6px_16px_rgba(233,148,69,0.42)]"
+                    : "text-[#585651] hover:bg-white/45 hover:text-[#33312E]"
+                )}
+              >
+                <Icon className="h-[17px] w-[17px]" strokeWidth={1.7} aria-hidden="true" />
+              </Link>
+            )
+          })}
+        </nav>
+
+        {/* Divider + Bottom Quick Controls */}
+        <div className="mt-2.5 pt-2.5 border-t border-[#8F8270]/25 flex flex-col items-center gap-1.5">
+          <Link
+            href="/appointments"
+            prefetch={true}
+            aria-label="Counselling Sessions"
+            onMouseEnter={(e) => showTip("Sessions & Calendar", e.currentTarget)}
             onMouseLeave={hideTip}
-            onFocus={(e) => showTip(isCollapsed ? "Expand sidebar" : "Collapse sidebar", e.currentTarget)}
+            onFocus={(e) => showTip("Sessions & Calendar", e.currentTarget)}
             onBlur={hideTip}
             className={cn(
-              "flex items-center rounded-[10px] text-[13px] font-medium text-[#B9A99D] hover:bg-[rgba(245,238,231,0.06)] hover:text-[#F5EEE7] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28A35]",
-              isCollapsed ? "h-10 w-10 mx-auto justify-center" : "w-full gap-2.5 px-2.5 py-2"
+              "flex items-center justify-center size-9 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]",
+              isRouteActive("/appointments")
+                ? "bg-[#E99445] text-white shadow-[0_6px_16px_rgba(233,148,69,0.42)]"
+                : "text-[#585651] hover:bg-white/45 hover:text-[#33312E]"
             )}
           >
-            {isCollapsed ? (
-              <ChevronsRight className="h-[17px] w-[17px]" aria-hidden="true" />
-            ) : (
-              <>
-                <ChevronsLeft className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
-                <span>Collapse sidebar</span>
-              </>
-            )}
-          </button>
+            <Calendar className="h-[16px] w-[16px]" strokeWidth={1.7} aria-hidden="true" />
+          </Link>
 
           <button
             type="button"
-            title="Logout"
             aria-label="Logout"
             onClick={handleLogout}
             onMouseEnter={(e) => showTip("Logout", e.currentTarget)}
             onMouseLeave={hideTip}
             onFocus={(e) => showTip("Logout", e.currentTarget)}
             onBlur={hideTip}
-            className={cn(
-              "flex items-center rounded-[10px] text-[13px] font-medium text-[#B9A99D] hover:bg-[rgba(240,113,103,0.14)] hover:text-[#F07167] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28A35]",
-              isCollapsed ? "h-10 w-10 mx-auto justify-center" : "w-full gap-2.5 px-2.5 py-2"
-            )}
+            className="flex items-center justify-center size-9 rounded-full bg-[#3A3530] text-white hover:bg-[#C84979] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
           >
-            <LogOut className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
-            {!isCollapsed && <span>Logout</span>}
+            <LogOut className="h-[15px] w-[15px]" strokeWidth={1.8} aria-hidden="true" />
           </button>
         </div>
 
-        {tooltip && isCollapsed && (
+        {tooltip && (
           <div
             role="tooltip"
             style={{ top: tooltip.top, left: tooltip.left }}
-            className="fixed -translate-y-1/2 px-2.5 py-1 rounded-[8px] text-[12px] font-medium whitespace-nowrap pointer-events-none z-[120] bg-[#21130E] text-[#F5EEE7] border border-[rgba(245,238,231,0.18)] shadow-[var(--pw-shadow-overlay)]"
+            className="fixed -translate-y-1/2 px-3 py-1 rounded-full text-[11.5px] font-medium whitespace-nowrap pointer-events-none z-[120] bg-[#33312E]/95 text-white border border-white/20 shadow-lg"
           >
             {tooltip.label}
           </div>
@@ -314,9 +293,9 @@ export function Sidebar() {
         open={isOpen}
         onOpenChange={setIsOpen}
         title="Navigation"
-        description="Switch workspaces, finance tools, or account settings."
+        description="Switch CRM modules, finance tools, or account settings."
         width="sm"
-        className="lg:hidden bg-[#21130E] text-[#F5EEE7] border-[rgba(245,238,231,0.14)]"
+        className="lg:hidden"
         footer={
           <PwButton type="button" variant="danger" onClick={handleLogout} className="w-full">
             <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -327,7 +306,7 @@ export function Sidebar() {
         <div className="space-y-5">
           {SIDEBAR_GROUPS.map((group) => (
             <div key={group.label} className="space-y-1.5">
-              <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#B9A99D]">
+              <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#77736C]">
                 {group.label}
               </p>
               <nav aria-label={group.label} className="space-y-1">
@@ -341,16 +320,13 @@ export function Sidebar() {
                       onClick={() => setIsOpen(false)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex items-center gap-3 px-3.5 py-2.5 rounded-[10px] text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28A35]",
+                        "flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]",
                         active
-                          ? "bg-[rgba(242,138,53,0.18)] text-[#F5EEE7] font-semibold"
-                          : "text-[#B9A99D] hover:bg-[rgba(245,238,231,0.06)] hover:text-[#F5EEE7] font-medium"
+                          ? "bg-[#E99445] text-white font-semibold shadow-sm"
+                          : "text-[#585651] hover:bg-white/50 hover:text-[#33312E] font-medium"
                       )}
                     >
-                      <Icon
-                        className={cn("h-4 w-4 shrink-0", active && "text-[#F28A35]")}
-                        aria-hidden="true"
-                      />
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>{item.name}</span>
                     </Link>
                   )

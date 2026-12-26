@@ -56,7 +56,7 @@ export function PwDrawer({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#140D0A]/70 backdrop-blur-[4px]"
+      className="fixed inset-0 z-50 flex justify-end bg-[#33312E]/30 backdrop-blur-[4px]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onOpenChange(false)
       }}
@@ -67,18 +67,18 @@ export function PwDrawer({
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         className={cn(
-          "relative w-full h-full bg-[#1E130D] border-l border-[rgba(246,215,176,0.28)] shadow-[inset_0_1.5px_0_rgba(251,243,234,0.24),0_28px_60px_-16px_rgba(8,4,2,0.94)] sm:rounded-l-[28px] flex flex-col overflow-hidden text-[#FBF3EA]",
+          "glass-overlay relative w-full h-full sm:rounded-l-[28px] flex flex-col overflow-hidden text-[#33312E]",
           WIDTH_CLASSES[width],
           className
         )}
       >
-        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-[rgba(246,215,176,0.14)] shrink-0">
+        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-[#8F8270]/20 bg-white/25 shrink-0">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-[18px] font-bold text-[#FBF3EA] leading-snug">
+            <h2 id={titleId} className="font-display text-[18px] font-bold text-[#33312E] leading-snug">
               {title}
             </h2>
             {description && (
-              <p id={descId} className="text-[13px] text-[#C9B5A6] mt-1">
+              <p id={descId} className="text-[13px] text-[#77736C] mt-1">
                 {description}
               </p>
             )}
@@ -87,7 +87,7 @@ export function PwDrawer({
             type="button"
             onClick={() => onOpenChange(false)}
             aria-label="Close drawer"
-            className="h-8 w-8 rounded-[9999px] border border-[rgba(246,215,176,0.22)] bg-[rgba(20,13,10,0.68)] text-[#C9B5A6] hover:text-[#FBF3EA] hover:bg-[rgba(246,215,176,0.12)] flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4A261]"
+            className="h-8 w-8 rounded-full border border-[#8F8270]/25 bg-white/55 text-[#77736C] hover:text-[#33312E] hover:bg-white/85 flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -96,7 +96,7 @@ export function PwDrawer({
         <div className="px-6 py-5 overflow-y-auto custom-scrollbar flex-1">{children}</div>
 
         {footer && (
-          <div className="flex flex-wrap items-center justify-end gap-2.5 px-6 py-4 border-t border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)] shrink-0">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 px-6 py-4 border-t border-[#8F8270]/20 bg-white/25 shrink-0">
             {footer}
           </div>
         )}

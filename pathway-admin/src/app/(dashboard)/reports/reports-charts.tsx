@@ -40,22 +40,22 @@ export function ReportsAnalyticsCharts({
   return (
     <>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <LiquidCard variant="glass" className="p-6 space-y-4">
+        <LiquidCard variant="glass" className="glass-panel p-6 space-y-4">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-[16px] font-semibold text-[#FBF3EA]">
+              <h2 className="font-display text-[16px] font-bold text-[#33312E]">
                 Enquiries &amp; Conversions
               </h2>
-              <p className="text-[12px] text-[#C9B5A6]">
+              <p className="text-[12px] text-[#77736C]">
                 Last 6 months within selected date filter
               </p>
             </div>
             <div className="flex items-center gap-3 text-[12px] font-medium">
-              <span className="flex items-center gap-1.5 text-[#C9B5A6]">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#F6D7B0]" /> Enquiries
+              <span className="flex items-center gap-1.5 text-[#77736C]">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#59AD58]" /> Enquiries
               </span>
-              <span className="flex items-center gap-1.5 text-[#C9B5A6]">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#E8742C]" /> Converted
+              <span className="flex items-center gap-1.5 text-[#77736C]">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#E99445]" /> Converted
               </span>
             </div>
           </div>
@@ -69,28 +69,28 @@ export function ReportsAnalyticsCharts({
                 >
                   <defs>
                     <linearGradient id="repAreaEnquiries" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#F6D7B0" stopOpacity={0.38} />
-                      <stop offset="100%" stopColor="#8C3F1D" stopOpacity={0.04} />
+                      <stop offset="0%" stopColor="#59AD58" stopOpacity={0.28} />
+                      <stop offset="100%" stopColor="#59AD58" stopOpacity={0.02} />
                     </linearGradient>
                     <linearGradient id="repAreaConverted" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#F4A261" stopOpacity={0.48} />
-                      <stop offset="100%" stopColor="#C2531C" stopOpacity={0.06} />
+                      <stop offset="0%" stopColor="#E99445" stopOpacity={0.34} />
+                      <stop offset="100%" stopColor="#E99445" stopOpacity={0.02} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid
                     strokeDasharray="3 4"
                     vertical={false}
-                    stroke="rgba(246, 215, 176, 0.1)"
+                    stroke="rgba(143, 130, 112, 0.22)"
                   />
                   <XAxis
                     dataKey="month"
-                    stroke="#C9B5A6"
+                    stroke="#8F8270"
                     fontSize={12}
                     tickLine={false}
                     axisLine={false}
                   />
                   <YAxis
-                    stroke="#C9B5A6"
+                    stroke="#8F8270"
                     fontSize={12}
                     tickLine={false}
                     axisLine={false}
@@ -98,20 +98,20 @@ export function ReportsAnalyticsCharts({
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "#1E130D",
-                      border: "1px solid rgba(246, 215, 176, 0.24)",
-                      borderRadius: "18px",
-                      color: "#FBF3EA",
+                      backgroundColor: "rgba(252, 246, 236, 0.94)",
+                      border: "1px solid rgba(255, 255, 255, 0.65)",
+                      borderRadius: "16px",
+                      color: "#33312E",
                       fontSize: "12.5px",
-                      boxShadow: "0 16px 36px -10px rgba(10, 5, 3, 0.85)",
+                      boxShadow: "0 16px 36px -10px rgba(45, 37, 28, 0.24)",
                     }}
-                    labelStyle={{ color: "#F6D7B0", fontWeight: 600 }}
+                    labelStyle={{ color: "#B45D14", fontWeight: 600 }}
                   />
                   <Area
                     type="monotone"
                     dataKey="enquiries"
                     name="Enquiries"
-                    stroke="#F6D7B0"
+                    stroke="#59AD58"
                     strokeWidth={2}
                     fill="url(#repAreaEnquiries)"
                   />
@@ -119,7 +119,7 @@ export function ReportsAnalyticsCharts({
                     type="monotone"
                     dataKey="enrolments"
                     name="Converted"
-                    stroke="#E8742C"
+                    stroke="#E99445"
                     strokeWidth={2.5}
                     fill="url(#repAreaConverted)"
                   />
@@ -136,12 +136,12 @@ export function ReportsAnalyticsCharts({
           </div>
         </LiquidCard>
 
-        <LiquidCard variant="glass" className="p-6 space-y-4">
+        <LiquidCard variant="glass" className="glass-panel p-6 space-y-4">
           <div>
-            <h2 className="text-[16px] font-semibold text-[#FBF3EA]">
+            <h2 className="font-display text-[16px] font-bold text-[#33312E]">
               Lead Conversion Funnel
             </h2>
-            <p className="text-[12px] text-[#C9B5A6]">
+            <p className="text-[12px] text-[#77736C]">
               Progression across stages for the selected period
             </p>
           </div>
@@ -153,17 +153,17 @@ export function ReportsAnalyticsCharts({
                 const pct = Math.round((step.count / max) * 100)
                 const barGradient =
                   i === funnel.length - 1
-                    ? "linear-gradient(90deg, #C2531C 0%, #F4A261 100%)"
-                    : "linear-gradient(90deg, #8C3F1D 0%, #F6D7B0 100%)"
+                    ? "linear-gradient(90deg, #59AD58 0%, #3B8E3A 100%)"
+                    : "linear-gradient(90deg, #E99445 0%, #D8A65E 100%)"
                 return (
                   <div key={step.label} className="space-y-1.5">
                     <div className="flex items-center justify-between text-[13px]">
-                      <span className="font-medium text-[#FBF3EA]">{step.label}</span>
-                      <span className="font-bold text-[#F6D7B0] tabular-nums">
+                      <span className="font-medium text-[#33312E]">{step.label}</span>
+                      <span className="font-bold text-[#B45D14] tabular-nums">
                         {step.count} ({pct}%)
                       </span>
                     </div>
-                    <div className="h-2.5 w-full rounded-full bg-[rgba(246,215,176,0.12)] overflow-hidden">
+                    <div className="h-2.5 w-full rounded-full bg-[#8F8270]/18 overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all"
                         style={{
@@ -187,23 +187,23 @@ export function ReportsAnalyticsCharts({
         </LiquidCard>
       </div>
 
-      <LiquidCard variant="glass" className="p-6 space-y-4">
+      <LiquidCard variant="glass" className="glass-panel p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 className="text-[16px] font-semibold text-[#FBF3EA] flex items-center gap-2">
-              <BarChart3 className="h-4 w-4 text-[#F4A261]" />
+            <h2 className="font-display text-[16px] font-bold text-[#33312E] flex items-center gap-2">
+              <BarChart3 className="h-4 w-4 text-[#E99445]" />
               Monthly Billing &amp; Collections (₹)
             </h2>
-            <p className="text-[12px] text-[#C9B5A6]">
+            <p className="text-[12px] text-[#77736C]">
               Billed amounts vs collected payments over the last 6 months in range.
             </p>
           </div>
           <div className="flex items-center gap-4 text-[12px] font-medium">
-            <span className="flex items-center gap-1.5 text-[#C9B5A6]">
-              <span className="h-3 w-3 rounded-[4px] bg-[#E8742C]" /> Collected
+            <span className="flex items-center gap-1.5 text-[#77736C]">
+              <span className="h-3 w-3 rounded-[4px] bg-[#E99445]" /> Collected
             </span>
-            <span className="flex items-center gap-1.5 text-[#C9B5A6]">
-              <span className="h-3 w-3 rounded-[4px] bg-[#F6D7B0]" /> Billed
+            <span className="flex items-center gap-1.5 text-[#77736C]">
+              <span className="h-3 w-3 rounded-[4px] bg-[#2876C5]" /> Billed
             </span>
           </div>
         </div>
@@ -217,44 +217,43 @@ export function ReportsAnalyticsCharts({
               >
                 <defs>
                   <linearGradient id="repBarCollected" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#F4A261" />
-                    <stop offset="55%" stopColor="#E8742C" />
-                    <stop offset="100%" stopColor="#C2531C" />
+                    <stop offset="0%" stopColor="#E99445" />
+                    <stop offset="100%" stopColor="#D88332" />
                   </linearGradient>
                   <linearGradient id="repBarBilled" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#F6D7B0" />
-                    <stop offset="100%" stopColor="#8C3F1D" />
+                    <stop offset="0%" stopColor="#2876C5" />
+                    <stop offset="100%" stopColor="#1E5B9A" />
                   </linearGradient>
                 </defs>
                 <CartesianGrid
                   strokeDasharray="3 4"
                   vertical={false}
-                  stroke="rgba(246, 215, 176, 0.1)"
+                  stroke="rgba(143, 130, 112, 0.22)"
                 />
                 <XAxis
                   dataKey="month"
-                  stroke="#C9B5A6"
+                  stroke="#8F8270"
                   fontSize={12}
                   tickLine={false}
                   axisLine={false}
                 />
                 <YAxis
-                  stroke="#C9B5A6"
+                  stroke="#8F8270"
                   fontSize={12}
                   tickLine={false}
                   axisLine={false}
                 />
                 <Tooltip
-                  cursor={{ fill: "rgba(246, 215, 176, 0.06)" }}
+                  cursor={{ fill: "rgba(143, 130, 112, 0.10)" }}
                   contentStyle={{
-                    backgroundColor: "#1E130D",
-                    border: "1px solid rgba(246, 215, 176, 0.24)",
-                    borderRadius: "18px",
-                    color: "#FBF3EA",
+                    backgroundColor: "rgba(252, 246, 236, 0.94)",
+                    border: "1px solid rgba(255, 255, 255, 0.65)",
+                    borderRadius: "16px",
+                    color: "#33312E",
                     fontSize: "12.5px",
-                    boxShadow: "0 16px 36px -10px rgba(10, 5, 3, 0.85)",
+                    boxShadow: "0 16px 36px -10px rgba(45, 37, 28, 0.24)",
                   }}
-                  labelStyle={{ color: "#F6D7B0", fontWeight: 600 }}
+                  labelStyle={{ color: "#B45D14", fontWeight: 600 }}
                 />
                 <Bar
                   dataKey="collected"

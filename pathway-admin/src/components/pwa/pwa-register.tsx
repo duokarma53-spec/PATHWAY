@@ -169,24 +169,24 @@ export function PwaRegister() {
         <div
           role="region"
           aria-label="Install Pathway CRM"
-          className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 rounded-[12px] bg-[#21130E]/90 border border-[rgba(245,238,231,0.12)] px-3.5 py-2 shadow-[0_8px_20px_-10px_rgba(6,3,2,0.65)]"
+          className="glass-pill flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 rounded-[16px] px-3.5 py-2"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-8 w-8 rounded-[8px] bg-[#140D0A] border border-[rgba(245,238,231,0.12)] flex items-center justify-center shrink-0 overflow-hidden">
+            <div className="h-8 w-8 rounded-[10px] bg-white/75 border border-white/80 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
               <img src="/images/logo.png" alt="Pathway CRM" className="h-5 w-5 object-contain" />
             </div>
             <div className="min-w-0">
-              <p className="text-[13px] font-semibold text-[#F5EEE7] leading-tight truncate">
+              <p className="text-[13px] font-semibold text-[#33312E] leading-tight truncate">
                 Install Pathway CRM
               </p>
-              <p className="text-[11.5px] text-[#B9A99D] leading-snug truncate">
+              <p className="text-[11.5px] text-[#77736C] leading-snug truncate">
                 Faster access and offline functionality.
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0 ml-auto">
-            <PwButton type="button" variant="primary" size="sm" onClick={handleInstall} className="h-8 rounded-[8px] px-3 text-[12px]">
+            <PwButton type="button" variant="primary" size="sm" onClick={handleInstall} className="h-8 rounded-full px-3.5 text-[12px]">
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Install</span>
             </PwButton>
@@ -194,7 +194,7 @@ export function PwaRegister() {
               type="button"
               onClick={handleDismissInstall}
               aria-label="Dismiss install prompt"
-              className="h-7 w-7 rounded-[8px] border border-[rgba(245,238,231,0.14)] bg-[#140D0A] text-[#B9A99D] hover:text-[#F5EEE7] hover:bg-[#2B1912] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28A35]"
+              className="h-7 w-7 rounded-full border border-[#8F8270]/25 bg-white/60 text-[#77736C] hover:text-[#33312E] hover:bg-white/85 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -206,31 +206,31 @@ export function PwaRegister() {
         <div
           role="region"
           aria-label="Enable notifications"
-          className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 rounded-[12px] bg-[#21130E]/90 border border-[rgba(245,238,231,0.12)] px-3.5 py-2 shadow-[0_8px_20px_-10px_rgba(6,3,2,0.65)]"
+          className="glass-pill flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 rounded-[16px] px-3.5 py-2"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-8 w-8 rounded-[8px] bg-[rgba(242,138,53,0.14)] border border-[rgba(242,138,53,0.28)] flex items-center justify-center shrink-0">
-              <BellRing className="h-4 w-4 text-[#F28A35]" aria-hidden="true" />
+            <div className="h-8 w-8 rounded-[10px] bg-[#E99445]/15 border border-[#E99445]/30 flex items-center justify-center shrink-0">
+              <BellRing className="h-4 w-4 text-[#B45D14]" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <p className="text-[13px] font-semibold text-[#F5EEE7] leading-tight truncate">
+              <p className="text-[13px] font-semibold text-[#33312E] leading-tight truncate">
                 Enable Desktop Notifications
               </p>
-              <p className="text-[11.5px] text-[#B9A99D] leading-snug truncate">
+              <p className="text-[11.5px] text-[#77736C] leading-snug truncate">
                 Receive instant alerts when new student enquiries arrive.
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0 ml-auto">
-            <PwButton type="button" variant="secondary" size="sm" onClick={handleRequestNotifications} className="h-8 rounded-[8px] px-3 text-[12px]">
+            <PwButton type="button" variant="secondary" size="sm" onClick={handleRequestNotifications} className="h-8 rounded-full px-3.5 text-[12px]">
               Allow
             </PwButton>
             <button
               type="button"
               onClick={handleDismissNotif}
               aria-label="Dismiss notification prompt"
-              className="h-7 w-7 rounded-[8px] border border-[rgba(245,238,231,0.14)] bg-[#140D0A] text-[#B9A99D] hover:text-[#F5EEE7] hover:bg-[#2B1912] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28A35]"
+              className="h-7 w-7 rounded-full border border-[#8F8270]/25 bg-white/60 text-[#77736C] hover:text-[#33312E] hover:bg-white/85 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>

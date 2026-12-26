@@ -23,12 +23,11 @@ export default function NewStudentPage() {
         </div>
       </div>
 
-      <div className="pw-liquid-card-opaque pw-liquid-no-lift p-6">
-        <span className="pw-liquid-sheen" aria-hidden="true" />
+      <div className="glass-panel p-6">
         <div className="relative z-[3] space-y-5">
-        <div className="pb-4 border-b border-[rgba(246,215,176,0.14)]">
-          <h2 className="text-[16px] font-semibold text-[#FBF3EA]">Student Information</h2>
-          <p className="text-[13px] text-[#C9B5A6] mt-0.5">
+        <div className="pb-4 border-b border-[#8F8270]/20">
+          <h2 className="font-display text-[16px] font-bold text-[#33312E]">Student Information</h2>
+          <p className="text-[13px] text-[#77736C] mt-0.5">
             Personal, contact, and academic details.
           </p>
         </div>

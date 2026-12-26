@@ -77,7 +77,7 @@ export function TimePicker({
         aria-invalid={ariaInvalid}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "flex h-9 w-full items-center justify-between gap-2 rounded-[4px] border bg-[var(--ds-surface)] px-3 py-1.5 text-[14px] tabular-nums text-left transition-colors focus-visible:outline-none focus-visible:border-[var(--ds-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)]/25 disabled:cursor-not-allowed disabled:bg-[var(--ds-bg)] disabled:text-[var(--ds-text-secondary)]",
+          "flex h-9 w-full items-center justify-between gap-2 rounded-[12px] border bg-[var(--ds-surface)] px-3 py-1.5 text-[14px] tabular-nums text-left transition-colors focus-visible:outline-none focus-visible:border-[var(--ds-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)]/25 disabled:cursor-not-allowed disabled:bg-[var(--ds-bg)] disabled:text-[var(--ds-text-secondary)]",
           ariaInvalid ? "border-[var(--ds-danger)]" : "border-[var(--ds-border)]",
           value ? "text-[var(--ds-text)]" : "text-[var(--ds-text-secondary)]"
         )}
@@ -90,7 +90,7 @@ export function TimePicker({
         <div
           role="listbox"
           aria-label="Choose time (India time)"
-          className="absolute left-0 mt-1.5 w-full min-w-[200px] rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-2 shadow-[var(--ds-shadow-overlay)] z-[90] space-y-2"
+          className="glass-overlay absolute left-0 mt-1.5 w-full min-w-[200px] rounded-[18px] p-2 z-[90] space-y-2"
         >
           <div className="max-h-48 overflow-y-auto custom-scrollbar space-y-0.5">
             {TIME_SLOTS.map((slot) => (

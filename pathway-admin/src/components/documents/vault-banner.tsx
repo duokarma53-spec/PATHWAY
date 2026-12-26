@@ -97,24 +97,23 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
 
   return (
     <>
-      <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4 sm:p-5">
-        <span className="pw-liquid-sheen" aria-hidden="true" />
+      <div className="glass-panel p-4 sm:p-5">
         <div className="relative z-[3] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3 min-w-0">
             {status === "unlocked" ? (
-              <div className="h-9 w-9 rounded-[12px] bg-[rgba(244,162,97,0.16)] border border-[rgba(244,162,97,0.32)] flex items-center justify-center text-[#F4A261] shrink-0">
+              <div className="h-9 w-9 rounded-[12px] bg-[#59AD58]/16 border border-[#59AD58]/32 flex items-center justify-center text-[#256D24] shrink-0">
                 <FolderCheck className="h-4.5 w-4.5" />
               </div>
             ) : status === "locked" ? (
-              <div className="h-9 w-9 rounded-[12px] bg-[rgba(246,215,176,0.14)] border border-[rgba(246,215,176,0.28)] flex items-center justify-center text-[#F6D7B0] shrink-0">
+              <div className="h-9 w-9 rounded-[12px] bg-[#D8A65E]/18 border border-[#D8A65E]/34 flex items-center justify-center text-[#8B5912] shrink-0">
                 <Lock className="h-4.5 w-4.5" />
               </div>
             ) : status === "unsupported" ? (
-              <div className="h-9 w-9 rounded-[12px] bg-[rgba(232,116,44,0.16)] border border-[rgba(246,215,176,0.26)] flex items-center justify-center text-[#F4A261] shrink-0">
+              <div className="h-9 w-9 rounded-[12px] bg-[#E99445]/16 border border-[#E99445]/30 flex items-center justify-center text-[#B45D14] shrink-0">
                 <Smartphone className="h-4.5 w-4.5" />
               </div>
             ) : (
-              <div className="h-9 w-9 rounded-[12px] bg-[rgba(232,116,44,0.18)] border border-[rgba(244,162,97,0.34)] flex items-center justify-center text-[#F4A261] shrink-0">
+              <div className="h-9 w-9 rounded-[12px] bg-[#E99445]/16 border border-[#E99445]/30 flex items-center justify-center text-[#B45D14] shrink-0">
                 <HardDrive className="h-4.5 w-4.5" />
               </div>
             )}
@@ -227,7 +226,7 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
                     toast.success("Unlinked folder from this browser (files remain safely on disk)");
                   }}
                   title="Unlink folder from browser"
-                  className="h-8 w-8 p-0 text-[#C9B5A6] hover:text-[#F4A261] rounded-[9999px]"
+                  className="h-8 w-8 p-0 text-[#77736C] hover:text-[#B45D14] rounded-full"
                 >
                   <Unlink className="h-3.5 w-3.5" />
                 </Button>

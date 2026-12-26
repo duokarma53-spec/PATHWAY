@@ -903,12 +903,11 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
       </div>
 
       {/* Header Profile Card */}
-      <div className="pw-liquid-card p-6 md:p-8">
-        <span className="pw-liquid-sheen" aria-hidden="true" />
+      <div className="glass-card p-6 md:p-8">
         <div className="relative z-[3]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="flex items-start md:items-center gap-4 md:gap-5">
-            <div className="h-16 w-16 md:h-20 md:w-20 rounded-[20px] bg-[linear-gradient(135deg,#F4A261_0%,#E8742C_100%)] border border-[rgba(251,243,234,0.45)] flex items-center justify-center font-bold text-[22px] text-[#140D0A] shrink-0">
+            <div className="h-16 w-16 md:h-20 md:w-20 rounded-[20px] bg-[#E99445] border border-white/50 flex items-center justify-center font-bold text-[22px] text-white shrink-0 shadow-sm">
               {student.avatar || student.name.slice(0, 2).toUpperCase()}
             </div>
 
@@ -977,9 +976,9 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
             <span className="text-[12px] font-medium text-[var(--pw-ink-secondary)] whitespace-nowrap">
               Documents Verified
             </span>
-            <div className="flex-1 bg-[rgba(246,215,176,0.12)] h-2.5 rounded-full overflow-hidden border border-[rgba(246,215,176,0.16)]">
+            <div className="flex-1 bg-[#8F8270]/18 h-2.5 rounded-full overflow-hidden border border-[#8F8270]/20">
               <div
-                className="bg-[linear-gradient(90deg,#C2531C_0%,#F6D7B0_100%)] h-full rounded-full transition-all duration-500"
+                className="bg-[#59AD58] h-full rounded-full transition-all duration-500"
                 style={{ width: `${Math.min(100, Math.max(0, student.documentProgress))}%` }}
               />
             </div>
@@ -1024,12 +1023,11 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
       {activeTab === "overview" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-            <span className="pw-liquid-sheen" aria-hidden="true" />
+          <div className="glass-panel overflow-hidden">
             <div className="relative z-[3]">
-            <div className="px-6 py-4 border-b border-[rgba(246,215,176,0.14)]">
-              <h3 className="text-[15px] font-semibold text-[#FBF3EA] flex items-center gap-2">
-                <Globe className="h-4 w-4 text-[#F4A261]" /> Personal &amp; Identification
+            <div className="px-6 py-4 border-b border-[#8F8270]/20">
+              <h3 className="font-display text-[15px] font-bold text-[#33312E] flex items-center gap-2">
+                <Globe className="h-4 w-4 text-[#E99445]" /> Personal &amp; Identification
               </h3>
             </div>
             <div className="p-6 grid grid-cols-2 gap-5 text-[13px]">
@@ -1055,12 +1053,11 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
             </div>
           </div>
 
-          <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-            <span className="pw-liquid-sheen" aria-hidden="true" />
+          <div className="glass-panel overflow-hidden">
             <div className="relative z-[3]">
-            <div className="px-6 py-4 border-b border-[rgba(246,215,176,0.14)]">
-              <h3 className="text-[15px] font-semibold text-[#FBF3EA] flex items-center gap-2">
-                <GraduationCap className="h-4 w-4 text-[#F6D7B0]" /> Academic &amp; English Scores
+            <div className="px-6 py-4 border-b border-[#8F8270]/20">
+              <h3 className="font-display text-[15px] font-bold text-[#33312E] flex items-center gap-2">
+                <GraduationCap className="h-4 w-4 text-[#59AD58]" /> Academic &amp; English Scores
               </h3>
             </div>
             <div className="p-6 grid grid-cols-2 gap-5 text-[13px]">
@@ -1328,8 +1325,8 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
                       aria-label={`Toggle task ${t.title}`}
                       className={`h-5 w-5 rounded-[6px] border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                         t.status === "Completed"
-                          ? "bg-[linear-gradient(135deg,#F4A261_0%,#E8742C_100%)] border-[#F6D7B0] text-[#140D0A]"
-                          : "border-[rgba(246,215,176,0.3)] bg-[rgba(20,13,10,0.72)]"
+                          ? "bg-[#E99445] border-[#E99445] text-white"
+                          : "border-[#8F8270]/40 bg-white/60"
                       }`}
                     >
                       {t.status === "Completed" && <CheckCircle2 className="h-3.5 w-3.5" />}

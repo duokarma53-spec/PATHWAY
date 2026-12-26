@@ -10,17 +10,17 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-[linear-gradient(155deg,#F6D7B0_0%,#F4A261_24%,#E8742C_78%,#C2531C_100%)] text-[#140D0A] border border-[rgba(251,243,234,0.55)] shadow-[inset_0_1.5px_0_rgba(251,243,234,0.75),0_8px_18px_-6px_rgba(10,5,3,0.82)] hover:brightness-105",
+          "bg-[#E99445] text-white border border-white/35 shadow-[0_8px_20px_-6px_rgba(205,120,48,0.48)] hover:bg-[#DF8633]",
         destructive:
-          "bg-[#C2531C] text-[#FBF3EA] border border-[rgba(246,215,176,0.36)] hover:bg-[#E8742C]",
+          "bg-[#C84979] text-white border border-white/30 hover:bg-[#B23866]",
         outline:
-          "border border-[rgba(246,215,176,0.3)] bg-[rgba(46,27,17,0.82)] text-[#FBF3EA] hover:border-[rgba(246,215,176,0.5)] hover:bg-[rgba(64,37,23,0.9)]",
+          "border border-white/60 bg-white/55 text-[#33312E] hover:bg-white/80",
         secondary:
-          "border border-[rgba(246,215,176,0.32)] bg-[rgba(46,27,17,0.86)] text-[#FBF3EA] hover:border-[rgba(246,215,176,0.52)]",
+          "border border-white/60 bg-white/55 text-[#33312E] hover:bg-white/80",
         ghost:
-          "bg-transparent text-[#C9B5A6] hover:bg-[rgba(246,215,176,0.12)] hover:text-[#FBF3EA]",
+          "bg-transparent text-[#77736C] hover:bg-[#8F8270]/15 hover:text-[#33312E]",
         link:
-          "bg-transparent text-[#F4A261] underline-offset-4 hover:underline",
+          "bg-transparent text-[#B45D14] underline-offset-4 hover:underline",
       },
       size: {
         default: "h-9 px-4 py-2 text-[14px]",

@@ -25,16 +25,16 @@ export function PwEmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center text-center rounded-[16px] border border-dashed border-[rgba(245,238,231,0.16)] bg-[rgba(33,19,14,0.45)] px-6 py-8",
+        "glass-pill flex flex-col items-center justify-center text-center rounded-[20px] border border-dashed border-[#8F8270]/30 px-6 py-8",
         className
       )}
     >
-      <div className="h-10 w-10 rounded-[12px] bg-[rgba(242,138,53,0.12)] border border-[rgba(242,138,53,0.24)] flex items-center justify-center mb-3">
-        <Icon className="h-4.5 w-4.5 text-[#F28A35]" aria-hidden="true" />
+      <div className="h-10 w-10 rounded-full bg-[#E99445]/15 border border-[#E99445]/30 flex items-center justify-center mb-3">
+        <Icon className="h-4.5 w-4.5 text-[#B45D14]" aria-hidden="true" />
       </div>
-      <h3 className="text-[14px] font-semibold text-[#F5EEE7]">{title}</h3>
+      <h3 className="font-display text-[14.5px] font-bold text-[#33312E]">{title}</h3>
       {description && (
-        <p className="text-[13px] text-[#B9A99D] mt-1 max-w-sm leading-relaxed">
+        <p className="text-[13px] text-[#77736C] mt-1 max-w-sm leading-relaxed">
           {description}
         </p>
       )}

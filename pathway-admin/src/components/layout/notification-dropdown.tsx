@@ -34,7 +34,7 @@ import {
 } from "@/lib/notifications/push-service"
 
 // Only real live notifications from Supabase
-export function NotificationDropdown() {
+export function NotificationDropdown({ variant = "default" }: { variant?: "default" | "capsule" }) {
   const [isOpen, setIsOpen] = React.useState(false)
   const [mounted, setMounted] = React.useState(false)
   const dropdownRef = React.useRef<HTMLDivElement>(null)
@@ -210,12 +210,17 @@ export function NotificationDropdown() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="relative h-9 w-9 rounded-[9999px] border border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] hover:bg-[var(--pw-surface)] text-[var(--pw-ink-secondary)] hover:text-[var(--pw-ink)] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]"
+        className={cn(
+          "relative flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]",
+          variant === "capsule"
+            ? "size-8 rounded-full bg-white/15 hover:bg-white/25 text-white"
+            : "h-9 w-9 rounded-[9999px] border border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] hover:bg-[var(--pw-surface)] text-[var(--pw-ink-secondary)] hover:text-[var(--pw-ink)]"
+        )}
         aria-label="View notifications"
       >
-        <Bell className="h-4 w-4" aria-hidden="true" />
+        <Bell className="h-3.5 w-3.5" aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-[9999px] bg-[var(--pw-orange)] text-[10px] font-bold text-[var(--pw-orange-ink)] tabular-nums">
+          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[#E99445] text-[10px] font-bold text-white tabular-nums shadow-sm">
             {unreadCount}
           </span>
         )}
@@ -224,23 +229,23 @@ export function NotificationDropdown() {
       {isOpen && mounted && typeof document !== "undefined" && createPortal(
         <>
           <div
-            className="fixed inset-0 bg-[#140D0A]/60 backdrop-blur-[2px] z-[9998]"
+            className="fixed inset-0 bg-[#33312E]/30 backdrop-blur-[3px] z-[9998]"
             onClick={() => setIsOpen(false)}
             aria-hidden="true"
           />
 
           <div
             ref={dropdownRef}
-            className="fixed top-20 right-3 sm:right-6 w-[calc(100vw-1.5rem)] sm:w-[400px] max-w-[400px] rounded-[28px] border border-[rgba(246,215,176,0.28)] bg-[#1E130D] text-[#FBF3EA] shadow-[inset_0_1.5px_0_rgba(251,243,234,0.28),0_28px_60px_-16px_rgba(8,4,2,0.94)] z-[9999] overflow-hidden"
+            className="glass-overlay fixed top-16 right-3 sm:right-6 w-[calc(100vw-1.5rem)] sm:w-[400px] max-w-[400px] rounded-[24px] text-[#33312E] z-[9999] overflow-hidden"
             role="dialog"
             aria-label="Notifications panel"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.55)]">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[#8F8270]/20 bg-white/25">
               <div className="flex items-center gap-2">
-                <span className="text-[14px] font-semibold text-[#FBF3EA]">Notifications</span>
+                <span className="text-[14px] font-semibold text-[#33312E]">Notifications</span>
                 {unreadCount > 0 && (
-                  <span className="text-[12px] font-semibold px-2 py-0.5 rounded-[9999px] bg-[rgba(232,116,44,0.2)] text-[#F4A261] border border-[rgba(244,162,97,0.3)] tabular-nums">
+                  <span className="text-[11.5px] font-semibold px-2 py-0.5 rounded-full bg-[#E99445]/18 text-[#B45D14] border border-[#E99445]/35 tabular-nums">
                     {unreadCount} new
                   </span>
                 )}
@@ -249,14 +254,14 @@ export function NotificationDropdown() {
                 {unreadCount > 0 && (
                   <button
                     onClick={markAllRead}
-                    className="text-[12px] text-[#F4A261] hover:text-[#F6D7B0] font-semibold flex items-center gap-1 cursor-pointer"
+                    className="text-[12px] text-[#B45D14] hover:text-[#E99445] font-semibold flex items-center gap-1 cursor-pointer"
                   >
                     <Check className="h-3 w-3" /> Mark all read
                   </button>
                 )}
                 <button
                   onClick={() => setIsOpen(false)}
-                  className="h-7 w-7 rounded-[9999px] bg-[rgba(20,13,10,0.68)] border border-[rgba(246,215,176,0.22)] text-[#C9B5A6] hover:text-[#FBF3EA] flex items-center justify-center ml-1 cursor-pointer"
+                  className="h-7 w-7 rounded-full bg-white/55 border border-[#8F8270]/25 text-[#77736C] hover:text-[#33312E] flex items-center justify-center ml-1 cursor-pointer"
                   aria-label="Close notifications"
                 >
                   <X className="h-4 w-4" />
@@ -265,13 +270,13 @@ export function NotificationDropdown() {
             </div>
 
             {/* Mobile Phone Push Notification Action Bar */}
-            <div className="px-4 py-2.5 bg-[rgba(20,13,10,0.42)] border-b border-[rgba(246,215,176,0.12)] flex items-center justify-between gap-2">
+            <div className="px-4 py-2.5 bg-white/20 border-b border-[#8F8270]/15 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <span className={cn(
                   "h-2 w-2 rounded-full shrink-0",
-                  pushStatus === "granted" ? "bg-[#F4A261]" : "bg-[#F6D7B0]"
+                  pushStatus === "granted" ? "bg-[#59AD58]" : "bg-[#E99445]"
                 )} />
-                <span className="text-[12px] font-medium text-[#FBF3EA] truncate">
+                <span className="text-[12px] font-medium text-[#33312E] truncate">
                   {pushStatus === "granted" ? "Phone Alerts Active" : "Get Phone Push Alerts"}
                 </span>
               </div>
@@ -280,7 +285,7 @@ export function NotificationDropdown() {
                 <button
                   type="button"
                   onClick={handleTestPush}
-                  className="shrink-0 text-[12px] font-semibold px-3 py-1 rounded-[9999px] bg-[rgba(244,162,97,0.18)] text-[#F6D7B0] border border-[rgba(246,215,176,0.26)] cursor-pointer"
+                  className="shrink-0 text-[11.5px] font-semibold px-3 py-1 rounded-full bg-white/55 text-[#33312E] border border-white/60 cursor-pointer"
                   title="Send a sample notification to your phone"
                 >
                   Send Test Alert
@@ -289,7 +294,7 @@ export function NotificationDropdown() {
                 <button
                   type="button"
                   onClick={handleEnablePush}
-                  className="shrink-0 text-[12px] font-semibold px-3 py-1 rounded-[9999px] bg-[linear-gradient(155deg,#F6D7B0_0%,#F4A261_30%,#E8742C_100%)] text-[#140D0A] cursor-pointer"
+                  className="shrink-0 text-[11.5px] font-semibold px-3 py-1 rounded-full bg-[#E99445] text-white cursor-pointer"
                 >
                   Turn On
                 </button>
@@ -297,14 +302,14 @@ export function NotificationDropdown() {
             </div>
 
             {/* Notifications List */}
-            <div className="max-h-[380px] overflow-y-auto custom-scrollbar divide-y divide-[rgba(246,215,176,0.1)] bg-[#1E130D]">
+            <div className="max-h-[380px] overflow-y-auto custom-scrollbar divide-y divide-[#8F8270]/15">
               {allNotifications.length === 0 ? (
                 <div className="py-10 px-4 text-center flex flex-col items-center justify-center space-y-2">
-                  <div className="h-10 w-10 rounded-[9999px] bg-[rgba(246,215,176,0.1)] border border-[rgba(246,215,176,0.2)] flex items-center justify-center text-[#F6D7B0]">
+                  <div className="h-10 w-10 rounded-full bg-white/50 border border-white/60 flex items-center justify-center text-[#77736C]">
                     <Inbox className="h-5 w-5" />
                   </div>
-                  <p className="text-xs font-semibold text-[#FBF3EA]">No notifications right now</p>
-                  <p className="text-[11px] text-[#C9B5A6]">New website inquiries and lead updates will appear here live.</p>
+                  <p className="text-xs font-semibold text-[#33312E]">No notifications right now</p>
+                  <p className="text-[11px] text-[#77736C]">New website inquiries and lead updates will appear here live.</p>
                 </div>
               ) : (
                 allNotifications.map((notif) => (
@@ -318,31 +323,31 @@ export function NotificationDropdown() {
                     className={cn(
                       "flex items-start gap-3 p-3.5 transition-all text-left block relative group",
                       !notif.read
-                        ? "bg-[rgba(232,116,44,0.09)] hover:bg-[rgba(232,116,44,0.14)]"
-                        : "hover:bg-[rgba(246,215,176,0.05)]"
+                        ? "bg-[#E99445]/10 hover:bg-[#E99445]/15"
+                        : "hover:bg-white/40"
                     )}
                   >
                     {!notif.read && (
-                      <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-[#E8742C]" />
+                      <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-[#E99445]" />
                     )}
-                    <div className="p-2 rounded-[12px] bg-[rgba(20,13,10,0.68)] border border-[rgba(246,215,176,0.18)] shrink-0 mt-0.5 group-hover:border-[#F4A261] transition-colors">
+                    <div className="p-2 rounded-[12px] bg-white/60 border border-white/70 shrink-0 mt-0.5 group-hover:border-[#E99445] transition-colors">
                       {getIcon(notif.type)}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
-                        <p className={cn("text-xs font-semibold truncate", !notif.read ? "text-[#FBF3EA]" : "text-[#C9B5A6]")}>
+                        <p className={cn("text-xs font-semibold truncate", !notif.read ? "text-[#33312E]" : "text-[#585651]")}>
                           {notif.title}
                         </p>
-                        <span className="text-[12px] text-[#C9B5A6] shrink-0 whitespace-nowrap">
+                        <span className="text-[11px] text-[#77736C] shrink-0 whitespace-nowrap">
                           {relativeTime(notif.createdAt)}
                         </span>
                       </div>
-                      <p className="text-[12px] text-[#C9B5A6] mt-0.5 leading-relaxed line-clamp-2">
+                      <p className="text-[12px] text-[#77736C] mt-0.5 leading-relaxed line-clamp-2">
                         {notif.message}
                       </p>
                     </div>
                     {!notif.read && (
-                      <div className="h-2 w-2 rounded-full bg-[#E8742C] shrink-0 self-center" />
+                      <div className="h-2 w-2 rounded-full bg-[#E99445] shrink-0 self-center" />
                     )}
                   </Link>
                 ))

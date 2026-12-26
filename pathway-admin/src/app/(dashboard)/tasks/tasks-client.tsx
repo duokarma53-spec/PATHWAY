@@ -693,8 +693,7 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
           )}
         </div>
 
-        <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4">
-          <span className="pw-liquid-sheen" aria-hidden="true" />
+        <div className="glass-panel p-4">
           <div className="relative z-[3] flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
             <div className="flex-1 min-w-0">
               <PwInput
@@ -791,13 +790,12 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
           }}
         />
       ) : (
-        <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-          <span className="pw-liquid-sheen" aria-hidden="true" />
+        <div className="gymos-table overflow-hidden">
           <div className="relative z-[3]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-[14px] tabular-nums">
               <thead>
-                <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)]">
+                <tr className="border-b border-[#8F8270]/20 text-[#77736C]">
                   <th className="py-3 px-4 w-12 text-[12px] font-semibold text-[var(--pw-ink-muted)]">
                     Done
                   </th>
@@ -842,14 +840,14 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[rgba(246,215,176,0.1)]">
+              <tbody className="divide-y divide-[#8F8270]/15">
                 {pagedTasks.map((t) => {
                   const isCompleted = t.status === "Completed"
                   const isOverdue = t.status === "Overdue"
                   return (
                     <tr
                       key={t.id}
-                      className="hover:bg-[rgba(246,215,176,0.06)] transition-colors"
+                      className="hover:bg-white/45 transition-colors"
                     >
                       <td className="py-3.5 px-4">
                         <button
@@ -860,8 +858,8 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
                           }
                           className={`h-5 w-5 rounded-[6px] border flex items-center justify-center transition-colors cursor-pointer ${
                             isCompleted
-                              ? "bg-[linear-gradient(135deg,#F4A261_0%,#E8742C_100%)] border-[#F6D7B0] text-[#140D0A]"
-                              : "border-[rgba(246,215,176,0.3)] hover:border-[#F4A261] bg-[rgba(20,13,10,0.72)]"
+                              ? "bg-[#E99445] border-[#E99445] text-white"
+                              : "border-[#8F8270]/40 hover:border-[#E99445] bg-white/60"
                           }`}
                         >
                           {isCompleted && <CheckCircle2 className="h-3.5 w-3.5" />}

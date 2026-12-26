@@ -54,7 +54,7 @@ interface StatusBadgeProps {
 }
 
 export function StatusBadge({ status, className }: StatusBadgeProps) {
-  let tone = "border-[var(--ds-border)] bg-[var(--ds-bg)] text-[var(--ds-text-secondary)]"
+  let tone = "border-[#8F8270]/28 bg-[#8F8270]/14 text-[#585651]"
 
   switch (status) {
     case "New":
@@ -63,7 +63,7 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
     case "Deposit Pending":
     case "Partial":
     case "Scheduled":
-      tone = "border-[var(--ds-border)] bg-[var(--ds-warning-subtle)] text-[var(--ds-warning)]"
+      tone = "border-[#D8A65E]/40 bg-[#D8A65E]/20 text-[#8B5912]"
       break
 
     case "Contacted":
@@ -80,7 +80,7 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
     case "Uploaded":
     case "Conditional Offer":
     case "Visa Processing":
-      tone = "border-[var(--ds-border)] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)]"
+      tone = "border-[#E99445]/38 bg-[#E99445]/18 text-[#B45D14]"
       break
 
     case "Offer Received":
@@ -92,7 +92,7 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
     case "Approved":
     case "Paid":
     case "Converted to Student":
-      tone = "border-[var(--ds-border)] bg-[var(--ds-success-subtle)] text-[var(--ds-success)]"
+      tone = "border-[#59AD58]/32 bg-[#59AD58]/16 text-[#256D24]"
       break
 
     case "Not Interested":
@@ -101,7 +101,7 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
     case "Overdue":
     case "Cancelled":
     case "No-Show":
-      tone = "border-[var(--ds-border)] bg-[var(--ds-danger-subtle)] text-[var(--ds-danger)]"
+      tone = "border-[#C84979]/34 bg-[#C84979]/16 text-[#9B2753]"
       break
   }
 
@@ -125,27 +125,27 @@ export function PriorityBadge({
   priority: PriorityLevel | string
   className?: string
 }) {
-  let tone = "border-[var(--ds-border)] bg-[var(--ds-bg)] text-[var(--ds-text-secondary)]"
+  let tone = "border-[#8F8270]/28 bg-[#8F8270]/14 text-[#585651]"
 
   switch (priority) {
     case "Urgent":
-      tone = "border-[var(--ds-border)] bg-[var(--ds-danger-subtle)] text-[var(--ds-danger)]"
+      tone = "border-[#C84979]/34 bg-[#C84979]/16 text-[#9B2753]"
       break
     case "High":
-      tone = "border-[var(--ds-border)] bg-[var(--ds-warning-subtle)] text-[var(--ds-warning)]"
+      tone = "border-[#D8A65E]/40 bg-[#D8A65E]/20 text-[#8B5912]"
       break
     case "Medium":
-      tone = "border-[var(--ds-border)] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)]"
+      tone = "border-[#E99445]/38 bg-[#E99445]/18 text-[#B45D14]"
       break
     case "Low":
-      tone = "border-[var(--ds-border)] bg-[var(--ds-bg)] text-[var(--ds-text-secondary)]"
+      tone = "border-[#8F8270]/28 bg-[#8F8270]/14 text-[#585651]"
       break
   }
 
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-[4px] border px-2 py-0.5 text-[12px] font-medium whitespace-nowrap",
+        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[12px] font-medium whitespace-nowrap",
         tone,
         className
       )}

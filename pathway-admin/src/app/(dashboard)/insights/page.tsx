@@ -61,20 +61,19 @@ export default async function InsightsPage() {
           description="Create your first study guide or insight article."
         />
       ) : (
-        <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-          <span className="pw-liquid-sheen" aria-hidden="true" />
+        <div className="gymos-table overflow-hidden">
           <div className="relative z-[3]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-[14px]">
               <thead>
-                <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)] text-[12px] font-semibold text-[#C9B5A6]">
+                <tr className="border-b border-[#8F8270]/20 text-[12px] font-semibold text-[#77736C]">
                   <th className="py-3 px-5">Title</th>
                   <th className="py-3 px-3">Category</th>
                   <th className="py-3 px-3">Author</th>
                   <th className="py-3 px-5 text-right">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[rgba(246,215,176,0.1)]">
+              <tbody className="divide-y divide-[#8F8270]/15">
                 {posts.map((post) => {
                   const categoryObj = Array.isArray(post.blog_categories)
                     ? post.blog_categories[0]
@@ -84,7 +83,7 @@ export default async function InsightsPage() {
                   return (
                     <tr
                       key={post.id}
-                      className="hover:bg-[rgba(246,215,176,0.06)] transition-colors"
+                      className="hover:bg-white/45 transition-colors"
                     >
                       <td className="py-3.5 px-5 font-semibold text-[var(--pw-ink)]">
                         {post.title}

@@ -160,18 +160,17 @@ export default function RolesPermissionsPage() {
       </div>
 
       {/* Policy Notice */}
-      <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4">
-        <span className="pw-liquid-sheen" aria-hidden="true" />
+      <div className="glass-panel p-4">
         <div className="relative z-[3] flex items-start gap-3">
-        <Info className="h-4 w-4 text-[#F4A261] shrink-0 mt-0.5" />
-        <div className="text-[13px] text-[#C9B5A6] leading-relaxed">
+        <Info className="h-4 w-4 text-[#E99445] shrink-0 mt-0.5" />
+        <div className="text-[13px] text-[#585651] leading-relaxed">
           Access is enforced strictly on the backend for{" "}
-          <strong className="text-[#FBF3EA]">Super Admin</strong> and{" "}
-          <strong className="text-[#FBF3EA]">Admin</strong> accounts. Non-owner roles (
-          <strong className="text-[#FBF3EA]">Counsellor</strong> and{" "}
-          <strong className="text-[#FBF3EA]">Staff</strong>) have zero CRM or database
+          <strong className="text-[#33312E]">Super Admin</strong> and{" "}
+          <strong className="text-[#33312E]">Admin</strong> accounts. Non-owner roles (
+          <strong className="text-[#33312E]">Counsellor</strong> and{" "}
+          <strong className="text-[#33312E]">Staff</strong>) have zero CRM or database
           privileges, and profile role changes are blocked by database trigger{" "}
-          <code className="text-[12px] bg-[rgba(20,13,10,0.72)] px-1.5 py-0.5 rounded border border-[rgba(246,215,176,0.2)] text-[#F6D7B0]">
+          <code className="text-[12px] bg-white/65 px-1.5 py-0.5 rounded border border-[#8F8270]/25 text-[#B45D14]">
             trg_prevent_profile_role_escalation
           </code>
           .
@@ -195,27 +194,26 @@ export default function RolesPermissionsPage() {
           return (
             <div
               key={info.role}
-              className="pw-liquid-card p-5 overflow-hidden"
+              className="glass-card glass-card-interactive p-5 overflow-hidden"
             >
-              <span className="pw-liquid-sheen" aria-hidden="true" />
               <div className="relative z-[3] space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="h-9 w-9 rounded-[12px] bg-[rgba(246,215,176,0.1)] border border-[rgba(246,215,176,0.22)] flex items-center justify-center text-[#F6D7B0]">
+                <div className="h-9 w-9 rounded-[12px] bg-[#E99445]/16 border border-[#E99445]/30 flex items-center justify-center text-[#B45D14]">
                   <Icon className="h-4 w-4" />
                 </div>
                 <PwStatusBadge status={info.badge} tone={info.tone} />
               </div>
 
               <div>
-                <h2 className="text-[16px] font-bold text-[#FBF3EA]">{info.role}</h2>
-                <p className="text-[12px] text-[#C9B5A6] mt-1 leading-relaxed">
+                <h2 className="font-display text-[16px] font-bold text-[#33312E]">{info.role}</h2>
+                <p className="text-[12px] text-[#77736C] mt-1 leading-relaxed">
                   {info.description}
                 </p>
               </div>
 
-              <div className="pt-2.5 border-t border-[rgba(246,215,176,0.14)] flex items-center justify-between text-[12px]">
-                <span className="text-[#C9B5A6]">Backend Capabilities</span>
-                <span className="tabular-nums font-bold text-[#F6D7B0]">
+              <div className="pt-2.5 border-t border-[#8F8270]/20 flex items-center justify-between text-[12px]">
+                <span className="text-[#77736C]">Backend Capabilities</span>
+                <span className="tabular-nums font-bold text-[#B45D14]">
                   {count} / {total}
                 </span>
               </div>
@@ -226,16 +224,15 @@ export default function RolesPermissionsPage() {
       </div>
 
       {/* Accurate Read-Only Matrix */}
-      <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-        <span className="pw-liquid-sheen" aria-hidden="true" />
+      <div className="gymos-table overflow-hidden">
         <div className="relative z-[3]">
-        <div className="px-6 py-4 border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.46)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="px-6 py-4 border-b border-[#8F8270]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 className="text-[15px] font-semibold text-[var(--pw-ink)] flex items-center gap-2">
-              <Lock className="h-4 w-4 text-[var(--pw-orange)]" />
+            <h2 className="font-display text-[15px] font-bold text-[#33312E] flex items-center gap-2">
+              <Lock className="h-4 w-4 text-[#E99445]" />
               Backend-Enforced Capability Matrix
             </h2>
-            <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-0.5">
+            <p className="text-[12px] text-[#77736C] mt-0.5">
               Reflects live server &amp; RLS behavior only. No client-side role overrides are permitted.
             </p>
           </div>
@@ -244,7 +241,7 @@ export default function RolesPermissionsPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-[13px]">
             <thead>
-              <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)] text-[#C9B5A6] text-[12px] font-semibold">
+              <tr className="border-b border-[#8F8270]/20 text-[#77736C] text-[12px] font-semibold">
                 <th className="py-3 px-5">System Capability &amp; Scope</th>
                 <th className="py-3 px-4 text-center">Super Admin</th>
                 <th className="py-3 px-4 text-center">Admin</th>
@@ -252,9 +249,9 @@ export default function RolesPermissionsPage() {
                 <th className="py-3 px-5 text-center">Staff</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[rgba(246,215,176,0.1)]">
+            <tbody className="divide-y divide-[#8F8270]/15">
               {ACTUAL_PERMISSION_MATRIX.map((row) => (
-                <tr key={row.module} className="hover:bg-[rgba(246,215,176,0.06)]">
+                <tr key={row.module} className="hover:bg-white/45">
                   <td className="py-3.5 px-5">
                     <div className="flex items-start gap-2.5">
                       <span className="mt-0.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)] text-[var(--pw-ink-secondary)] shrink-0">

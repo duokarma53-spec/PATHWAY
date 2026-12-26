@@ -55,18 +55,17 @@ function PasswordVerifyGate({ onUnlock }: { onUnlock: () => void }) {
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[65vh] px-3 sm:px-4 w-full">
-      <div className="pw-liquid-card w-full max-w-md p-7 overflow-hidden">
-        <span className="pw-liquid-sheen" aria-hidden="true" />
+      <div className="glass-panel w-full max-w-md p-7 overflow-hidden">
         <div className="relative z-[3] flex flex-col gap-5">
         <div className="flex flex-col items-center gap-3 text-center">
-          <div className="h-12 w-12 rounded-[16px] bg-[rgba(232,116,44,0.18)] border border-[rgba(246,215,176,0.3)] flex items-center justify-center">
-            <Lock className="h-5 w-5 text-[#F4A261]" />
+          <div className="h-12 w-12 rounded-[16px] bg-[#E99445]/18 border border-[#E99445]/35 flex items-center justify-center">
+            <Lock className="h-5 w-5 text-[#B45D14]" />
           </div>
           <div>
-            <h1 className="text-[20px] font-bold text-[#FBF3EA]">
+            <h1 className="font-display text-[20px] font-bold text-[#33312E]">
               Settings Verification
             </h1>
-            <p className="text-[13px] text-[#C9B5A6] mt-1">
+            <p className="text-[13px] text-[#77736C] mt-1">
               Re-enter your account password to unlock account settings.
             </p>
           </div>
@@ -90,7 +89,7 @@ function PasswordVerifyGate({ onUnlock }: { onUnlock: () => void }) {
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="p-1 rounded-full text-[#C9B5A6] hover:text-[#FBF3EA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4A261] cursor-pointer"
+                className="p-1 rounded-full text-[#77736C] hover:text-[#33312E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445] cursor-pointer"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -236,12 +235,11 @@ export function SettingsClientView() {
       </div>
 
       {/* Profile Form */}
-      <section className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-        <span className="pw-liquid-sheen" aria-hidden="true" />
+      <section className="glass-panel overflow-hidden">
         <div className="relative z-[3]">
-        <div className="px-6 py-4 border-b border-[rgba(246,215,176,0.14)] flex items-center gap-3">
-          <div className="h-9 w-9 rounded-full bg-[rgba(246,215,176,0.1)] border border-[rgba(246,215,176,0.22)] flex items-center justify-center">
-            <User className="h-4 w-4 text-[#F6D7B0]" />
+        <div className="px-6 py-4 border-b border-[#8F8270]/20 flex items-center gap-3">
+          <div className="h-9 w-9 rounded-full bg-[#E99445]/16 border border-[#E99445]/30 flex items-center justify-center">
+            <User className="h-4 w-4 text-[#B45D14]" />
           </div>
           <div>
             <h2 className="text-[16px] font-semibold text-[var(--pw-ink)]">Profile</h2>
@@ -305,7 +303,7 @@ export function SettingsClientView() {
               />
             </div>
 
-            <div className="pt-3 flex justify-end border-t border-[rgba(246,215,176,0.14)]">
+            <div className="pt-3 flex justify-end border-t border-[#8F8270]/20">
               <PwButton type="submit" variant="primary" size="sm" loading={isSaving}>
                 <Save className="h-4 w-4" />
                 {isSaving ? "Saving..." : "Save Profile"}
@@ -317,12 +315,11 @@ export function SettingsClientView() {
       </section>
 
       {/* Password Form */}
-      <section className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-        <span className="pw-liquid-sheen" aria-hidden="true" />
+      <section className="glass-panel overflow-hidden">
         <div className="relative z-[3]">
-        <div className="px-6 py-4 border-b border-[rgba(246,215,176,0.14)] flex items-center gap-3">
-          <div className="h-9 w-9 rounded-full bg-[rgba(246,215,176,0.1)] border border-[rgba(246,215,176,0.22)] flex items-center justify-center">
-            <KeyRound className="h-4 w-4 text-[#F6D7B0]" />
+        <div className="px-6 py-4 border-b border-[#8F8270]/20 flex items-center gap-3">
+          <div className="h-9 w-9 rounded-full bg-[#E99445]/16 border border-[#E99445]/30 flex items-center justify-center">
+            <KeyRound className="h-4 w-4 text-[#B45D14]" />
           </div>
           <div>
             <h2 className="text-[16px] font-semibold text-[var(--pw-ink)]">Change Account Password</h2>
@@ -393,7 +390,7 @@ export function SettingsClientView() {
               </p>
             ) : null}
 
-            <div className="pt-3 flex justify-end border-t border-[rgba(246,215,176,0.14)]">
+            <div className="pt-3 flex justify-end border-t border-[#8F8270]/20">
               <PwButton type="submit" variant="secondary" size="sm" loading={isSavingPassword}>
                 {isSavingPassword ? "Updating..." : "Update Password"}
               </PwButton>
@@ -554,10 +551,9 @@ function AdminSecurityAndPrivacyPanel() {
 
   return (
     <>
-      <section className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-        <span className="pw-liquid-sheen" aria-hidden="true" />
+      <section className="glass-panel overflow-hidden">
         <div className="relative z-[3]">
-        <div className="px-6 py-4 border-b border-[rgba(246,215,176,0.14)] flex items-center justify-between gap-2">
+        <div className="px-6 py-4 border-b border-[#8F8270]/20 flex items-center justify-between gap-2">
           <div>
             <h2 className="text-[16px] font-semibold text-[var(--pw-ink)]">
               Multi-Factor Authentication (TOTP)
@@ -613,10 +609,9 @@ function AdminSecurityAndPrivacyPanel() {
         </div>
       </section>
 
-      <section className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-        <span className="pw-liquid-sheen" aria-hidden="true" />
+      <section className="glass-panel overflow-hidden">
         <div className="relative z-[3]">
-        <div className="px-6 py-4 border-b border-[rgba(246,215,176,0.14)]">
+        <div className="px-6 py-4 border-b border-[#8F8270]/20">
           <h2 className="text-[16px] font-semibold text-[var(--pw-ink)]">
             Data Retention &amp; Privacy Requests
           </h2>
@@ -656,7 +651,7 @@ function AdminSecurityAndPrivacyPanel() {
                 {privacyReqs.map((r) => (
                   <div
                     key={r.id}
-                    className="flex flex-wrap items-center justify-between gap-2 text-[13px] pw-liquid-well px-4 py-2.5"
+                    className="glass-pill flex flex-wrap items-center justify-between gap-2 text-[13px] rounded-[14px] px-4 py-2.5"
                   >
                     <div>
                       <strong className="text-[var(--pw-ink)]">{r.reference_code}</strong> ·{" "}

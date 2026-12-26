@@ -234,11 +234,10 @@ export function DestinationsClientView({ embedded = false }: { embedded?: boolea
                       setSelectedDest(dest)
                     }
                   }}
-                  className={`p-5 text-left cursor-pointer relative group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4A261] overflow-hidden ${
-                    selected ? "pw-liquid-card-hero" : "pw-liquid-card"
+                  className={`p-5 text-left cursor-pointer relative group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445] overflow-hidden ${
+                    selected ? "glass-card-orange" : "glass-card glass-card-interactive"
                   }`}
                 >
-                  <span className="pw-liquid-sheen" aria-hidden="true" />
                   <div className="relative z-[3]">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-3xl">{dest.flag}</span>
@@ -247,8 +246,8 @@ export function DestinationsClientView({ embedded = false }: { embedded?: boolea
                       onClick={(e) => handleDeleteDestination(dest.id, dest.name, e)}
                       className={`opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-full transition-all ${
                         selected
-                          ? "text-[#140D0A]/70 hover:text-[#140D0A] hover:bg-[rgba(20,13,10,0.16)]"
-                          : "text-[#C9B5A6] hover:text-[#F4A261] hover:bg-[rgba(194,83,28,0.28)]"
+                          ? "text-white/80 hover:text-white hover:bg-white/20"
+                          : "text-[#77736C] hover:text-[#B45D14] hover:bg-[#E99445]/16"
                       }`}
                       title="Delete Destination"
                       aria-label={`Delete ${dest.name}`}
@@ -258,14 +257,14 @@ export function DestinationsClientView({ embedded = false }: { embedded?: boolea
                   </div>
                   <h3
                     className={`font-semibold text-[14px] truncate ${
-                      selected ? "text-[#140D0A]" : "text-[#FBF3EA]"
+                      selected ? "text-white" : "text-[#33312E]"
                     }`}
                   >
                     {dest.name}
                   </h3>
                   <p
                     className={`text-[12px] mt-0.5 tabular-nums ${
-                      selected ? "text-[#140D0A]/80 font-medium" : "text-[#C9B5A6]"
+                      selected ? "text-white/85 font-medium" : "text-[#77736C]"
                     }`}
                   >
                     {dest.universitiesCount}+ Universities
@@ -277,10 +276,9 @@ export function DestinationsClientView({ embedded = false }: { embedded?: boolea
           </div>
 
           {selectedDest && (
-            <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-              <span className="pw-liquid-sheen" aria-hidden="true" />
+            <div className="glass-panel overflow-hidden">
               <div className="relative z-[3]">
-              <div className="border-b border-[rgba(246,215,176,0.14)] p-6 flex items-center gap-3.5">
+              <div className="border-b border-[#8F8270]/20 p-6 flex items-center gap-3.5">
                 <span className="text-4xl">{selectedDest.flag}</span>
                 <div>
                   <h2 className="text-[20px] font-bold text-[var(--pw-ink)]">
@@ -294,7 +292,7 @@ export function DestinationsClientView({ embedded = false }: { embedded?: boolea
 
               <div className="p-6 space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="p-4 pw-liquid-well">
+                  <div className="glass-pill p-4 rounded-[16px]">
                     <span className="text-[12px] font-medium text-[var(--pw-ink-secondary)] flex items-center gap-1.5">
                       <IndianRupee className="h-4 w-4 text-[var(--pw-orange)]" /> Estimated Tuition
                     </span>
@@ -302,7 +300,7 @@ export function DestinationsClientView({ embedded = false }: { embedded?: boolea
                       {selectedDest.estimatedTuition}
                     </p>
                   </div>
-                  <div className="p-4 pw-liquid-well">
+                  <div className="glass-pill p-4 rounded-[16px]">
                     <span className="text-[12px] font-medium text-[var(--pw-ink-secondary)] flex items-center gap-1.5">
                       <Compass className="h-4 w-4 text-[var(--pw-success)]" /> Living Costs
                     </span>
@@ -310,7 +308,7 @@ export function DestinationsClientView({ embedded = false }: { embedded?: boolea
                       {selectedDest.livingCosts}
                     </p>
                   </div>
-                  <div className="p-4 pw-liquid-well">
+                  <div className="glass-pill p-4 rounded-[16px]">
                     <span className="text-[12px] font-medium text-[var(--pw-ink-secondary)] flex items-center gap-1.5">
                       <Clock className="h-4 w-4 text-[var(--pw-warning)]" /> Deadlines
                     </span>

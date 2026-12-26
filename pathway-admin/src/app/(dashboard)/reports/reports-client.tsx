@@ -507,15 +507,14 @@ export function ReportsClientView() {
           )}
 
           {/* Counsellor Performance Table */}
-          <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-            <span className="pw-liquid-sheen" aria-hidden="true" />
+          <div className="gymos-table overflow-hidden">
             <div className="relative z-[3]">
-            <div className="px-6 py-4 border-b border-[rgba(246,215,176,0.14)]">
-              <h2 className="text-[16px] font-semibold text-[#FBF3EA] flex items-center gap-2">
-                <Award className="h-4 w-4 text-[#F4A261]" />
+            <div className="px-6 py-4 border-b border-[#8F8270]/20">
+              <h2 className="font-display text-[16px] font-bold text-[#33312E] flex items-center gap-2">
+                <Award className="h-4 w-4 text-[#E99445]" />
                 Counsellor Performance
               </h2>
-              <p className="text-[12px] text-[#C9B5A6] mt-0.5">
+              <p className="text-[12px] text-[#77736C] mt-0.5">
                 Assigned enquiries, conversions, and conversion rate for the selected date range.
               </p>
             </div>
@@ -533,25 +532,25 @@ export function ReportsClientView() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-[14px] tabular-nums">
                   <thead>
-                    <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)] text-[#C9B5A6] text-[12px] font-semibold">
+                    <tr className="border-b border-[#8F8270]/20 text-[#77736C] text-[12px] font-semibold">
                       <th className="py-3 px-5">Counsellor</th>
                       <th className="py-3 px-3">Assigned Leads</th>
                       <th className="py-3 px-3">Converted Students</th>
                       <th className="py-3 px-5 text-right">Conversion Rate</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[rgba(246,215,176,0.1)]">
+                  <tbody className="divide-y divide-[#8F8270]/15">
                     {metrics.counsellorPerf.map((c) => (
                       <tr
                         key={c.name}
-                        className="hover:bg-[rgba(246,215,176,0.06)] transition-colors"
+                        className="hover:bg-white/45 transition-colors"
                       >
-                        <td className="py-3.5 px-5 font-semibold text-[#FBF3EA]">{c.name}</td>
-                        <td className="py-3.5 px-3 text-[#C9B5A6]">{c.leads}</td>
-                        <td className="py-3.5 px-3 font-semibold text-[#F4A261]">
+                        <td className="py-3.5 px-5 font-semibold text-[#33312E]">{c.name}</td>
+                        <td className="py-3.5 px-3 text-[#77736C]">{c.leads}</td>
+                        <td className="py-3.5 px-3 font-semibold text-[#B45D14]">
                           {c.converted}
                         </td>
-                        <td className="py-3.5 px-5 text-right font-semibold text-[#FBF3EA]">
+                        <td className="py-3.5 px-5 text-right font-semibold text-[#33312E]">
                           {c.conversionRate}
                         </td>
                       </tr>

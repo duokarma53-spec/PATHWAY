@@ -148,9 +148,8 @@ export function NewInsightPostClient() {
         <form
           noValidate
           onSubmit={handleSubmit}
-          className="pw-liquid-card-opaque pw-liquid-no-lift p-6"
+          className="glass-panel p-6"
         >
-          <span className="pw-liquid-sheen" aria-hidden="true" />
           <div className="relative z-[3] space-y-5">
           <PwInput
             label="Title *"

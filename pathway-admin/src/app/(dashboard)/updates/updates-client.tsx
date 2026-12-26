@@ -449,8 +449,7 @@ export function UpdatesClientView() {
           />
         </div>
 
-        <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4">
-          <span className="pw-liquid-sheen" aria-hidden="true" />
+        <div className="glass-panel p-4">
           <div className="relative z-[3] flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
             <div className="flex-1 min-w-0">
               <PwInput
@@ -509,13 +508,12 @@ export function UpdatesClientView() {
           }
         />
       ) : (
-        <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-          <span className="pw-liquid-sheen" aria-hidden="true" />
+        <div className="gymos-table overflow-hidden">
           <div className="relative z-[3]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-[14px] tabular-nums">
               <thead>
-                <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)] text-[12px] font-semibold text-[#C9B5A6]">
+                <tr className="border-b border-[#8F8270]/20 text-[12px] font-semibold text-[#77736C]">
                   <th className="py-3 px-5">Title &amp; Summary</th>
                   <th className="py-3 px-3">Category</th>
                   <th className="py-3 px-3">Source &amp; Status</th>
@@ -524,7 +522,7 @@ export function UpdatesClientView() {
                   <th className="py-3 px-5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[rgba(246,215,176,0.1)]">
+              <tbody className="divide-y divide-[#8F8270]/15">
                 {filtered.map((row) => {
                   const cleanTitle = normalizeCleanNewsText(row.headline)
                   const cleanDesc = normalizeCleanNewsText(row.description)
@@ -539,7 +537,7 @@ export function UpdatesClientView() {
                   return (
                     <tr
                       key={row.id}
-                      className="hover:bg-[rgba(246,215,176,0.06)] transition-colors"
+                      className="hover:bg-white/45 transition-colors"
                     >
                       <td className="py-3.5 px-5 max-w-md align-top">
                         <div className="flex items-start gap-2">

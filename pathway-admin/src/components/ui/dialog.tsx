@@ -21,7 +21,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50 bg-[#140D0A]/75 backdrop-blur-[4px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      "fixed inset-0 z-50 bg-[#33312E]/30 backdrop-blur-[4px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className
     )}
     {...props}
@@ -38,7 +38,7 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-[50%] top-[50%] z-50 grid w-[calc(100vw-32px)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-[28px] border border-[rgba(246,215,176,0.28)] bg-[#1E130D] p-6 text-[#FBF3EA] shadow-[inset_0_1.5px_0_rgba(251,243,234,0.28),0_28px_60px_-16px_rgba(8,4,2,0.92)] duration-150",
+        "glass-overlay fixed left-[50%] top-[50%] z-50 grid w-[calc(100vw-32px)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-[24px] p-6 text-[#33312E] duration-150",
         className
       )}
       {...props}
@@ -46,7 +46,7 @@ const DialogContent = React.forwardRef<
       {children}
       <DialogPrimitive.Close
         aria-label="Close"
-        className="absolute right-4 top-4 inline-flex h-8 w-8 items-center justify-center rounded-[9999px] border border-[rgba(246,215,176,0.22)] bg-[rgba(20,13,10,0.7)] text-[#C9B5A6] transition-colors hover:bg-[rgba(246,215,176,0.12)] hover:text-[#FBF3EA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4A261] disabled:pointer-events-none"
+        className="absolute right-4 top-4 inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#8F8270]/25 bg-white/55 text-[#77736C] transition-colors hover:bg-white/85 hover:text-[#33312E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445] disabled:pointer-events-none"
       >
         <X className="h-4 w-4" aria-hidden="true" />
       </DialogPrimitive.Close>

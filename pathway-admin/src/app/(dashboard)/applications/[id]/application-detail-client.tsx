@@ -546,8 +546,7 @@ export function ApplicationDetailClient({ applicationId }: { applicationId: stri
       </div>
 
       {/* Header Card */}
-      <div className="pw-liquid-card p-6 md:p-8">
-        <span className="pw-liquid-sheen" aria-hidden="true" />
+      <div className="glass-card p-6 md:p-8">
         <div className="relative z-[3] space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-1.5">
@@ -635,8 +634,7 @@ export function ApplicationDetailClient({ applicationId }: { applicationId: stri
         {/* Left: Applicant & Decisions + Notes */}
         <div className="lg:col-span-2 space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="pw-liquid-card p-5">
-              <span className="pw-liquid-sheen" aria-hidden="true" />
+            <div className="glass-card p-5">
               <div className="relative z-[3] space-y-3">
               <h2 className="text-[14px] font-semibold text-[var(--pw-ink)] flex items-center gap-2">
                 <GraduationCap className="h-4 w-4 text-[var(--pw-orange-text)]" /> Applicant Details
@@ -656,8 +654,7 @@ export function ApplicationDetailClient({ applicationId }: { applicationId: stri
               </div>
             </div>
 
-            <div className="pw-liquid-card p-5">
-              <span className="pw-liquid-sheen" aria-hidden="true" />
+            <div className="glass-card p-5">
               <div className="relative z-[3] space-y-3">
               <h2 className="text-[14px] font-semibold text-[var(--pw-ink)] flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-[var(--pw-success)]" /> Milestones &amp; Decisions
@@ -679,8 +676,7 @@ export function ApplicationDetailClient({ applicationId }: { applicationId: stri
           </div>
 
           {/* Notes */}
-          <div className="pw-liquid-card-opaque pw-liquid-no-lift p-5">
-            <span className="pw-liquid-sheen" aria-hidden="true" />
+          <div className="glass-panel p-5">
             <div className="relative z-[3] space-y-4">
             <h2 className="text-[15px] font-semibold text-[var(--pw-ink)]">
               Application Notes ({notes.length})
@@ -713,7 +709,7 @@ export function ApplicationDetailClient({ applicationId }: { applicationId: stri
                 {notes.map((n) => (
                   <div
                     key={n.id}
-                    className="pw-liquid-well p-3.5 space-y-1"
+                    className="glass-pill p-3.5 rounded-[14px] space-y-1"
                   >
                     <div className="flex items-center justify-between text-[11px] text-[var(--pw-ink-muted)]">
                       <strong className="text-[var(--pw-ink)]">{n.author}</strong>
@@ -733,8 +729,7 @@ export function ApplicationDetailClient({ applicationId }: { applicationId: stri
         {/* Right: Follow-ups + Stage History */}
         <div className="space-y-6">
           {app.studentId && (
-            <div className="pw-liquid-card-opaque pw-liquid-no-lift p-5">
-              <span className="pw-liquid-sheen" aria-hidden="true" />
+            <div className="glass-panel p-5">
               <div className="relative z-[3] space-y-4">
               <h2 className="text-[15px] font-semibold text-[var(--pw-ink)]">
                 Student Follow-ups ({tasks.length})
@@ -779,8 +774,8 @@ export function ApplicationDetailClient({ applicationId }: { applicationId: stri
                         aria-label={`Toggle task ${t.title}`}
                         className={`mt-0.5 h-4 w-4 rounded-[4px] border flex items-center justify-center shrink-0 cursor-pointer ${
                           t.status === "completed"
-                            ? "bg-[linear-gradient(135deg,#F4A261_0%,#E8742C_100%)] border-[#F6D7B0] text-[#140D0A]"
-                            : "border-[rgba(246,215,176,0.3)] bg-[rgba(20,13,10,0.72)]"
+                            ? "bg-[#E99445] border-[#E99445] text-white"
+                            : "border-[#8F8270]/40 bg-white/60"
                         }`}
                       >
                         {t.status === "completed" && <CheckCircle2 className="h-3 w-3" />}
@@ -807,8 +802,7 @@ export function ApplicationDetailClient({ applicationId }: { applicationId: stri
             </div>
           )}
 
-          <div className="pw-liquid-card-opaque pw-liquid-no-lift p-5">
-            <span className="pw-liquid-sheen" aria-hidden="true" />
+          <div className="glass-panel p-5">
             <div className="relative z-[3] space-y-3">
             <h2 className="text-[15px] font-semibold text-[var(--pw-ink)] flex items-center gap-2">
               <Clock className="h-4 w-4 text-[var(--pw-ink-muted)]" /> Stage History
@@ -820,7 +814,7 @@ export function ApplicationDetailClient({ applicationId }: { applicationId: stri
                 {history.map((h) => (
                   <div
                     key={h.id}
-                    className="pw-liquid-well p-3 text-[12px] space-y-0.5"
+                    className="glass-pill p-3 rounded-[12px] text-[12px] space-y-0.5"
                   >
                     <p className="font-semibold text-[var(--pw-ink)]">
                       {h.previousStatus} → {h.newStatus}

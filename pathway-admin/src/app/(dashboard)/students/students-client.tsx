@@ -801,8 +801,7 @@ export function StudentsClientView({
           )}
 
           {/* Filters */}
-          <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4">
-            <span className="pw-liquid-sheen" aria-hidden="true" />
+          <div className="glass-panel p-4">
             <div className="relative z-[3] flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
               <div className="flex-1 min-w-0">
                 <PwInput
@@ -872,8 +871,7 @@ export function StudentsClientView({
           </div>
 
           {/* Students Table */}
-          <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-            <span className="pw-liquid-sheen" aria-hidden="true" />
+          <div className="gymos-table overflow-hidden">
             <div className="relative z-[3]">
             {loading ? (
               <PwTableSkeleton rows={6} columns={7} />
@@ -906,7 +904,7 @@ export function StudentsClientView({
                 <div className="overflow-x-auto custom-scrollbar">
                   <table className="w-full text-left border-collapse text-[14px] tabular-nums">
                     <thead>
-                      <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)] text-[#C9B5A6]">
+                      <tr className="border-b border-[#8F8270]/20 text-[#77736C]">
                         <SortableHead
                           label="Student Profile"
                           active={sort.key === "name"}
@@ -949,18 +947,18 @@ export function StudentsClientView({
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[rgba(246,215,176,0.1)]">
+                    <tbody className="divide-y divide-[#8F8270]/15">
                       {pagedStudents.map((s) => {
                         const cleanPhone = (s.phone || "").replace(/[^0-9]/g, "")
                         return (
                           <tr
                             key={s.id}
                             onClick={() => openStudentDrawer(s)}
-                            className="cursor-pointer hover:bg-[rgba(246,215,176,0.06)] transition-colors"
+                            className="cursor-pointer hover:bg-white/45 transition-colors"
                           >
                             <td className="py-3.5 px-4 min-w-[200px]">
                               <div className="flex items-center gap-3">
-                                <div className="h-9 w-9 rounded-[9999px] bg-[linear-gradient(135deg,#F4A261_0%,#E8742C_100%)] border border-[rgba(251,243,234,0.45)] text-[#140D0A] flex items-center justify-center font-bold text-[12px] shrink-0">
+                                <div className="h-9 w-9 rounded-full bg-[#E99445] border border-white/50 text-white flex items-center justify-center font-bold text-[12px] shrink-0 shadow-sm">
                                   {s.avatar || s.name.slice(0, 2).toUpperCase()}
                                 </div>
                                 <div className="min-w-0">
@@ -997,14 +995,14 @@ export function StudentsClientView({
 
                             <td className="py-3.5 px-3 min-w-[130px]">
                               <div className="flex items-center gap-2">
-                                <div className="flex-1 bg-[rgba(246,215,176,0.12)] h-2 rounded-[9999px] overflow-hidden">
+                                <div className="flex-1 bg-[#8F8270]/18 h-2 rounded-full overflow-hidden">
                                   <div
-                                    className={`h-full rounded-[9999px] ${
+                                    className={`h-full rounded-full ${
                                       s.documentProgress === 100
-                                        ? "bg-[#F6D7B0]"
+                                        ? "bg-[#59AD58]"
                                         : s.documentProgress >= 60
-                                        ? "bg-[#F4A261]"
-                                        : "bg-[#E8742C]"
+                                        ? "bg-[#E99445]"
+                                        : "bg-[#D8A65E]"
                                     }`}
                                     style={{ width: `${s.documentProgress}%` }}
                                   />

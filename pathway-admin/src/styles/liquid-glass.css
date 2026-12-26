@@ -1,289 +1,393 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   PATHWAY CRM — SMOKED ESPRESSO & AMBER SAAS DESIGN SYSTEM
-   Palette:
-     #140D0A (deep espresso main background)
-     #21130E (dark chocolate secondary background)
-     #241610 (smoked charcoal brown card surface)
-     #F28A35 (warm amber/orange primary accent)
-     #A6754B (muted bronze secondary accent)
-     #F5EEE7 (warm ivory primary text)
-     #B9A99D (muted beige secondary text)
+   WARM ARCHITECTURAL LIQUID GLASS DESIGN SYSTEM (DESIGN.md)
+   Scoped inside .pw-liquid-scope so public/auth (/login) screens remain untouched.
    ───────────────────────────────────────────────────────────────────────────── */
 
 :root {
-  --pw-lg-bg: #140D0A;
-  --pw-lg-area: #21130E;
-  --pw-lg-card: #241610;
-  --pw-lg-burnt: #C8631D;
-  --pw-lg-tangerine: #F28A35;
-  --pw-lg-apricot: #F4A261;
-  --pw-lg-bronze: #A6754B;
-  --pw-lg-champagne: #F5EEE7;
-  --pw-lg-copper: #8C3F1D;
-  --pw-lg-text: #F5EEE7;
-  --pw-lg-text-secondary: #B9A99D;
+  /* Environmental architectural neutrals */
+  --environment-ivory: #F1ECE4;
+  --environment-cream: #E8E0D5;
+  --environment-beige: #C1B5A6;
+  --environment-taupe: #8F8270;
+  --environment-dark-taupe: #585651;
+  --environment-brown: #40362C;
+
+  /* Semantic accents */
+  --accent-orange: #E99445;
+  --accent-amber: #D8A65E;
+  --accent-green: #59AD58;
+  --accent-blue: #2876C5;
+  --accent-pink: #C84979;
+
+  /* Typography */
+  --text-primary: #33312E;
+  --text-secondary: #77736C;
+  --text-muted: #A29C92;
+  --text-light: #FFFFFF;
 }
 
 .pw-liquid-scope {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* Remap shared --pw-* component tokens inside smoked-glass viewports */
-  --pw-bg: var(--pw-lg-bg);
-  --pw-canvas: var(--pw-lg-area);
-  --pw-surface: rgba(33, 19, 14, 0.88);
-  --pw-surface-subtle: rgba(20, 13, 10, 0.62);
-  --pw-surface-muted: rgba(166, 117, 75, 0.16);
-  --pw-ink: var(--pw-lg-text);
-  --pw-ink-secondary: var(--pw-lg-text-secondary);
-  --pw-ink-muted: #B9A99D;
-  --pw-border: rgba(245, 238, 231, 0.1);
-  --pw-border-strong: rgba(245, 238, 231, 0.2);
+  --font-display: var(--font-manrope), "Manrope", system-ui, -apple-system, sans-serif;
+  --font-body: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
 
-  --pw-orange: var(--pw-lg-tangerine);
-  --pw-orange-hover: #F59D52;
-  --pw-orange-soft: rgba(242, 138, 53, 0.15);
-  --pw-orange-subtle: rgba(242, 138, 53, 0.15);
-  --pw-orange-ink: var(--pw-lg-bg);
-  --pw-orange-text: #F4A261;
+  /* Base semantic tokens */
+  --bg: #E8E0D5;
+  --surface: rgba(249, 242, 230, 0.62);
+  --surface-2: rgba(232, 224, 210, 0.48);
+  --surface-raised: rgba(252, 246, 236, 0.78);
+  --hover: rgba(143, 130, 112, 0.12);
+  --border: rgba(143, 130, 112, 0.22);
+  --border-strong: rgba(88, 86, 81, 0.28);
+  --primary-ink: #B45D14;
+  --success: #3B8E3A;
+  --warning: #B5761D;
+  --danger: #B83566;
 
-  /* Semantic tones tuned for legible dark SaaS surfaces */
-  --pw-success: #58B987;
-  --pw-success-soft: rgba(88, 185, 135, 0.14);
-  --pw-success-subtle: rgba(88, 185, 135, 0.14);
-  --pw-warning: #F2B05E;
-  --pw-warning-soft: rgba(242, 176, 94, 0.14);
-  --pw-warning-subtle: rgba(242, 176, 94, 0.14);
-  --pw-danger: #F07167;
-  --pw-danger-hover: #E0594E;
-  --pw-danger-soft: rgba(240, 113, 103, 0.16);
-  --pw-danger-subtle: rgba(240, 113, 103, 0.16);
-  --pw-info: #D9B79C;
-  --pw-info-soft: rgba(166, 117, 75, 0.16);
+  /* Remap shared --pw-* and --ds-* component tokens to Warm Champagne Liquid Glass */
+  --pw-font-sans: var(--font-body);
+  --pw-bg: #E8E0D5;
+  --pw-canvas: rgba(244, 237, 224, 0.56);
+  --pw-surface: rgba(252, 246, 236, 0.78);
+  --pw-surface-subtle: rgba(244, 237, 224, 0.52);
+  --pw-surface-muted: rgba(224, 215, 200, 0.46);
+  --pw-ink: #33312E;
+  --pw-ink-secondary: #77736C;
+  --pw-ink-muted: #8F8270;
+  --pw-border: rgba(255, 255, 255, 0.54);
+  --pw-border-strong: rgba(143, 130, 112, 0.34);
 
-  --pw-radius-card: 16px;
-  --pw-radius-modal: 18px;
-  --pw-radius-control: 10px;
-  --pw-shadow-card: 0 10px 28px -12px rgba(8, 4, 2, 0.65), 0 2px 8px -2px rgba(14, 7, 4, 0.45);
-  --pw-shadow-overlay: 0 22px 48px -14px rgba(6, 3, 2, 0.86), 0 6px 18px -6px rgba(14, 7, 4, 0.65);
+  --pw-orange: #E99445;
+  --pw-orange-hover: #DF8633;
+  --pw-orange-soft: rgba(233, 148, 69, 0.16);
+  --pw-orange-subtle: rgba(233, 148, 69, 0.16);
+  --pw-orange-ink: #FFFFFF;
+  --pw-orange-text: #B45D14;
 
-  /* Align legacy --ds-* tokens so shared dialogs/inputs stay consistent */
-  --ds-bg: var(--pw-lg-bg);
-  --ds-surface: var(--pw-lg-area);
-  --ds-border: rgba(245, 238, 231, 0.12);
-  --ds-text: var(--pw-lg-text);
-  --ds-text-secondary: var(--pw-lg-text-secondary);
-  --ds-accent: var(--pw-lg-tangerine);
-  --ds-accent-hover: #F59D52;
-  --ds-accent-subtle: rgba(242, 138, 53, 0.15);
-  --ds-success: #58B987;
-  --ds-warning: #F2B05E;
-  --ds-danger: #F07167;
+  --pw-success: #3B8E3A;
+  --pw-success-soft: rgba(89, 173, 88, 0.14);
+  --pw-success-subtle: rgba(89, 173, 88, 0.14);
+  --pw-warning: #B5761D;
+  --pw-warning-soft: rgba(216, 166, 94, 0.16);
+  --pw-warning-subtle: rgba(216, 166, 94, 0.16);
+  --pw-danger: #B83566;
+  --pw-danger-hover: #9E2955;
+  --pw-danger-soft: rgba(200, 73, 121, 0.15);
+  --pw-danger-subtle: rgba(200, 73, 121, 0.15);
+  --pw-info: #2876C5;
+  --pw-info-soft: rgba(40, 118, 197, 0.14);
 
-  background-color: var(--pw-lg-bg);
-  color: var(--pw-lg-text);
-  font-family: var(--pw-font-sans);
-  font-variant-numeric: tabular-nums;
+  --pw-radius-card: 20px;
+  --pw-radius-modal: 24px;
+  --pw-radius-control: 12px;
+  --pw-shadow-card: 0 10px 30px rgba(55, 45, 35, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.62);
+  --pw-shadow-overlay: 0 24px 60px rgba(45, 37, 28, 0.24), 0 4px 14px rgba(45, 37, 28, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.68);
+
+  --ds-bg: rgba(244, 237, 224, 0.56);
+  --ds-surface: rgba(252, 246, 236, 0.78);
+  --ds-border: rgba(143, 130, 112, 0.24);
+  --ds-text: #33312E;
+  --ds-text-secondary: #77736C;
+  --ds-accent: #E99445;
+  --ds-accent-hover: #DF8633;
+  --ds-accent-subtle: rgba(233, 148, 69, 0.16);
+  --ds-success: #59AD58;
+  --ds-warning: #D8A65E;
+  --ds-danger: #C84979;
+  --ds-radius-surface: 20px;
+  --ds-radius-control: 12px;
+  --ds-shadow-overlay: 0 24px 60px rgba(45, 37, 28, 0.24);
+
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* Subtle warm ambient backdrop depth (restrained so foreground stays crisp) */
-.pw-ambient-orb-1 {
-  background: radial-gradient(circle at 35% 35%, rgba(242, 138, 53, 0.14) 0%, rgba(166, 117, 75, 0.08) 45%, transparent 76%);
+.pw-liquid-scope h1,
+.pw-liquid-scope h2,
+.pw-liquid-scope h3,
+.pw-liquid-scope .font-display {
+  font-family: var(--font-display);
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
 }
 
-.pw-ambient-orb-2 {
-  background: radial-gradient(circle at 50% 45%, rgba(166, 117, 75, 0.12) 0%, rgba(33, 19, 14, 0) 74%);
-}
-
-.pw-ambient-orb-3 {
-  background: radial-gradient(circle at 45% 55%, rgba(200, 99, 29, 0.1) 0%, rgba(33, 19, 14, 0) 72%);
-}
-
-/* Smoked Charcoal-Brown Translucent SaaS Cards */
-.pw-liquid-card {
+/* 1. Main Floating Shell */
+.glass-shell {
   position: relative;
-  border-radius: 16px;
-  border: 1px solid rgba(245, 238, 231, 0.1);
-  background: linear-gradient(
-    160deg,
-    rgba(39, 23, 17, 0.86) 0%,
-    rgba(28, 17, 13, 0.88) 100%
-  );
-  -webkit-backdrop-filter: blur(12px) saturate(115%);
-  backdrop-filter: blur(12px) saturate(115%);
+  background: linear-gradient(135deg, rgba(244, 237, 224, 0.56), rgba(215, 207, 194, 0.38));
+  backdrop-filter: blur(36px) saturate(140%);
+  -webkit-backdrop-filter: blur(36px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.50);
+  border-radius: 32px;
   box-shadow:
-    inset 0 1px 0 rgba(245, 238, 231, 0.08),
-    0 12px 30px -14px rgba(6, 3, 2, 0.72);
-  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+    0 24px 70px rgba(50, 40, 30, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48);
 }
 
-.pw-liquid-card-opaque {
+/* 2. Floating Left Navigation Capsule */
+.glass-capsule {
+  background: linear-gradient(180deg, rgba(244, 237, 224, 0.62), rgba(215, 207, 194, 0.44));
+  backdrop-filter: blur(30px) saturate(140%);
+  -webkit-backdrop-filter: blur(30px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  box-shadow:
+    0 16px 40px rgba(45, 38, 30, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.66);
+}
+
+/* 3. Floating Top Toolbar Capsule */
+.glass-toolbar {
+  background: linear-gradient(135deg, rgba(96, 90, 82, 0.58), rgba(62, 58, 53, 0.48));
+  backdrop-filter: blur(28px) saturate(135%);
+  -webkit-backdrop-filter: blur(28px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  box-shadow:
+    0 12px 32px rgba(40, 35, 28, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.36);
+}
+
+/* 4. KPI Cards & Bottom Feature Cards */
+.pw-liquid-scope .glass-card,
+.pw-liquid-scope .pw-liquid-card {
   position: relative;
-  border-radius: 16px;
-  border: 1px solid rgba(245, 238, 231, 0.1);
-  background: linear-gradient(
-    160deg,
-    rgba(35, 21, 15, 0.95) 0%,
-    rgba(24, 15, 11, 0.97) 100%
-  );
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(255, 248, 235, 0.48), rgba(219, 210, 196, 0.32));
+  backdrop-filter: blur(24px) saturate(145%);
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.58);
   box-shadow:
-    inset 0 1px 0 rgba(245, 238, 231, 0.07),
-    0 14px 32px -14px rgba(6, 3, 2, 0.78);
-  transition: border-color 180ms ease, transform 180ms ease;
+    0 10px 30px rgba(55, 45, 35, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.62),
+    inset 0 -1px 0 rgba(193, 181, 166, 0.18);
+  transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease, border-color 160ms ease;
 }
 
-.pw-liquid-card-hero {
+.pw-liquid-scope .glass-card-interactive:hover {
+  background: linear-gradient(145deg, rgba(255, 250, 240, 0.62), rgba(227, 218, 204, 0.42));
+  border-color: rgba(255, 255, 255, 0.76);
+  box-shadow:
+    0 14px 36px rgba(55, 45, 35, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.74);
+  transform: translateY(-1.5px);
+}
+
+/* 5. Analytics Chart, Activity Feed & Section Panels */
+.pw-liquid-scope .glass-panel,
+.pw-liquid-scope .pw-liquid-card-opaque {
   position: relative;
+  border-radius: 22px;
+  background: linear-gradient(145deg, rgba(249, 242, 230, 0.44), rgba(214, 205, 190, 0.28));
+  backdrop-filter: blur(26px) saturate(140%);
+  -webkit-backdrop-filter: blur(26px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.50);
+  box-shadow:
+    0 12px 34px rgba(50, 40, 30, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.56),
+    inset 0 -1px 0 rgba(193, 181, 166, 0.16);
+}
+
+/* 6. Featured Warm-Orange Liquid Glass Card (Bottom Center Spotlight) */
+.pw-liquid-scope .glass-card-orange,
+.pw-liquid-scope .pw-liquid-card-hero {
+  position: relative;
+  border-radius: 20px;
+  background: linear-gradient(135deg, rgba(233, 148, 69, 0.88), rgba(205, 120, 48, 0.74));
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  color: #FFFFFF;
+  box-shadow:
+    0 12px 30px rgba(205, 120, 48, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* 7. Dense Data Tables & Forms (higher opacity for legibility) */
+.pw-liquid-scope .gymos-table {
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(251, 245, 234, 0.62), rgba(227, 218, 204, 0.44));
+  backdrop-filter: blur(22px) saturate(135%);
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.54);
+  box-shadow:
+    0 10px 30px rgba(55, 45, 35, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.60);
+}
+
+.pw-liquid-scope .gymos-table thead tr {
+  background: rgba(232, 224, 210, 0.45);
+}
+
+/* 8. Modals, Drawers, Dropdowns, Chart Tooltips & Toasts */
+.pw-liquid-scope .glass-overlay {
+  background: linear-gradient(145deg, rgba(252, 246, 236, 0.86), rgba(226, 217, 203, 0.72));
+  backdrop-filter: blur(28px) saturate(140%);
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.64);
+  box-shadow:
+    0 24px 60px rgba(45, 37, 28, 0.24),
+    0 4px 14px rgba(45, 37, 28, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.68);
+  color: #33312E;
+}
+
+/* 9. Pill Controls & Nested Summary Strips */
+.pw-liquid-scope .glass-pill {
+  background: linear-gradient(145deg, rgba(255, 249, 238, 0.54), rgba(224, 215, 200, 0.34));
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  border: 1px solid rgba(255, 255, 255, 0.52);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.56);
+}
+
+.pw-liquid-scope .pw-liquid-well {
+  background: linear-gradient(145deg, rgba(255, 249, 238, 0.54), rgba(224, 215, 200, 0.34));
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  border: 1px solid rgba(255, 255, 255, 0.52);
   border-radius: 16px;
-  border: 1px solid rgba(242, 138, 53, 0.34);
-  background: linear-gradient(
-    155deg,
-    rgba(56, 30, 19, 0.92) 0%,
-    rgba(33, 19, 14, 0.94) 100%
-  );
-  color: #F5EEE7;
-  -webkit-backdrop-filter: blur(12px) saturate(120%);
-  backdrop-filter: blur(12px) saturate(120%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.56);
+}
+
+/* 10. Right Smoked Liquid-Glass Sidebar + Inner Smoked Cards */
+.glass-sidebar-dark {
+  background: linear-gradient(145deg, rgba(78, 73, 65, 0.76), rgba(47, 45, 42, 0.68));
+  backdrop-filter: blur(34px) saturate(135%);
+  -webkit-backdrop-filter: blur(34px) saturate(135%);
+  border-left: 1px solid rgba(255, 255, 255, 0.24);
   box-shadow:
-    inset 0 1px 0 rgba(242, 138, 53, 0.28),
-    0 14px 32px -14px rgba(6, 3, 2, 0.78);
-  transition: border-color 180ms ease, transform 180ms ease;
+    inset 1px 0 0 rgba(255, 255, 255, 0.14),
+    0 18px 50px rgba(30, 25, 20, 0.15);
+  color: #FFFFFF;
 }
 
-.pw-liquid-card::before,
-.pw-liquid-card-opaque::before,
-.pw-liquid-card-hero::before {
-  display: none;
+.glass-sidebar-dark h1,
+.glass-sidebar-dark h2,
+.glass-sidebar-dark h3 {
+  color: #FFFFFF;
 }
 
-.pw-liquid-sheen {
-  display: none;
-}
-
-.pw-liquid-card:hover,
-.pw-liquid-card-opaque:hover,
-.pw-liquid-card-hero:hover {
-  border-color: rgba(242, 138, 53, 0.26);
+.glass-card-dark {
+  background: linear-gradient(145deg, rgba(58, 54, 49, 0.58), rgba(38, 35, 32, 0.42));
+  backdrop-filter: blur(20px) saturate(128%);
+  -webkit-backdrop-filter: blur(20px) saturate(128%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
-    inset 0 1px 0 rgba(245, 238, 231, 0.12),
-    0 16px 36px -14px rgba(6, 3, 2, 0.84);
+    0 8px 22px rgba(20, 17, 14, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  color: #FFFFFF;
 }
 
-/* Strategic Pill & Action Buttons */
+.pw-liquid-scope .field {
+  height: 38px;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid rgba(143, 130, 112, 0.28);
+  background: rgba(252, 246, 236, 0.74);
+  padding: 0 12px;
+  font-size: 13.5px;
+  color: #33312E;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+
+.pw-liquid-scope .field:focus {
+  outline: none;
+  border-color: #E99445;
+  background: rgba(255, 251, 245, 0.92);
+  box-shadow: 0 0 0 3px rgba(233, 148, 69, 0.20);
+}
+
+/* Primary/Secondary/Neutral buttons inside liquid scope */
 .pw-liquid-scope button[data-pw-variant="primary"],
 .pw-liquid-scope a[data-pw-variant="primary"] {
-  background: #F28A35;
-  color: #140D0A;
-  border: 1px solid #F28A35;
-  box-shadow: 0 6px 16px -6px rgba(242, 138, 53, 0.45);
+  background: #E99445;
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  box-shadow: 0 8px 20px -6px rgba(205, 120, 48, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.32);
 }
 
 .pw-liquid-scope button[data-pw-variant="primary"]:hover,
 .pw-liquid-scope a[data-pw-variant="primary"]:hover {
-  background: #F59D52;
-  border-color: #F59D52;
+  background: #DF8633;
 }
 
 .pw-liquid-scope button[data-pw-variant="secondary"],
 .pw-liquid-scope a[data-pw-variant="secondary"] {
-  background: rgba(39, 23, 17, 0.9);
-  color: #F5EEE7;
-  border: 1px solid rgba(245, 238, 231, 0.16);
-  box-shadow: 0 4px 12px -6px rgba(6, 3, 2, 0.65);
+  background: linear-gradient(145deg, rgba(255, 249, 238, 0.68), rgba(224, 215, 200, 0.42));
+  color: #33312E;
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  box-shadow: 0 4px 12px -4px rgba(55, 45, 35, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 
 .pw-liquid-scope button[data-pw-variant="secondary"]:hover,
 .pw-liquid-scope a[data-pw-variant="secondary"]:hover {
-  background: rgba(52, 31, 23, 0.95);
-  border-color: rgba(245, 238, 231, 0.28);
+  background: linear-gradient(145deg, rgba(255, 252, 245, 0.85), rgba(232, 223, 209, 0.62));
 }
 
 .pw-liquid-scope button[data-pw-variant="dark"],
 .pw-liquid-scope a[data-pw-variant="dark"] {
-  background: #21130E;
-  color: #F5EEE7;
-  border: 1px solid rgba(245, 238, 231, 0.18);
-  box-shadow: 0 4px 12px -6px rgba(6, 3, 2, 0.72);
+  background: #40362C;
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.22);
 }
 
 .pw-liquid-scope button[data-pw-variant="dark"]:hover,
 .pw-liquid-scope a[data-pw-variant="dark"]:hover {
-  background: #2D1A13;
-  border-color: rgba(242, 138, 53, 0.35);
+  background: #585651;
 }
 
 .pw-liquid-scope button[data-pw-variant="danger"],
 .pw-liquid-scope a[data-pw-variant="danger"] {
-  background: rgba(240, 113, 103, 0.18);
-  color: #F5EEE7;
-  border: 1px solid rgba(240, 113, 103, 0.45);
-  box-shadow: none;
+  background: rgba(200, 73, 121, 0.14);
+  color: #9E2955;
+  border: 1px solid rgba(200, 73, 121, 0.36);
 }
 
 .pw-liquid-scope button[data-pw-variant="danger"]:hover,
 .pw-liquid-scope a[data-pw-variant="danger"]:hover {
-  background: #E0594E;
-  color: #140D0A;
+  background: #C84979;
+  color: #FFFFFF;
 }
 
 .pw-liquid-scope button[data-pw-variant="ghost"],
 .pw-liquid-scope a[data-pw-variant="ghost"] {
-  color: #B9A99D;
+  color: #77736C;
 }
 
 .pw-liquid-scope button[data-pw-variant="ghost"]:hover,
 .pw-liquid-scope a[data-pw-variant="ghost"]:hover {
-  background: rgba(245, 238, 231, 0.08);
-  color: #F5EEE7;
+  background: rgba(143, 130, 112, 0.14);
+  color: #33312E;
 }
 
-/* Navbar & Sidebar Surfaces */
-.pw-liquid-scope .pw-liquid-shell-pill {
-  position: relative;
-  background: rgba(26, 15, 11, 0.92);
-  -webkit-backdrop-filter: blur(14px) saturate(115%);
-  backdrop-filter: blur(14px) saturate(115%);
-  border: 1px solid rgba(245, 238, 231, 0.1);
-  box-shadow: 0 10px 26px -12px rgba(6, 3, 2, 0.72);
-}
-
-/* Nested recessed slots inside cards */
-.pw-liquid-scope .pw-liquid-well {
-  border-radius: 12px;
-  border: 1px solid rgba(245, 238, 231, 0.09);
-  background: rgba(20, 13, 10, 0.65);
-  box-shadow: inset 0 1px 0 rgba(245, 238, 231, 0.04);
-}
-
-.pw-liquid-no-lift:hover {
-  transform: none !important;
-}
-
-.pw-liquid-scope select option {
-  background-color: #21130E;
-  color: #F5EEE7;
-}
-
-.pw-liquid-scope input,
+/* Form inputs & native selects inside liquid scope */
+.pw-liquid-scope input:not([type="checkbox"]):not([type="radio"]),
 .pw-liquid-scope select,
 .pw-liquid-scope textarea {
-  background-color: rgba(20, 13, 10, 0.88);
-  color: var(--pw-lg-text);
-  border-color: rgba(245, 238, 231, 0.14);
+  background-color: rgba(252, 246, 236, 0.72);
+  color: #33312E;
+  border-color: rgba(143, 130, 112, 0.28);
 }
 
 .pw-liquid-scope input::placeholder,
 .pw-liquid-scope textarea::placeholder {
-  color: var(--pw-lg-text-secondary);
-  opacity: 0.72;
+  color: #8F8270;
 }
 
-/* Keep modals & dropdown menus dark chocolate & crisp */
+.pw-liquid-scope select option {
+  background-color: #F9F2E6;
+  color: #33312E;
+}
+
+/* Menus & dialogs inside liquid scope */
 .pw-liquid-scope [role="menu"],
 .pw-liquid-scope [role="dialog"] {
-  background-color: #21130E;
-  color: var(--pw-lg-text);
-  border-color: rgba(245, 238, 231, 0.16);
-  box-shadow: 0 24px 52px -16px rgba(6, 3, 2, 0.9);
+  color: #33312E;
+}
+
+.pw-liquid-sheen {
+  display: none;
 }
 
 .pw-liquid-sliding-indicator {
@@ -293,29 +397,75 @@
   will-change: transform, opacity;
 }
 
-/* Solid fallback when backdrop-filter is unsupported */
+/* Scrollbar tailored for champagne glass */
+.pw-liquid-scope .custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.pw-liquid-scope .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(143, 130, 112, 0.34);
+  border-radius: 9999px;
+}
+
+.pw-liquid-scope .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(88, 86, 81, 0.52);
+}
+
+/* Opaque warm champagne & dark taupe fallbacks if backdrop-filter is unsupported */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .pw-liquid-card,
-  .pw-liquid-card-opaque,
-  .pw-liquid-scope .pw-liquid-shell-pill {
-    background: #21130E;
+  .glass-shell {
+    background: rgba(244, 237, 224, 0.95);
   }
+  .glass-capsule {
+    background: rgba(235, 228, 216, 0.94);
+  }
+  .glass-toolbar {
+    background: rgba(74, 70, 64, 0.95);
+  }
+  .pw-liquid-scope .glass-card,
+  .pw-liquid-scope .pw-liquid-card,
+  .pw-liquid-scope .glass-panel,
+  .pw-liquid-scope .pw-liquid-card-opaque,
+  .pw-liquid-scope .gymos-table,
+  .pw-liquid-scope .glass-overlay {
+    background: rgba(248, 241, 229, 0.96);
+  }
+  .glass-sidebar-dark,
+  .glass-card-dark {
+    background: rgba(64, 60, 55, 0.95);
+  }
+}
+
+/* Printable receipts/invoices stay crisp white */
+@media print {
+  .pw-liquid-scope,
+  .glass-shell,
+  .glass-panel,
+  .glass-card,
+  .gymos-table,
+  .print-area {
+    background: #FFFFFF !important;
+    color: #111111 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+    border-color: #D4D1C7 !important;
+  }
+}
+
+.print-area {
+  background-color: #FFFFFF;
+  color: #1C1B17;
 }
 
 /* Respect reduced motion strictly */
 @media (prefers-reduced-motion: reduce) {
-  .pw-liquid-card,
-  .pw-liquid-card-opaque,
-  .pw-liquid-card-hero,
+  .pw-liquid-scope .glass-card,
+  .pw-liquid-scope .pw-liquid-card,
+  .pw-liquid-scope .glass-card-interactive,
   .pw-liquid-sliding-indicator {
     transition: none !important;
-  }
-
-  .pw-liquid-card:hover,
-  .pw-liquid-card-opaque:hover,
-  .pw-liquid-card-hero:hover,
-  .pw-liquid-scope button[data-pw-variant="primary"]:hover,
-  .pw-liquid-scope button[data-pw-variant="secondary"]:hover {
     transform: none !important;
   }
 }

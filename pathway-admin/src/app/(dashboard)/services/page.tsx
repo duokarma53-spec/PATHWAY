@@ -289,8 +289,7 @@ export default function ServicesPage() {
       )}
 
       {/* Filter Bar */}
-      <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4">
-        <span className="pw-liquid-sheen" aria-hidden="true" />
+      <div className="glass-panel p-4">
         <div className="relative z-[3] flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
           <div className="flex-1 min-w-0">
             <PwInput
@@ -355,13 +354,12 @@ export default function ServicesPage() {
           }}
         />
       ) : (
-        <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-          <span className="pw-liquid-sheen" aria-hidden="true" />
+        <div className="gymos-table overflow-hidden">
           <div className="relative z-[3]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)] text-[11px] font-semibold uppercase tracking-wider text-[#C9B5A6]">
+                <tr className="border-b border-[#8F8270]/20 text-[11px] font-semibold uppercase tracking-wider text-[#77736C]">
                   <th className="py-3 px-4 w-20">Order</th>
                   <th className="py-3 px-4">Service Title &amp; Description</th>
                   <th className="py-3 px-4 w-48">Slug</th>
@@ -369,9 +367,9 @@ export default function ServicesPage() {
                   <th className="py-3 px-4 w-36 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[rgba(246,215,176,0.1)] text-[13.5px]">
+              <tbody className="divide-y divide-[#8F8270]/15 text-[13.5px]">
                 {filteredServices.map((svc) => (
-                  <tr key={svc.id} className="hover:bg-[rgba(246,215,176,0.06)] transition-colors">
+                  <tr key={svc.id} className="hover:bg-white/45 transition-colors">
                     <td className="py-3.5 px-4 tabular-nums font-medium text-[var(--pw-ink-secondary)]">
                       #{svc.order_num}
                     </td>

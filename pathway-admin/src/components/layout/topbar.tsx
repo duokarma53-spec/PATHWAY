@@ -4,13 +4,23 @@ import * as React from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Search, Menu, Settings, LogOut, ChevronDown } from "lucide-react"
-import { cn } from "@/lib/utils"
+import {
+  CalendarPlus,
+  HelpCircle,
+  IndianRupee,
+  Layers,
+  LogOut,
+  Menu,
+  PanelRight,
+  Search,
+  Settings,
+  UserPlus,
+} from "lucide-react"
 import { useSidebar } from "@/contexts/sidebar-context"
+import { useRightSidebar } from "@/contexts/right-sidebar-context"
 import { NotificationDropdown } from "./notification-dropdown"
 import { CRMQuickActions } from "../actions/crm-quick-actions"
-import { BrandLogo } from "../ui/brand-logo"
-import { PwButton } from "@/components/design-system"
+import { PwModal } from "@/components/design-system"
 import { useAdminProfile } from "@/lib/profile/use-admin-profile"
 import { clearAllCrmCache } from "@/lib/cache/crm-cache"
 import { createClient } from "@/lib/supabase/client"
@@ -21,11 +31,31 @@ const GlobalSearchDialog = dynamic(
   { ssr: false }
 )
 
+const SECONDARY_MODULES = [
+  { label: "Counselling Sessions", href: "/appointments" },
+  { label: "Education Updates", href: "/updates" },
+  { label: "Staff & Counsellors", href: "/staff" },
+  { label: "Documents Vault", href: "/documents" },
+  { label: "Communications", href: "/communications" },
+  { label: "Audit Logs", href: "/audit-logs" },
+  { label: "Website Enquiries", href: "/inquiries" },
+  { label: "Consultations", href: "/consultations" },
+  { label: "Services & FAQs", href: "/services" },
+  { label: "Success Stories", href: "/success-stories" },
+  { label: "Blog & Insights", href: "/insights" },
+]
+
 export function Topbar() {
-  const { isCollapsed, toggleCollapsed, setIsOpen } = useSidebar()
+  const { setIsOpen } = useSidebar()
+  const { setDrawerOpen } = useRightSidebar()
   const [searchOpen, setSearchOpen] = React.useState(false)
+  const [helpOpen, setHelpOpen] = React.useState(false)
+  const [modulesOpen, setModulesOpen] = React.useState(false)
   const [userMenuOpen, setUserMenuOpen] = React.useState(false)
+
+  const modulesRef = React.useRef<HTMLDivElement>(null)
   const userMenuRef = React.useRef<HTMLDivElement>(null)
+  const quickAddBtnRef = React.useRef<HTMLButtonElement>(null)
   const router = useRouter()
   const { profile } = useAdminProfile()
 
@@ -33,6 +63,9 @@ export function Topbar() {
     const handleClickOutside = (e: MouseEvent) => {
       if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
         setUserMenuOpen(false)
+      }
+      if (modulesRef.current && !modulesRef.current.contains(e.target as Node)) {
+        setModulesOpen(false)
       }
     }
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -43,6 +76,7 @@ export function Topbar() {
       }
       if (e.key === "Escape") {
         setUserMenuOpen(false)
+        setModulesOpen(false)
       }
     }
     document.addEventListener("mousedown", handleClickOutside)
@@ -73,77 +107,136 @@ export function Topbar() {
 
   return (
     <>
-      <header className="w-full shrink-0 z-30 border-b border-[rgba(245,238,231,0.08)] bg-[#190F0B]/95 backdrop-blur-md px-3 sm:px-5 select-none">
-        <div className="flex h-[56px] items-center justify-between gap-3">
-          {/* Left: Hamburger Menu + Pathway Logo + Title */}
-          <div className="flex items-center gap-2.5 shrink-0 min-w-0">
+      <header className="w-full flex items-center justify-center shrink-0 z-30 select-none">
+        {/* Centered Floating Top Capsule Toolbar (.glass-toolbar, max-w-[740px], h-10, rounded-full) */}
+        <div className="glass-toolbar w-full max-w-[740px] h-10 rounded-full px-1.5 flex items-center justify-between gap-1.5 text-white">
+          {/* Left: Mobile Drawer Trigger + 3 Circular Quick-Action Buttons */}
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => setIsOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden h-9 w-9 rounded-[10px] border border-[rgba(245,238,231,0.14)] bg-[#21130E] hover:bg-[#2B1912] text-[#F5EEE7] inline-flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28A35]"
+              className="lg:hidden size-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
             >
               <Menu className="h-4 w-4" aria-hidden="true" />
             </button>
 
-            <button
-              type="button"
-              onClick={toggleCollapsed}
-              aria-label={isCollapsed ? "Expand sidebar navigation" : "Collapse sidebar navigation"}
-              aria-pressed={isCollapsed}
-              title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="hidden lg:inline-flex h-9 w-9 rounded-[10px] border border-[rgba(245,238,231,0.14)] bg-[#21130E] hover:bg-[#2B1912] text-[#F5EEE7] items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28A35]"
-            >
-              <Menu className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <CRMQuickActions
+              variant="capsule"
+              renderTrigger={(openModal) => (
+                <div className="flex items-center gap-1">
+                  <button
+                    ref={quickAddBtnRef}
+                    type="button"
+                    onClick={() => openModal("lead")}
+                    title="Quick Add Enquiry"
+                    aria-label="Quick Add Enquiry"
+                    className="size-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
 
-            <Link
-              href="/"
-              className="flex items-center gap-2.5 rounded-[10px] px-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28A35]"
-            >
-              <BrandLogo size="xs" />
-              <span className="text-[14.5px] font-semibold tracking-tight text-[#F5EEE7] whitespace-nowrap">
-                Pathway CRM
-              </span>
-            </Link>
+                  <Link
+                    href="/payments?new=1"
+                    title="Record Fee Payment"
+                    aria-label="Record Fee Payment"
+                    className="hidden sm:flex size-8 rounded-full bg-white/15 hover:bg-white/25 items-center justify-center text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
+                  >
+                    <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={() => openModal("appointment")}
+                    title="Schedule Session"
+                    aria-label="Schedule Session"
+                    className="hidden sm:flex size-8 rounded-full bg-white/15 hover:bg-white/25 items-center justify-center text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
+                  >
+                    <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            />
           </div>
 
-          {/* Center: Balanced Global Search + Ctrl + K */}
-          <div className="hidden md:flex flex-1 justify-center max-w-md mx-auto min-w-0">
+          {/* Center: Elongated Smoked Search Trigger */}
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Global search (Ctrl + K)"
+            className="flex-1 min-w-0 h-8 rounded-full bg-black/20 hover:bg-black/30 border border-white/15 px-3 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <Search className="h-3.5 w-3.5 text-white/75 shrink-0" aria-hidden="true" />
+              <span className="text-[12px] text-white/80 truncate">
+                Search students, enquiries, applications...
+              </span>
+            </span>
+            <kbd className="hidden sm:inline-flex h-5 items-center rounded-full bg-white/15 px-2 text-[10px] font-medium text-white/90 tabular-nums shrink-0">
+              Ctrl K
+            </kbd>
+          </button>
+
+          {/* Right: Secondary Modules, Notifications, Help, Right Sidebar Toggle, User Avatar */}
+          <div className="flex items-center gap-1 shrink-0">
+            <div className="relative" ref={modulesRef}>
+              <button
+                type="button"
+                onClick={() => setModulesOpen((v) => !v)}
+                aria-label="All CRM modules"
+                aria-expanded={modulesOpen}
+                title="More modules"
+                className="size-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
+              >
+                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+
+              {modulesOpen && (
+                <div
+                  role="menu"
+                  className="glass-overlay absolute right-0 mt-2 w-56 rounded-[18px] py-1.5 z-50"
+                >
+                  <p className="px-3.5 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#77736C]">
+                    More CRM Modules
+                  </p>
+                  <div className="max-h-[300px] overflow-y-auto custom-scrollbar px-1.5 space-y-0.5">
+                    {SECONDARY_MODULES.map((mod) => (
+                      <Link
+                        key={mod.href}
+                        href={mod.href}
+                        role="menuitem"
+                        onClick={() => setModulesOpen(false)}
+                        className="flex items-center justify-between px-3 py-2 text-[12.5px] font-medium rounded-[10px] text-[#33312E] hover:bg-white/55 transition-colors"
+                      >
+                        <span>{mod.label}</span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <NotificationDropdown variant="capsule" />
+
             <button
               type="button"
-              onClick={() => setSearchOpen(true)}
-              className="w-full h-9 flex items-center justify-between gap-3 rounded-[10px] border border-[rgba(245,238,231,0.14)] bg-[#21130E]/90 hover:bg-[#291812] hover:border-[rgba(242,138,53,0.34)] px-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28A35]"
-              aria-label="Global search (Ctrl + K)"
+              onClick={() => setHelpOpen(true)}
+              aria-label="Keyboard shortcuts and help"
+              title="Shortcuts & Help"
+              className="hidden sm:flex size-8 rounded-full bg-white/15 hover:bg-white/25 items-center justify-center text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
             >
-              <span className="flex items-center gap-2 min-w-0">
-                <Search className="h-4 w-4 text-[#B9A99D] shrink-0" aria-hidden="true" />
-                <span className="text-[13px] text-[#B9A99D] truncate">
-                  Search students, enquiries, applications, payments...
-                </span>
-              </span>
-              <kbd className="inline-flex h-5 items-center rounded-[6px] border border-[rgba(245,238,231,0.16)] bg-[#140D0A] px-1.5 text-[11px] font-medium text-[#F5EEE7] tabular-nums shrink-0">
-                Ctrl + K
-              </kbd>
+              <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
-          </div>
 
-          {/* Right: Mobile Search, + New Dropdown, Notifications, Profile & Account Dropdown */}
-          <div className="flex items-center gap-2 shrink-0">
-            <PwButton
+            <button
               type="button"
-              variant="secondary"
-              size="icon"
-              className="md:hidden h-9 w-9 shrink-0 rounded-[10px]"
-              onClick={() => setSearchOpen(true)}
-              aria-label="Search"
+              onClick={() => setDrawerOpen((v) => !v)}
+              aria-label="Toggle right live summary sidebar"
+              title="Live Summary Panel"
+              className="size-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
             >
-              <Search className="h-4 w-4" aria-hidden="true" />
-            </PwButton>
-
-            <CRMQuickActions />
-
-            <NotificationDropdown />
+              <PanelRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
 
             <div className="relative" ref={userMenuRef}>
               <button
@@ -152,27 +245,21 @@ export function Topbar() {
                 aria-expanded={userMenuOpen}
                 aria-haspopup="menu"
                 aria-label="Account menu"
-                className="flex items-center gap-2 h-9 pl-1.5 pr-2.5 rounded-[10px] border border-[rgba(245,238,231,0.16)] bg-[#21130E] hover:bg-[#2B1912] text-[#F5EEE7] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28A35]"
+                className="size-8 rounded-full bg-[#4A6B65] hover:ring-2 hover:ring-[#E99445]/60 border border-white/35 flex items-center justify-center text-[11px] font-bold text-white transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
               >
-                <span className="h-6 w-6 rounded-[8px] bg-[#F28A35] text-[#140D0A] text-[11px] font-bold flex items-center justify-center shrink-0">
-                  {initials}
-                </span>
-                <span className="hidden sm:inline text-[13px] font-medium max-w-[130px] truncate">
-                  {profile.name}
-                </span>
-                <ChevronDown className="h-3.5 w-3.5 text-[#B9A99D] shrink-0" aria-hidden="true" />
+                {initials}
               </button>
 
               {userMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 mt-2 w-56 rounded-[14px] border border-[rgba(245,238,231,0.16)] bg-[#21130E] text-[#F5EEE7] shadow-[0_20px_44px_-12px_rgba(6,3,2,0.9)] py-1.5 z-50"
+                  className="glass-overlay absolute right-0 mt-2 w-56 rounded-[18px] py-1.5 z-50"
                 >
-                  <div className="px-4 py-2.5 border-b border-[rgba(245,238,231,0.1)]">
-                    <p className="text-[13px] font-semibold text-[#F5EEE7] truncate">
+                  <div className="px-4 py-2.5 border-b border-[#8F8270]/20">
+                    <p className="text-[13px] font-semibold text-[#33312E] truncate">
                       {profile.name}
                     </p>
-                    <p className="text-[12px] text-[#B9A99D] truncate">
+                    <p className="text-[11.5px] text-[#77736C] truncate">
                       {profile.email || profile.role}
                     </p>
                   </div>
@@ -182,9 +269,9 @@ export function Topbar() {
                       href="/settings"
                       role="menuitem"
                       onClick={() => setUserMenuOpen(false)}
-                      className="flex items-center gap-2.5 w-full px-3 py-2 text-[13px] font-medium rounded-[10px] text-[#F5EEE7] hover:bg-[rgba(245,238,231,0.08)] transition-colors"
+                      className="flex items-center gap-2.5 w-full px-3 py-2 text-[13px] font-medium rounded-[10px] text-[#33312E] hover:bg-white/55 transition-colors"
                     >
-                      <Settings className="h-4 w-4 text-[#B9A99D] shrink-0" aria-hidden="true" />
+                      <Settings className="h-4 w-4 text-[#77736C] shrink-0" aria-hidden="true" />
                       <span>Account Settings</span>
                     </Link>
 
@@ -192,10 +279,7 @@ export function Topbar() {
                       type="button"
                       role="menuitem"
                       onClick={handleLogout}
-                      className={cn(
-                        "flex items-center gap-2.5 w-full px-3 py-2 text-[13px] font-medium rounded-[10px] transition-colors text-left cursor-pointer",
-                        "text-[#F07167] hover:bg-[rgba(240,113,103,0.14)]"
-                      )}
+                      className="flex items-center gap-2.5 w-full px-3 py-2 text-[13px] font-medium rounded-[10px] transition-colors text-left cursor-pointer text-[#B83566] hover:bg-[#C84979]/15"
                     >
                       <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>Logout</span>
@@ -209,6 +293,35 @@ export function Topbar() {
       </header>
 
       {searchOpen && <GlobalSearchDialog open={searchOpen} onOpenChange={setSearchOpen} />}
+
+      <PwModal
+        open={helpOpen}
+        onOpenChange={setHelpOpen}
+        title="Pathway CRM Quick Guide"
+        description="Keyboard shortcuts and workspace controls."
+        size="sm"
+      >
+        <div className="space-y-3 text-[13px] text-[#33312E]">
+          <div className="glass-pill rounded-[12px] px-3.5 py-2.5 flex items-center justify-between">
+            <span>Global CRM Search</span>
+            <kbd className="px-2 py-0.5 rounded-[6px] bg-white/70 border border-[#8F8270]/25 text-[11px] font-semibold">
+              Ctrl + K
+            </kbd>
+          </div>
+          <div className="glass-pill rounded-[12px] px-3.5 py-2.5 flex items-center justify-between">
+            <span>Close Active Modal / Drawer</span>
+            <kbd className="px-2 py-0.5 rounded-[6px] bg-white/70 border border-[#8F8270]/25 text-[11px] font-semibold">
+              Esc
+            </kbd>
+          </div>
+          <div className="glass-pill rounded-[12px] px-3.5 py-2.5 flex items-center justify-between">
+            <span>Toggle Right Live Summary</span>
+            <span className="text-[11.5px] font-medium text-[#77736C]">
+              Panel icon in top bar
+            </span>
+          </div>
+        </div>
+      </PwModal>
     </>
   )
 }

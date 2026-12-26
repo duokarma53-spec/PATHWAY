@@ -65,7 +65,7 @@ export function PwTabs<T extends string = string>({
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        "relative inline-flex flex-wrap items-center gap-1 rounded-[12px] border border-[rgba(245,238,231,0.12)] bg-[#1B100C] p-1 shadow-[inset_0_1px_0_rgba(245,238,231,0.04)]",
+        "glass-pill relative inline-flex flex-wrap items-center gap-1 rounded-full p-1",
         className
       )}
     >
@@ -77,7 +77,7 @@ export function PwTabs<T extends string = string>({
             height: indicator.height,
             transform: `translate3d(${indicator.left - 4}px, ${indicator.top - 4}px, 0)`,
           }}
-          className="pw-liquid-sliding-indicator pointer-events-none absolute top-1 left-1 rounded-[8px] bg-[#F28A35] shadow-[0_2px_10px_-2px_rgba(242,138,53,0.45)]"
+          className="pw-liquid-sliding-indicator pointer-events-none absolute top-1 left-1 rounded-full bg-[#E99445] shadow-[0_4px_12px_-2px_rgba(233,148,69,0.45)]"
         />
       )}
 
@@ -94,21 +94,21 @@ export function PwTabs<T extends string = string>({
             aria-selected={active}
             onClick={() => onValueChange(item.value)}
             className={cn(
-              "relative z-[1] inline-flex items-center gap-2 rounded-[8px] px-3.5 py-1.5 text-[13px] transition-colors whitespace-nowrap cursor-pointer",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F28A35]",
+              "relative z-[1] inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] transition-colors whitespace-nowrap cursor-pointer",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]",
               active
-                ? "text-[#140D0A] font-semibold"
-                : "text-[#B9A99D] hover:text-[#F5EEE7] font-medium"
+                ? "text-white font-semibold"
+                : "text-[#585651] hover:text-[#33312E] font-medium"
             )}
           >
             <span>{item.label}</span>
             {typeof item.count === "number" && (
               <span
                 className={cn(
-                  "rounded-[6px] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none",
+                  "rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none",
                   active
-                    ? "bg-[rgba(20,13,10,0.18)] text-[#140D0A]"
-                    : "bg-[rgba(245,238,231,0.08)] text-[#B9A99D]"
+                    ? "bg-white/25 text-white"
+                    : "bg-[#8F8270]/15 text-[#77736C]"
                 )}
               >
                 {item.count}

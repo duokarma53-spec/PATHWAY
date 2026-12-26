@@ -101,7 +101,7 @@ export function DatePicker({
         aria-invalid={ariaInvalid}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "flex h-9 w-full items-center justify-between gap-2 rounded-[4px] border bg-[var(--ds-surface)] px-3 py-1.5 text-[14px] tabular-nums text-left transition-colors focus-visible:outline-none focus-visible:border-[var(--ds-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)]/25 disabled:cursor-not-allowed disabled:bg-[var(--ds-bg)] disabled:text-[var(--ds-text-secondary)]",
+          "flex h-9 w-full items-center justify-between gap-2 rounded-[12px] border bg-[var(--ds-surface)] px-3 py-1.5 text-[14px] tabular-nums text-left transition-colors focus-visible:outline-none focus-visible:border-[var(--ds-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)]/25 disabled:cursor-not-allowed disabled:bg-[var(--ds-bg)] disabled:text-[var(--ds-text-secondary)]",
           ariaInvalid ? "border-[var(--ds-danger)]" : "border-[var(--ds-border)]",
           value ? "text-[var(--ds-text)]" : "text-[var(--ds-text-secondary)]"
         )}
@@ -114,7 +114,7 @@ export function DatePicker({
         <div
           role="dialog"
           aria-label="Choose date"
-          className="absolute left-0 mt-1.5 w-[272px] rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-3 shadow-[var(--ds-shadow-overlay)] z-[90]"
+          className="glass-overlay absolute left-0 mt-1.5 w-[272px] rounded-[18px] p-3 z-[90]"
         >
           <div className="flex items-center justify-between mb-2">
             <button

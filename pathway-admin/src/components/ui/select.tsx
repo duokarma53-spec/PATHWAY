@@ -25,7 +25,7 @@ const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
         <select
           ref={ref}
           className={cn(
-            "h-9 w-full appearance-none rounded-[4px] border border-[var(--ds-border)] bg-[var(--ds-surface)] pl-3 pr-9 py-1.5 text-[14px] text-[var(--ds-text)] tabular-nums transition-colors focus-visible:outline-none focus-visible:border-[var(--ds-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)]/25 disabled:cursor-not-allowed disabled:bg-[var(--ds-bg)] disabled:text-[var(--ds-text-secondary)]",
+            "h-9 w-full appearance-none rounded-[12px] border border-[var(--ds-border)] bg-[var(--ds-surface)] pl-3 pr-9 py-1.5 text-[14px] text-[var(--ds-text)] tabular-nums transition-colors focus-visible:outline-none focus-visible:border-[var(--ds-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)]/25 disabled:cursor-not-allowed disabled:bg-[var(--ds-bg)] disabled:text-[var(--ds-text-secondary)]",
             className
           )}
           {...props}
@@ -55,7 +55,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "relative flex h-9 w-full items-center justify-between rounded-[4px] border border-[var(--ds-border)] bg-[var(--ds-surface)] pl-3 pr-9 py-1.5 text-[14px] text-[var(--ds-text)] data-[placeholder]:text-[var(--ds-text-secondary)] transition-colors focus-visible:outline-none focus-visible:border-[var(--ds-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)]/25 disabled:cursor-not-allowed disabled:bg-[var(--ds-bg)] disabled:opacity-60 [&>span]:line-clamp-1",
+      "relative flex h-9 w-full items-center justify-between rounded-[12px] border border-[var(--ds-border)] bg-[var(--ds-surface)] pl-3 pr-9 py-1.5 text-[14px] text-[var(--ds-text)] data-[placeholder]:text-[var(--ds-text-secondary)] transition-colors focus-visible:outline-none focus-visible:border-[var(--ds-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)]/25 disabled:cursor-not-allowed disabled:bg-[var(--ds-bg)] disabled:opacity-60 [&>span]:line-clamp-1",
       className
     )}
     {...props}
@@ -107,7 +107,7 @@ const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "relative z-50 max-h-[--radix-select-content-available-height] min-w-[8rem] overflow-y-auto overflow-x-hidden rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] text-[var(--ds-text)] shadow-overlay",
+        "glass-overlay relative z-50 max-h-[--radix-select-content-available-height] min-w-[8rem] overflow-y-auto overflow-x-hidden rounded-[16px] text-[#33312E]",
         position === "popper" &&
           "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
         className

@@ -46,28 +46,28 @@ const TONE_MAP: Record<string, PwBadgeTone> = {
 
 const TONE_STYLES: Record<PwBadgeTone, { dot: string; badge: string }> = {
   success: {
-    dot: "bg-[#58B987]",
-    badge: "bg-[rgba(88,185,135,0.14)] border-[rgba(88,185,135,0.28)] text-[#8CE0B4]",
+    dot: "bg-[#3B8E3A]",
+    badge: "bg-[#59AD58]/16 border-[#59AD58]/32 text-[#256D24]",
   },
   warning: {
-    dot: "bg-[#F2B05E]",
-    badge: "bg-[rgba(242,176,94,0.14)] border-[rgba(242,176,94,0.28)] text-[#F7CA8C]",
+    dot: "bg-[#B5761D]",
+    badge: "bg-[#D8A65E]/20 border-[#D8A65E]/40 text-[#8B5912]",
   },
   danger: {
-    dot: "bg-[#F07167]",
-    badge: "bg-[rgba(240,113,103,0.15)] border-[rgba(240,113,103,0.34)] text-[#F99E96]",
+    dot: "bg-[#C84979]",
+    badge: "bg-[#C84979]/16 border-[#C84979]/34 text-[#9B2753]",
   },
   orange: {
-    dot: "bg-[#F28A35]",
-    badge: "bg-[rgba(242,138,53,0.16)] border-[rgba(242,138,53,0.36)] text-[#F7B67B]",
+    dot: "bg-[#E99445]",
+    badge: "bg-[#E99445]/18 border-[#E99445]/38 text-[#B45D14]",
   },
   info: {
-    dot: "bg-[#A6754B]",
-    badge: "bg-[rgba(166,117,75,0.18)] border-[rgba(166,117,75,0.34)] text-[#E2C6AE]",
+    dot: "bg-[#2876C5]",
+    badge: "bg-[#2876C5]/14 border-[#2876C5]/30 text-[#1E5B9A]",
   },
   neutral: {
-    dot: "bg-[#B9A99D]",
-    badge: "bg-[rgba(245,238,231,0.06)] border-[rgba(245,238,231,0.14)] text-[#B9A99D]",
+    dot: "bg-[#8F8270]",
+    badge: "bg-[#8F8270]/14 border-[#8F8270]/28 text-[#585651]",
   },
 }
 

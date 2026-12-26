@@ -32,13 +32,13 @@ export function PwStatCard({
   return (
     <LiquidCard
       variant={isOrange ? "hero" : isDark ? "opaque" : "glass"}
-      className={cn("p-5", className)}
+      className={cn("glass-card-interactive p-5", className)}
     >
       <div className="flex items-start justify-between gap-3">
         <p
           className={cn(
             "text-[11.5px] font-semibold uppercase tracking-[0.06em] truncate",
-            isOrange ? "text-[#F28A35]" : "text-[#B9A99D]"
+            isOrange ? "text-white/90" : "text-[#77736C]"
           )}
         >
           {title}
@@ -48,8 +48,8 @@ export function PwStatCard({
             className={cn(
               "h-8 w-8 rounded-[10px] flex items-center justify-center shrink-0 border",
               isOrange
-                ? "bg-[rgba(242,138,53,0.16)] border-[rgba(242,138,53,0.34)] text-[#F28A35]"
-                : "bg-[rgba(245,238,231,0.06)] border-[rgba(245,238,231,0.12)] text-[#A6754B]"
+                ? "bg-white/25 border-white/40 text-white"
+                : "bg-white/55 border-white/70 text-[#E99445]"
             )}
             aria-hidden="true"
           >
@@ -58,7 +58,12 @@ export function PwStatCard({
         )}
       </div>
 
-      <div className="mt-3 text-[28px] leading-[1.1] font-bold tracking-[-0.02em] text-[#F5EEE7] tabular-nums">
+      <div
+        className={cn(
+          "font-display mt-3 text-[26px] leading-[1.1] font-bold tracking-[-0.02em] tabular-nums",
+          isOrange ? "text-white" : "text-[#33312E]"
+        )}
+      >
         {value}
       </div>
 
@@ -67,10 +72,12 @@ export function PwStatCard({
           {delta && (
             <span
               className={cn(
-                "inline-flex items-center gap-0.5 px-2 py-0.5 rounded-[6px] font-semibold tabular-nums shrink-0",
-                deltaPositive
-                  ? "bg-[rgba(88,185,135,0.14)] text-[#58B987]"
-                  : "bg-[rgba(240,113,103,0.14)] text-[#F07167]"
+                "inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full font-semibold tabular-nums shrink-0",
+                isOrange
+                  ? "bg-white/25 text-white"
+                  : deltaPositive
+                  ? "bg-[#59AD58]/16 text-[#2E7D2D]"
+                  : "bg-[#C84979]/15 text-[#A92D5D]"
               )}
             >
               {deltaPositive ? (
@@ -82,7 +89,9 @@ export function PwStatCard({
             </span>
           )}
           {subtitle && (
-            <span className="truncate text-[#B9A99D]">{subtitle}</span>
+            <span className={cn("truncate", isOrange ? "text-white/85" : "text-[#77736C]")}>
+              {subtitle}
+            </span>
           )}
         </div>
       )}

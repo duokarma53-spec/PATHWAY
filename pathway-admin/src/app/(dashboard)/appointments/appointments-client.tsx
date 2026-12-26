@@ -410,8 +410,7 @@ export function AppointmentsClientView() {
       </div>
 
       {/* Filter Toolbar */}
-      <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4">
-        <span className="pw-liquid-sheen" aria-hidden="true" />
+      <div className="glass-panel p-4">
         <div className="relative z-[3] flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
           <div className="flex-1 min-w-0">
             <PwInput
@@ -488,13 +487,12 @@ export function AppointmentsClientView() {
           onAction={clearFilters}
         />
       ) : viewMode === "list" ? (
-        <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-          <span className="pw-liquid-sheen" aria-hidden="true" />
+        <div className="gymos-table overflow-hidden">
           <div className="relative z-[3]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-[14px] tabular-nums">
               <thead>
-                <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)]">
+                <tr className="border-b border-[#8F8270]/20 text-[#77736C]">
                   <SortableHead
                     label="Student / Lead"
                     active={sort.key === "studentName"}
@@ -537,12 +535,12 @@ export function AppointmentsClientView() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[rgba(246,215,176,0.1)]">
+              <tbody className="divide-y divide-[#8F8270]/15">
                 {pagedAppts.map((apt) => (
                   <tr
                     key={apt.id}
                     onClick={() => setSelectedApt(apt)}
-                    className="hover:bg-[rgba(246,215,176,0.06)] cursor-pointer transition-colors"
+                    className="hover:bg-white/45 cursor-pointer transition-colors"
                   >
                     <td className="py-3.5 px-5 font-semibold text-[var(--pw-ink)]">
                       <span>{apt.studentName}</span>
@@ -615,11 +613,10 @@ export function AppointmentsClientView() {
         </div>
       ) : (
         /* Week & Month Calendar Container */
-        <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-          <span className="pw-liquid-sheen" aria-hidden="true" />
+        <div className="glass-panel overflow-hidden">
           <div className="relative z-[3]">
           {/* Calendar Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-[#8F8270]/20 bg-white/30">
             <div className="flex items-center gap-2">
               <PwButton
                 type="button"
@@ -694,7 +691,7 @@ export function AppointmentsClientView() {
                             key={apt.id}
                             type="button"
                             onClick={() => setSelectedApt(apt)}
-                            className="w-full text-left pw-liquid-well hover:border-[rgba(246,215,176,0.34)] p-2.5 transition-colors space-y-1 cursor-pointer"
+                            className="glass-pill w-full text-left hover:border-[#E99445]/50 p-2.5 rounded-[12px] transition-colors space-y-1 cursor-pointer"
                           >
                             <div className="flex items-center justify-between gap-1">
                               <span className="text-[11px] font-bold text-[var(--pw-ink)] tabular-nums">
@@ -718,7 +715,7 @@ export function AppointmentsClientView() {
             </div>
           ) : (
             <div>
-              <div className="hidden md:grid grid-cols-7 border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)]">
+              <div className="hidden md:grid grid-cols-7 border-b border-[#8F8270]/20 bg-white/30">
                 {WEEKDAY_LABELS.map((w) => (
                   <div
                     key={w}
@@ -764,7 +761,7 @@ export function AppointmentsClientView() {
                             key={apt.id}
                             type="button"
                             onClick={() => setSelectedApt(apt)}
-                            className="w-full text-left rounded-[10px] border border-[rgba(246,215,176,0.18)] bg-[rgba(14,8,5,0.72)] hover:border-[#F4A261] px-2 py-1 text-[11px] truncate cursor-pointer flex items-center gap-1"
+                            className="glass-pill w-full text-left rounded-[10px] hover:border-[#E99445] px-2 py-1 text-[11px] truncate cursor-pointer flex items-center gap-1"
                           >
                             <span className="font-semibold text-[var(--pw-ink)] tabular-nums shrink-0">
                               {formatIstTime(apt.time)}

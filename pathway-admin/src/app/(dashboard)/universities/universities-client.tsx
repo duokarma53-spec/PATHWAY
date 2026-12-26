@@ -307,8 +307,7 @@ export function UniversitiesClientView({
       ) : (
         <>
           {/* Filter Bar */}
-          <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4">
-            <span className="pw-liquid-sheen" aria-hidden="true" />
+          <div className="glass-panel p-4">
             <div className="relative z-[3] flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
               <div className="flex-1 min-w-0">
                 <PwInput
@@ -393,14 +392,13 @@ export function UniversitiesClientView({
               {filteredUnis.map((uni) => (
                 <article
                   key={uni.id}
-                  className="pw-liquid-card flex flex-col justify-between overflow-hidden"
+                  className="glass-card glass-card-interactive flex flex-col justify-between overflow-hidden"
                 >
-                  <span className="pw-liquid-sheen" aria-hidden="true" />
                   <div className="relative z-[3] p-6 space-y-4">
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="h-12 w-12 rounded-[14px] bg-[rgba(232,116,44,0.18)] border border-[rgba(246,215,176,0.28)] flex items-center justify-center shrink-0 p-1">
-                          <span className="text-[11px] font-bold text-[#F6D7B0] text-center leading-tight break-all">
+                        <div className="h-12 w-12 rounded-[14px] bg-[#E99445]/16 border border-[#E99445]/30 flex items-center justify-center shrink-0 p-1">
+                          <span className="text-[11px] font-bold text-[#B45D14] text-center leading-tight break-all">
                             {uni.logo}
                           </span>
                         </div>
@@ -481,7 +479,7 @@ export function UniversitiesClientView({
                     )}
                   </div>
 
-                  <div className="relative z-[3] px-6 py-3.5 border-t border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.46)] flex items-center justify-between text-[12px]">
+                  <div className="relative z-[3] px-6 py-3.5 border-t border-[#8F8270]/20 bg-white/30 flex items-center justify-between text-[12px]">
                     <span className="text-[var(--pw-ink-muted)] truncate mr-3">
                       Entry: {uni.entryRequirements}
                     </span>

@@ -891,8 +891,7 @@ export function ApplicationsClientView() {
       </div>
 
       {/* Filter Toolbar */}
-      <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4">
-        <span className="pw-liquid-sheen" aria-hidden="true" />
+      <div className="glass-panel p-4">
         <div className="relative z-[3] flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
           <div className="flex-1 min-w-0">
             <PwInput
@@ -985,13 +984,12 @@ export function ApplicationsClientView() {
           onAction={clearFilters}
         />
       ) : viewMode === "table" ? (
-        <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
-          <span className="pw-liquid-sheen" aria-hidden="true" />
+        <div className="gymos-table overflow-hidden">
           <div className="relative z-[3]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-[14px] tabular-nums">
               <thead>
-                <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)]">
+                <tr className="border-b border-[#8F8270]/20 text-[#77736C]">
                   <SortableHead
                     label="Student"
                     active={sort.key === "studentName"}
@@ -1043,14 +1041,14 @@ export function ApplicationsClientView() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[rgba(246,215,176,0.1)]">
+              <tbody className="divide-y divide-[#8F8270]/15">
                 {pagedApps.map((app) => {
                   const digits = app.studentPhone.replace(/[^0-9]/g, "")
                   return (
                     <tr
                       key={app.id}
                       onClick={() => openDrawer(app)}
-                      className="hover:bg-[rgba(246,215,176,0.06)] cursor-pointer transition-colors"
+                      className="hover:bg-white/45 cursor-pointer transition-colors"
                     >
                       <td className="py-3.5 px-5 font-medium text-[var(--pw-ink)]">
                         {app.studentId ? (
@@ -1163,22 +1161,21 @@ export function ApplicationsClientView() {
             return (
               <div
                 key={group.id}
-                className="pw-liquid-card pw-liquid-no-lift flex flex-col min-w-0 overflow-hidden"
+                className="glass-panel flex flex-col min-w-0 overflow-hidden"
               >
-                <span className="pw-liquid-sheen" aria-hidden="true" />
                 <div className="relative z-[3] flex flex-col min-w-0">
-                <div className="px-5 py-4 border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.42)] flex items-center justify-between gap-2">
-                  <h2 className="text-[14px] font-semibold text-[#FBF3EA] truncate">
+                <div className="px-5 py-4 border-b border-[#8F8270]/20 bg-white/30 flex items-center justify-between gap-2">
+                  <h2 className="font-display text-[14px] font-bold text-[#33312E] truncate">
                     {group.title}
                   </h2>
-                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[rgba(246,215,176,0.14)] border border-[rgba(246,215,176,0.24)] px-2 text-[12px] font-bold text-[#F6D7B0] tabular-nums">
+                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[#E99445]/18 border border-[#E99445]/30 px-2 text-[12px] font-bold text-[#B45D14] tabular-nums">
                     {colApps.length}
                   </span>
                 </div>
 
                 <div className="p-3.5 space-y-3">
                   {colApps.length === 0 ? (
-                    <div className="py-8 text-center text-[12px] text-[#C9B5A6] border border-dashed border-[rgba(246,215,176,0.2)] rounded-[18px]">
+                    <div className="py-8 text-center text-[12px] text-[#77736C] border border-dashed border-[#8F8270]/30 rounded-[18px]">
                       No applications
                     </div>
                   ) : (
@@ -1189,7 +1186,7 @@ export function ApplicationsClientView() {
                         <div
                           key={app.id}
                           onClick={() => openDrawer(app)}
-                          className="p-3.5 pw-liquid-well hover:border-[rgba(246,215,176,0.34)] cursor-pointer transition-colors space-y-2.5"
+                          className="glass-card glass-card-interactive p-3.5 cursor-pointer space-y-2.5"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">

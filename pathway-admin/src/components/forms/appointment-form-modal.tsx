@@ -384,7 +384,7 @@ export function AppointmentFormModal({
                 aria-haspopup="listbox"
                 aria-invalid={Boolean(errors.linkedPerson)}
                 onClick={() => setPersonOpen((o) => !o)}
-                className={`flex h-9 w-full items-center justify-between rounded-[4px] border bg-[var(--ds-surface)] px-3 text-[14px] text-left focus-visible:outline-none focus-visible:border-[var(--ds-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)]/25 ${
+                className={`flex h-9 w-full items-center justify-between rounded-[12px] border bg-[var(--ds-surface)] px-3 text-[14px] text-left focus-visible:outline-none focus-visible:border-[var(--ds-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)]/25 ${
                   errors.linkedPerson ? "border-[var(--ds-danger)]" : "border-[var(--ds-border)]"
                 }`}
               >
@@ -395,7 +395,7 @@ export function AppointmentFormModal({
               </button>
 
               {personOpen && (
-                <div className="absolute left-0 right-0 mt-1 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] shadow-[var(--ds-shadow-overlay)] z-[95] p-2 space-y-2">
+                <div className="glass-overlay absolute left-0 right-0 mt-1 rounded-[16px] z-[95] p-2 space-y-2">
                   <div className="relative">
                     <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--ds-text-secondary)]" />
                     <Input

@@ -15,8 +15,8 @@ export interface LiquidCompactEmptyProps {
 }
 
 function FineLineIllustration({ kind }: { kind: EmptyIllustrationKind }) {
-  const strokeMain = "#F6D7B0"
-  const strokeAccent = "#F4A261"
+  const strokeMain = "#77736C"
+  const strokeAccent = "#E99445"
 
   if (kind === "tasks") {
     return (
@@ -83,12 +83,12 @@ export function LiquidCompactEmpty({
   onAction,
 }: LiquidCompactEmptyProps) {
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-[20px] border border-[rgba(246,215,176,0.16)] bg-[rgba(14,8,5,0.68)] shadow-[inset_0_2px_10px_rgba(10,5,3,0.82)] px-4 py-3.5">
+    <div className="glass-pill flex flex-col sm:flex-row items-center justify-between gap-3 rounded-[20px] px-4 py-3.5">
       <div className="flex items-center gap-3 min-w-0">
         <div className="shrink-0">
           <FineLineIllustration kind={kind} />
         </div>
-        <p className="text-[12.5px] leading-snug text-[#C9B5A6] text-left">{sentence}</p>
+        <p className="text-[12.5px] leading-snug text-[#585651] text-left">{sentence}</p>
       </div>
       {actionLabel && (onAction || actionHref) && (
         actionHref ? (

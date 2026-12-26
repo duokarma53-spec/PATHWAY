@@ -177,8 +177,7 @@ export function StaffClientView() {
       )}
 
       {/* Filter Toolbar */}
-      <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4">
-        <span className="pw-liquid-sheen" aria-hidden="true" />
+      <div className="glass-panel p-4">
         <div className="relative z-[3] flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
           <div className="flex-1 min-w-0">
             <PwInput
@@ -248,13 +247,12 @@ export function StaffClientView() {
           {filteredStaff.map((s) => (
             <div
               key={s.id}
-              className="pw-liquid-card p-6"
+              className="glass-card glass-card-interactive p-6"
             >
-              <span className="pw-liquid-sheen" aria-hidden="true" />
               <div className="relative z-[3] space-y-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="h-12 w-12 rounded-[14px] bg-[linear-gradient(135deg,#F4A261_0%,#E8742C_100%)] border border-[rgba(251,243,234,0.45)] flex items-center justify-center font-bold text-[15px] text-[#140D0A] shrink-0">
+                  <div className="h-12 w-12 rounded-[14px] bg-[#E99445] border border-white/50 flex items-center justify-center font-bold text-[15px] text-white shrink-0 shadow-sm">
                     {s.avatar}
                   </div>
                   <div className="min-w-0">
@@ -271,7 +269,7 @@ export function StaffClientView() {
               </div>
 
               {(s.email || s.phone) && (
-                <div className="p-3 pw-liquid-well grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12px]">
+                <div className="glass-pill p-3 rounded-[14px] grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12px]">
                   {s.email && (
                     <a
                       href={`mailto:${s.email}`}

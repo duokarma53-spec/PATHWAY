@@ -26,6 +26,7 @@ import { toast } from "sonner"
 import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error"
 import { invalidateCachePrefix } from "@/lib/cache/crm-cache"
 import { createClient } from "@/lib/supabase/client"
+import { cn } from "@/lib/utils"
 
 const AppointmentFormModal = dynamic(
   () =>
@@ -45,7 +46,16 @@ interface UniOption {
   name: string
 }
 
-export function CRMQuickActions({ className }: { variant?: string; className?: string }) {
+export function CRMQuickActions({
+  className,
+  variant = "default",
+  renderTrigger,
+}: {
+  variant?: "default" | "capsule" | string
+  className?: string
+  renderTrigger?: (openModal: (action: ActionType) => void) => React.ReactNode
+}) {
+  void variant
   const [activeModal, setActiveModal] = React.useState<ActionType>(null)
   const [dropdownOpen, setDropdownOpen] = React.useState(false)
   const [formData, setFormData] = React.useState<Record<string, string>>({})
@@ -255,95 +265,98 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
 
   return (
     <>
-      <div className="relative inline-block text-left" ref={dropdownRef}>
-        <PwButton
-          type="button"
-          size="sm"
-          variant="primary"
-          onClick={() => setDropdownOpen((open) => !open)}
-          aria-expanded={dropdownOpen}
-          aria-haspopup="menu"
-          className={className}
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>New</span>
-          <ChevronDown className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
-        </PwButton>
-
-        {dropdownOpen && (
-          <div
-            role="menu"
-            className="origin-top-right absolute right-0 mt-2 w-56 rounded-[14px] bg-[#21130E] border border-[rgba(245,238,231,0.16)] shadow-[0_20px_44px_-12px_rgba(6,3,2,0.9)] p-1.5 z-50 space-y-0.5"
+      {renderTrigger ? (
+        renderTrigger((action) => setActiveModal(action))
+      ) : (
+        <div className={cn("relative inline-block text-left", className)} ref={dropdownRef}>
+          <PwButton
+            type="button"
+            size="sm"
+            variant="primary"
+            onClick={() => setDropdownOpen((open) => !open)}
+            aria-expanded={dropdownOpen}
+            aria-haspopup="menu"
           >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setActiveModal("lead")
-                setDropdownOpen(false)
-              }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#F5EEE7] hover:bg-[rgba(245,238,231,0.08)] rounded-[10px] transition-colors text-left cursor-pointer"
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>New</span>
+            <ChevronDown className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
+          </PwButton>
+
+          {dropdownOpen && (
+            <div
+              role="menu"
+              className="glass-overlay origin-top-right absolute right-0 mt-2 w-56 rounded-[18px] p-1.5 z-50 space-y-0.5"
             >
-              <UserPlus className="h-4 w-4 text-[#F28A35] shrink-0" aria-hidden="true" />
-              <span>New Enquiry</span>
-            </button>
-            <Link
-              href="/students/new"
-              role="menuitem"
-              onClick={() => setDropdownOpen(false)}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#F5EEE7] hover:bg-[rgba(245,238,231,0.08)] rounded-[10px] transition-colors text-left"
-            >
-              <GraduationCap className="h-4 w-4 text-[#F28A35] shrink-0" aria-hidden="true" />
-              <span>Add Student</span>
-            </Link>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setActiveModal("application")
-                setDropdownOpen(false)
-              }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#F5EEE7] hover:bg-[rgba(245,238,231,0.08)] rounded-[10px] transition-colors text-left cursor-pointer"
-            >
-              <FileText className="h-4 w-4 text-[#F28A35] shrink-0" aria-hidden="true" />
-              <span>Create Application</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setActiveModal("appointment")
-                setDropdownOpen(false)
-              }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#F5EEE7] hover:bg-[rgba(245,238,231,0.08)] rounded-[10px] transition-colors text-left cursor-pointer"
-            >
-              <Calendar className="h-4 w-4 text-[#F28A35] shrink-0" aria-hidden="true" />
-              <span>Schedule Session</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setActiveModal("task")
-                setDropdownOpen(false)
-              }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#F5EEE7] hover:bg-[rgba(245,238,231,0.08)] rounded-[10px] transition-colors text-left cursor-pointer"
-            >
-              <CheckSquare className="h-4 w-4 text-[#F28A35] shrink-0" aria-hidden="true" />
-              <span>New Follow-up</span>
-            </button>
-            <Link
-              href="/payments?new=1"
-              role="menuitem"
-              onClick={() => setDropdownOpen(false)}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#F5EEE7] hover:bg-[rgba(245,238,231,0.08)] rounded-[10px] transition-colors text-left"
-            >
-              <CreditCard className="h-4 w-4 text-[#F28A35] shrink-0" aria-hidden="true" />
-              <span>Record Payment</span>
-            </Link>
-          </div>
-        )}
-      </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setActiveModal("lead")
+                  setDropdownOpen(false)
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#33312E] hover:bg-white/55 rounded-[10px] transition-colors text-left cursor-pointer"
+              >
+                <UserPlus className="h-4 w-4 text-[#E99445] shrink-0" aria-hidden="true" />
+                <span>New Enquiry</span>
+              </button>
+              <Link
+                href="/students/new"
+                role="menuitem"
+                onClick={() => setDropdownOpen(false)}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#33312E] hover:bg-white/55 rounded-[10px] transition-colors text-left"
+              >
+                <GraduationCap className="h-4 w-4 text-[#E99445] shrink-0" aria-hidden="true" />
+                <span>Add Student</span>
+              </Link>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setActiveModal("application")
+                  setDropdownOpen(false)
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#33312E] hover:bg-white/55 rounded-[10px] transition-colors text-left cursor-pointer"
+              >
+                <FileText className="h-4 w-4 text-[#E99445] shrink-0" aria-hidden="true" />
+                <span>Create Application</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setActiveModal("appointment")
+                  setDropdownOpen(false)
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#33312E] hover:bg-white/55 rounded-[10px] transition-colors text-left cursor-pointer"
+              >
+                <Calendar className="h-4 w-4 text-[#E99445] shrink-0" aria-hidden="true" />
+                <span>Schedule Session</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setActiveModal("task")
+                  setDropdownOpen(false)
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#33312E] hover:bg-white/55 rounded-[10px] transition-colors text-left cursor-pointer"
+              >
+                <CheckSquare className="h-4 w-4 text-[#E99445] shrink-0" aria-hidden="true" />
+                <span>New Follow-up</span>
+              </button>
+              <Link
+                href="/payments?new=1"
+                role="menuitem"
+                onClick={() => setDropdownOpen(false)}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#33312E] hover:bg-white/55 rounded-[10px] transition-colors text-left"
+              >
+                <CreditCard className="h-4 w-4 text-[#E99445] shrink-0" aria-hidden="true" />
+                <span>Record Payment</span>
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Appointment Modal */}
       {activeModal === "appointment" && (
