@@ -169,7 +169,7 @@ const TASK_PRIORITY_RANK: Record<string, number> = { Urgent: 4, High: 3, Medium:
 const PAGE_SIZE = 25
 
 const TASK_LIST_COLUMNS =
-  "id, title, description, assigned_to, student_id, lead_id, due_date, priority, category, status, completed_at, profiles(full_name), students(first_name, last_name), leads(full_name)"
+  "id, title, description, assigned_to, student_id, lead_id, due_date, priority, category, status, profiles(full_name), students(first_name, last_name), leads(full_name)"
 
 interface TaskFormState {
   id?: string
@@ -433,7 +433,6 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
       .from("tasks")
       .update({
         status: nextCompleted ? "completed" : "pending",
-        completed_at: nextCompleted ? new Date().toISOString() : null,
         updated_at: new Date().toISOString(),
       })
       .eq("id", taskId)

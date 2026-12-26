@@ -283,7 +283,7 @@ type AppSortKey =
 const PAGE_SIZE = 25
 
 const APP_LIST_COLUMNS =
-  "id, application_ref, student_id, university_id, assigned_counsellor, course_name, intake_term, status, offer_status, deposit_status, visa_status, deadline, application_date, tuition_fee, notes, created_at, students(first_name, last_name, phone, email), universities(name, country), profiles(full_name)"
+  "id, application_ref, student_id, university_id, assigned_counsellor, course_name, intake_term, status, offer_status, deposit_status, visa_status, deadline, submission_date, tuition_fee, notes, created_at, students(first_name, last_name, phone, email), universities(name, country), profiles(full_name)"
 
 export function ApplicationsClientView() {
   const [applications, setApplications] = React.useState<ApplicationRow[]>([])
