@@ -118,7 +118,8 @@ function SmokedSidebarContent({ onNavigate, onCloseDrawer }: SidebarContentProps
       cells.push({ key: k, day: d, inMonth: true })
     }
 
-    while (cells.length < 42) {
+    const totalCells = startWeekday + daysInMonth > 35 ? 42 : 35
+    while (cells.length < totalCells) {
       const offset = cells.length - (startWeekday + daysInMonth) + 1
       const dt = new Date(year, month + 1, offset)
       const k = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(offset).padStart(2, "0")}`
@@ -185,17 +186,17 @@ function SmokedSidebarContent({ onNavigate, onCloseDrawer }: SidebarContentProps
           </div>
         </div>
 
-        {/* 2. Compact 3-Stat Smoked Box */}
-        <div className="glass-card-dark rounded-[18px] grid grid-cols-3 divide-x divide-white/10 py-2.5">
+        {/* 2. Compact 3-Stat Smoked Liquid Box */}
+        <div className="glass-card-dark rounded-[20px] grid grid-cols-3 divide-x divide-white/15 py-3">
           <Link
             href="/leads"
             onClick={onNavigate}
-            className="flex flex-col items-center justify-center px-2 hover:bg-white/5 rounded-l-[14px] transition-colors"
+            className="flex flex-col items-center justify-center px-2 hover:bg-white/10 rounded-l-[16px] transition-colors"
           >
-            <span className="font-display text-[17px] font-bold text-white tabular-nums leading-tight">
+            <span className="font-display text-[19px] font-bold text-white tabular-nums leading-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]">
               {summary ? summary.activeLeadsCount : "—"}
             </span>
-            <span className="text-[10px] text-white/60 mt-0.5 whitespace-nowrap">
+            <span className="text-[10.5px] font-medium text-white/75 mt-0.5 whitespace-nowrap">
               Active Leads
             </span>
           </Link>
@@ -203,12 +204,12 @@ function SmokedSidebarContent({ onNavigate, onCloseDrawer }: SidebarContentProps
           <Link
             href="/tasks"
             onClick={onNavigate}
-            className="flex flex-col items-center justify-center px-2 hover:bg-white/5 transition-colors"
+            className="flex flex-col items-center justify-center px-2 hover:bg-white/10 transition-colors"
           >
-            <span className="font-display text-[17px] font-bold text-white tabular-nums leading-tight">
+            <span className="font-display text-[19px] font-bold text-white tabular-nums leading-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]">
               {summary ? summary.followUpsCount : "—"}
             </span>
-            <span className="text-[10px] text-white/60 mt-0.5 whitespace-nowrap">
+            <span className="text-[10.5px] font-medium text-white/75 mt-0.5 whitespace-nowrap">
               Follow-ups
             </span>
           </Link>
@@ -216,22 +217,39 @@ function SmokedSidebarContent({ onNavigate, onCloseDrawer }: SidebarContentProps
           <Link
             href="/applications"
             onClick={onNavigate}
-            className="flex flex-col items-center justify-center px-2 hover:bg-white/5 rounded-r-[14px] transition-colors"
+            className="flex flex-col items-center justify-center px-2 hover:bg-white/10 rounded-r-[16px] transition-colors"
           >
-            <span className="font-display text-[17px] font-bold text-white tabular-nums leading-tight">
+            <span className="font-display text-[19px] font-bold text-white tabular-nums leading-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]">
               {summary ? summary.visasAppsCount : "—"}
             </span>
-            <span className="text-[10px] text-white/60 mt-0.5 whitespace-nowrap">
+            <span className="text-[10.5px] font-medium text-white/75 mt-0.5 whitespace-nowrap">
               Open Apps
             </span>
           </Link>
         </div>
 
-        {/* 3. Compact Smoked-Glass Calendar */}
-        <div className="glass-card-dark rounded-[20px] px-3.5 py-3">
-          <div className="flex items-center justify-between mb-2.5">
-            <span className="text-[12.5px] font-semibold text-white">{monthLabel}</span>
-            <div className="flex items-center gap-1">
+        {/* 3. Liquid Smoked-Glass Calendar */}
+        <div className="glass-card-dark rounded-[24px] p-3.5 overflow-hidden">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-display text-[13px] font-bold text-white tracking-tight truncate">
+                {monthLabel}
+              </span>
+              {selectedKey !== todayKey && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const [y, m] = todayKey.split("-").map(Number)
+                    setViewDate(new Date(y, (m || 1) - 1, 1))
+                    setSelectedKey(todayKey)
+                  }}
+                  className="glass-pill-dark px-2 py-0.5 rounded-full text-[9.5px] font-semibold text-white/90 hover:text-white cursor-pointer transition-colors shrink-0"
+                >
+                  Today
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 aria-label="Previous month"
@@ -240,7 +258,7 @@ function SmokedSidebarContent({ onNavigate, onCloseDrawer }: SidebarContentProps
                     (prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1)
                   )
                 }
-                className="h-6 w-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 cursor-pointer transition-colors"
+                className="glass-pill-dark h-6 w-6 rounded-full flex items-center justify-center text-white/85 hover:text-white hover:bg-white/20 cursor-pointer transition-all"
               >
                 <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -252,14 +270,14 @@ function SmokedSidebarContent({ onNavigate, onCloseDrawer }: SidebarContentProps
                     (prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1)
                   )
                 }
-                className="h-6 w-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 cursor-pointer transition-colors"
+                className="glass-pill-dark h-6 w-6 rounded-full flex items-center justify-center text-white/85 hover:text-white hover:bg-white/20 cursor-pointer transition-all"
               >
                 <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-y-1 text-center text-[10px] font-medium text-white/45 mb-1">
+          <div className="grid grid-cols-7 gap-y-1 text-center text-[10px] font-semibold tracking-[0.03em] text-white/50 mb-1.5">
             <span>Su</span>
             <span>Mo</span>
             <span>Tu</span>
@@ -269,7 +287,7 @@ function SmokedSidebarContent({ onNavigate, onCloseDrawer }: SidebarContentProps
             <span>Sa</span>
           </div>
 
-          <div className="grid grid-cols-7 gap-y-1 place-items-center">
+          <div className="grid grid-cols-7 gap-y-1.5 place-items-center">
             {calendarDays.map((cell) => {
               const info = summary?.calendarByDate?.[cell.key]
               const isToday = cell.key === todayKey
@@ -281,15 +299,19 @@ function SmokedSidebarContent({ onNavigate, onCloseDrawer }: SidebarContentProps
               let badgeClass = ""
               if (isToday) {
                 badgeClass =
-                  "bg-white text-[#33312E] font-bold shadow-sm ring-2 ring-[#E99445]"
+                  "bg-white text-[#33312E] font-bold ring-2 ring-[#E99445] shadow-[0_0_14px_rgba(233,148,69,0.55),inset_0_1px_0_rgba(255,255,255,0.9)]"
               } else if (hasPink) {
-                badgeClass = "bg-[#C84979] text-white font-semibold"
+                badgeClass =
+                  "bg-gradient-to-br from-[#DA5C8C] to-[#B63868] text-white font-semibold border border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_2px_8px_rgba(200,73,121,0.35)]"
               } else if (hasOrange) {
-                badgeClass = "bg-[#E99445] text-white font-semibold"
+                badgeClass =
+                  "bg-gradient-to-br from-[#F2A45A] to-[#D97D2E] text-white font-semibold border border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_2px_8px_rgba(233,148,69,0.35)]"
               } else if (hasGreen) {
-                badgeClass = "bg-[#59AD58] text-white font-semibold"
+                badgeClass =
+                  "bg-gradient-to-br from-[#6BC06A] to-[#479646] text-white font-semibold border border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_2px_8px_rgba(89,173,88,0.32)]"
               } else if (isSelected) {
-                badgeClass = "bg-white/20 text-white font-semibold"
+                badgeClass =
+                  "glass-pill-dark text-white font-semibold ring-1 ring-white/40"
               }
 
               return (
@@ -298,10 +320,10 @@ function SmokedSidebarContent({ onNavigate, onCloseDrawer }: SidebarContentProps
                   type="button"
                   onClick={() => setSelectedKey(cell.key)}
                   className={cn(
-                    "size-6 rounded-full text-[11px] flex items-center justify-center tabular-nums transition-colors cursor-pointer",
+                    "size-6 rounded-full text-[11px] flex items-center justify-center tabular-nums transition-all cursor-pointer",
                     badgeClass ||
                       (cell.inMonth
-                        ? "text-white hover:bg-white/15"
+                        ? "text-white/95 hover:bg-white/15 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]"
                         : "text-white/25 hover:bg-white/10")
                   )}
                 >
@@ -311,8 +333,10 @@ function SmokedSidebarContent({ onNavigate, onCloseDrawer }: SidebarContentProps
             })}
           </div>
 
-          <div className="mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-[11px]">
-            <span className="text-white/55">{selectedLabel}</span>
+          <div className="mt-3 pt-2.5 border-t border-white/12 flex items-center justify-between gap-2 text-[11px]">
+            <span className="glass-pill-dark px-2 py-0.5 rounded-full text-[10px] font-semibold text-white/90 shrink-0">
+              {selectedLabel}
+            </span>
             <span className="text-white/85 font-medium truncate">
               {selectedSummary?.summaryText || "No scheduled events"}
             </span>
@@ -492,7 +516,7 @@ export function RightSummarySidebar() {
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex justify-end bg-black/35 backdrop-blur-[3px]"
+            className="fixed inset-0 z-[100] flex justify-end bg-[#2B241D]/20 backdrop-blur-[2px]"
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) setDrawerOpen(false)
             }}
