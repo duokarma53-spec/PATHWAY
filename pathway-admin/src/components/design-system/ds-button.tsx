@@ -7,23 +7,23 @@ import { Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const pwButtonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[9999px] text-[14px] font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--pw-surface)] disabled:pointer-events-none disabled:opacity-50 select-none cursor-pointer",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[9999px] text-[14px] font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--pw-bg)] disabled:pointer-events-none disabled:opacity-50 select-none cursor-pointer",
   {
     variants: {
       variant: {
-        /** Primary Orange Accent — strictly uses near-black #1C1B17 text */
+        /** Primary Orange Accent — dark espresso #140D0A text */
         primary:
           "bg-[var(--pw-orange)] text-[var(--pw-orange-ink)] border border-[var(--pw-orange)] hover:bg-[var(--pw-orange-hover)] hover:border-[var(--pw-orange-hover)] shadow-[var(--pw-shadow-card)]",
-        /** Near-black high-contrast primary alternative */
+        /** Deep roasted espresso alternative */
         dark:
-          "bg-[var(--pw-ink)] text-white border border-[var(--pw-ink)] hover:bg-[#2F2D27] shadow-[var(--pw-shadow-card)]",
-        /** Secondary white pill with thin light border */
+          "bg-[#2A1910] text-[#FBF3EA] border border-[rgba(246,215,176,0.34)] hover:bg-[#3A2216] shadow-[var(--pw-shadow-card)]",
+        /** Secondary glass pill */
         secondary:
           "bg-[var(--pw-surface)] text-[var(--pw-ink)] border border-[var(--pw-border)] hover:bg-[var(--pw-surface-subtle)] hover:border-[var(--pw-border-strong)] shadow-[var(--pw-shadow-card)]",
         ghost:
           "bg-transparent text-[var(--pw-ink-secondary)] border border-transparent hover:bg-[var(--pw-surface-muted)] hover:text-[var(--pw-ink)]",
         danger:
-          "bg-[var(--pw-danger)] text-white border border-[var(--pw-danger)] hover:bg-[var(--pw-danger-hover)]",
+          "bg-[#C2531C] text-[#FBF3EA] border border-[rgba(246,215,176,0.36)] hover:bg-[#E8742C]",
       },
       size: {
         sm: "h-8 px-3.5 text-[12px]",
@@ -52,6 +52,7 @@ export const PwButton = React.forwardRef<HTMLButtonElement, PwButtonProps>(
       return (
         <Slot
           ref={ref}
+          data-pw-variant={variant || "primary"}
           className={cn(pwButtonVariants({ variant, size, className }))}
           {...props}
         >

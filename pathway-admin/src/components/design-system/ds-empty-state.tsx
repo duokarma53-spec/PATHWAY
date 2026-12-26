@@ -25,21 +25,21 @@ export function PwEmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center text-center rounded-[var(--pw-radius-card)] border border-dashed border-[var(--pw-border-strong)] bg-[var(--pw-surface)] px-6 py-12 shadow-[var(--pw-shadow-card)]",
+        "flex flex-col items-center justify-center text-center rounded-[24px] border border-dashed border-[rgba(246,215,176,0.28)] bg-[rgba(20,13,10,0.48)] px-6 py-9",
         className
       )}
     >
-      <div className="h-11 w-11 rounded-[9999px] bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)] flex items-center justify-center mb-3.5">
-        <Icon className="h-5 w-5 text-[var(--pw-ink-secondary)]" aria-hidden="true" />
+      <div className="h-11 w-11 rounded-[9999px] bg-[rgba(246,215,176,0.1)] border border-[rgba(246,215,176,0.24)] flex items-center justify-center mb-3">
+        <Icon className="h-5 w-5 text-[#F6D7B0]" aria-hidden="true" />
       </div>
-      <h3 className="text-[15px] font-semibold text-[var(--pw-ink)]">{title}</h3>
+      <h3 className="text-[15px] font-semibold text-[#FBF3EA]">{title}</h3>
       {description && (
-        <p className="text-[13px] text-[var(--pw-ink-secondary)] mt-1 max-w-sm leading-relaxed">
+        <p className="text-[13px] text-[#C9B5A6] mt-1 max-w-sm leading-relaxed">
           {description}
         </p>
       )}
       {actionLabel && onAction && (
-        <PwButton type="button" variant="dark" size="sm" onClick={onAction} className="mt-4">
+        <PwButton type="button" variant="secondary" size="sm" onClick={onAction} className="mt-4">
           {actionLabel}
         </PwButton>
       )}

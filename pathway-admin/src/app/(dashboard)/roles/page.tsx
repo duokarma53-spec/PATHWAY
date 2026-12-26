@@ -160,19 +160,22 @@ export default function RolesPermissionsPage() {
       </div>
 
       {/* Policy Notice */}
-      <div className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] p-4 flex items-start gap-3">
-        <Info className="h-4 w-4 text-[var(--pw-orange)] shrink-0 mt-0.5" />
-        <div className="text-[13px] text-[var(--pw-ink-secondary)] leading-relaxed">
+      <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4">
+        <span className="pw-liquid-sheen" aria-hidden="true" />
+        <div className="relative z-[3] flex items-start gap-3">
+        <Info className="h-4 w-4 text-[#F4A261] shrink-0 mt-0.5" />
+        <div className="text-[13px] text-[#C9B5A6] leading-relaxed">
           Access is enforced strictly on the backend for{" "}
-          <strong className="text-[var(--pw-ink)]">Super Admin</strong> and{" "}
-          <strong className="text-[var(--pw-ink)]">Admin</strong> accounts. Non-owner roles (
-          <strong className="text-[var(--pw-ink)]">Counsellor</strong> and{" "}
-          <strong className="text-[var(--pw-ink)]">Staff</strong>) have zero CRM or database
+          <strong className="text-[#FBF3EA]">Super Admin</strong> and{" "}
+          <strong className="text-[#FBF3EA]">Admin</strong> accounts. Non-owner roles (
+          <strong className="text-[#FBF3EA]">Counsellor</strong> and{" "}
+          <strong className="text-[#FBF3EA]">Staff</strong>) have zero CRM or database
           privileges, and profile role changes are blocked by database trigger{" "}
-          <code className="text-[12px] bg-[var(--pw-surface-subtle)] px-1.5 py-0.5 rounded border border-[var(--pw-border)]">
+          <code className="text-[12px] bg-[rgba(20,13,10,0.72)] px-1.5 py-0.5 rounded border border-[rgba(246,215,176,0.2)] text-[#F6D7B0]">
             trg_prevent_profile_role_escalation
           </code>
           .
+        </div>
         </div>
       </div>
 
@@ -192,27 +195,30 @@ export default function RolesPermissionsPage() {
           return (
             <div
               key={info.role}
-              className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] p-5 space-y-3"
+              className="pw-liquid-card p-5 overflow-hidden"
             >
+              <span className="pw-liquid-sheen" aria-hidden="true" />
+              <div className="relative z-[3] space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="h-9 w-9 rounded-[12px] bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)] flex items-center justify-center text-[var(--pw-ink)]">
+                <div className="h-9 w-9 rounded-[12px] bg-[rgba(246,215,176,0.1)] border border-[rgba(246,215,176,0.22)] flex items-center justify-center text-[#F6D7B0]">
                   <Icon className="h-4 w-4" />
                 </div>
                 <PwStatusBadge status={info.badge} tone={info.tone} />
               </div>
 
               <div>
-                <h2 className="text-[16px] font-bold text-[var(--pw-ink)]">{info.role}</h2>
-                <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-1 leading-relaxed">
+                <h2 className="text-[16px] font-bold text-[#FBF3EA]">{info.role}</h2>
+                <p className="text-[12px] text-[#C9B5A6] mt-1 leading-relaxed">
                   {info.description}
                 </p>
               </div>
 
-              <div className="pt-2.5 border-t border-[var(--pw-border)] flex items-center justify-between text-[12px]">
-                <span className="text-[var(--pw-ink-muted)]">Backend Capabilities</span>
-                <span className="tabular-nums font-bold text-[var(--pw-ink)]">
+              <div className="pt-2.5 border-t border-[rgba(246,215,176,0.14)] flex items-center justify-between text-[12px]">
+                <span className="text-[#C9B5A6]">Backend Capabilities</span>
+                <span className="tabular-nums font-bold text-[#F6D7B0]">
                   {count} / {total}
                 </span>
+              </div>
               </div>
             </div>
           )
@@ -220,8 +226,10 @@ export default function RolesPermissionsPage() {
       </div>
 
       {/* Accurate Read-Only Matrix */}
-      <div className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] overflow-hidden">
-        <div className="px-6 py-4 border-b border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
+        <span className="pw-liquid-sheen" aria-hidden="true" />
+        <div className="relative z-[3]">
+        <div className="px-6 py-4 border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.46)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-[15px] font-semibold text-[var(--pw-ink)] flex items-center gap-2">
               <Lock className="h-4 w-4 text-[var(--pw-orange)]" />
@@ -236,7 +244,7 @@ export default function RolesPermissionsPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-[13px]">
             <thead>
-              <tr className="border-b border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] text-[var(--pw-ink-muted)] text-[12px] font-semibold">
+              <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)] text-[#C9B5A6] text-[12px] font-semibold">
                 <th className="py-3 px-5">System Capability &amp; Scope</th>
                 <th className="py-3 px-4 text-center">Super Admin</th>
                 <th className="py-3 px-4 text-center">Admin</th>
@@ -244,9 +252,9 @@ export default function RolesPermissionsPage() {
                 <th className="py-3 px-5 text-center">Staff</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--pw-border)]">
+            <tbody className="divide-y divide-[rgba(246,215,176,0.1)]">
               {ACTUAL_PERMISSION_MATRIX.map((row) => (
-                <tr key={row.module} className="hover:bg-[var(--pw-surface-subtle)]">
+                <tr key={row.module} className="hover:bg-[rgba(246,215,176,0.06)]">
                   <td className="py-3.5 px-5">
                     <div className="flex items-start gap-2.5">
                       <span className="mt-0.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)] text-[var(--pw-ink-secondary)] shrink-0">
@@ -300,6 +308,7 @@ export default function RolesPermissionsPage() {
               ))}
             </tbody>
           </table>
+        </div>
         </div>
       </div>
     </div>

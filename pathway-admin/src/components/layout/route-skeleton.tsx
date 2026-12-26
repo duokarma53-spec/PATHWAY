@@ -31,13 +31,13 @@ export function RouteLoadingSkeleton({
         </div>
       )}
 
-      <div className="rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface)] p-4 flex flex-wrap gap-3">
+      <div className="pw-liquid-card-opaque p-4 flex flex-wrap gap-3">
         <PwSkeleton className="h-10 flex-1 min-w-[200px] rounded-[var(--pw-radius-control)]" />
         <PwSkeleton className="h-10 w-36 rounded-[var(--pw-radius-control)]" />
         <PwSkeleton className="h-10 w-36 rounded-[var(--pw-radius-control)]" />
       </div>
 
-      <div className="rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface)] overflow-hidden">
+      <div className="pw-liquid-card-opaque overflow-hidden">
         <PwTableSkeleton rows={rows} columns={columns} />
       </div>
     </div>

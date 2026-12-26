@@ -214,37 +214,37 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl p-0 overflow-hidden bg-[var(--ds-surface)] border border-[var(--ds-border)] rounded-[8px] text-[var(--ds-text)] shadow-overlay">
-        <div className="flex items-center px-4 py-3.5 border-b border-[var(--ds-border)] gap-3">
-          <Search className="h-5 w-5 text-primary shrink-0" />
+      <DialogContent className="max-w-2xl p-0 overflow-hidden bg-[#1E130D] border border-[rgba(246,215,176,0.28)] rounded-[28px] text-[#FBF3EA] shadow-[inset_0_1.5px_0_rgba(251,243,234,0.28),0_28px_60px_-16px_rgba(8,4,2,0.92)]">
+        <div className="flex items-center px-5 py-4 border-b border-[rgba(246,215,176,0.14)] gap-3">
+          <Search className="h-5 w-5 text-[#F4A261] shrink-0" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search leads, students, applications, universities, tasks..."
-            className="flex-1 bg-transparent text-sm md:text-base text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] outline-none font-medium"
+            className="flex-1 bg-transparent border-0 text-sm md:text-base text-[#FBF3EA] placeholder:text-[#C9B5A6] outline-none font-medium"
             autoFocus
           />
           {query && (
             <button
               onClick={() => setQuery("")}
-              className="p-1 rounded-[4px] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)]"
+              className="p-1.5 rounded-[9999px] text-[#C9B5A6] hover:text-[#FBF3EA] hover:bg-[rgba(246,215,176,0.12)]"
               aria-label="Clear query"
             >
               <X className="h-4 w-4" />
             </button>
           )}
-          <span className="text-[11px] tabular-nums bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] px-2 py-0.5 rounded border border-[var(--ds-border)]">
+          <span className="text-[11px] tabular-nums bg-[rgba(20,13,10,0.72)] text-[#F6D7B0] px-2.5 py-0.5 rounded-[9999px] border border-[rgba(246,215,176,0.2)]">
             ESC
           </span>
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto p-3 custom-scrollbar divide-y divide-[var(--ds-border)]">
+        <div className="max-h-[60vh] overflow-y-auto p-3 custom-scrollbar divide-y divide-[rgba(246,215,176,0.12)]">
           {!cleanQuery && (
-            <div className="py-10 text-center text-[var(--ds-text-secondary)] space-y-2">
-              <Search className="h-8 w-8 mx-auto opacity-30 text-primary" />
-              <p className="text-sm font-medium text-[var(--ds-text-secondary)]">Quick search across Supabase CRM records</p>
-              <p className="text-xs text-[var(--ds-text-secondary)]">
+            <div className="py-10 text-center text-[#C9B5A6] space-y-2">
+              <Search className="h-8 w-8 mx-auto opacity-45 text-[#F4A261]" />
+              <p className="text-sm font-medium text-[#FBF3EA]">Quick search across Supabase CRM records</p>
+              <p className="text-xs text-[#C9B5A6]">
                 Try searching for student names, email addresses, university names, or tasks
               </p>
             </div>

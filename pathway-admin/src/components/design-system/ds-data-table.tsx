@@ -90,18 +90,20 @@ export function PwDataTable<T>({
   return (
     <div
       className={cn(
-        "rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] overflow-hidden",
+        "pw-liquid-card-opaque overflow-hidden",
         className
       )}
     >
+      <span className="pw-liquid-sheen" aria-hidden="true" />
+      <div className="relative z-[3]">
       {(title || subtitle || toolbar) && (
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 px-5 py-4 border-b border-[var(--pw-border)]">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 px-6 py-4 border-b border-[rgba(246,215,176,0.14)]">
           <div className="min-w-0">
             {title && (
-              <h3 className="text-[16px] font-semibold text-[var(--pw-ink)] truncate">{title}</h3>
+              <h3 className="text-[16px] font-semibold text-[#FBF3EA] truncate">{title}</h3>
             )}
             {subtitle && (
-              <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-0.5 truncate">
+              <p className="text-[12px] text-[#C9B5A6] mt-0.5 truncate">
                 {subtitle}
               </p>
             )}
@@ -123,7 +125,7 @@ export function PwDataTable<T>({
             description={emptyDescription}
             actionLabel={emptyActionLabel}
             onAction={onEmptyAction}
-            className="border-0 shadow-none py-10"
+            className="border-0 shadow-none bg-transparent py-10"
           />
         </div>
       ) : (
@@ -131,7 +133,7 @@ export function PwDataTable<T>({
           <div className="overflow-x-auto custom-scrollbar">
             <table className="w-full text-left border-collapse text-[14px] tabular-nums">
               <thead>
-                <tr className="border-b border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] text-[12px] font-semibold text-[var(--pw-ink-secondary)]">
+                <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)] text-[12px] font-semibold text-[#C9B5A6]">
                   {columns.map((col) => {
                     const isSorted = sortKey === col.key
                     return (
@@ -148,14 +150,14 @@ export function PwDataTable<T>({
                           <button
                             type="button"
                             onClick={() => handleSort(col.key)}
-                            className="inline-flex items-center gap-1.5 hover:text-[var(--pw-ink)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)] rounded-[6px]"
+                            className="inline-flex items-center gap-1.5 hover:text-[#FBF3EA] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4A261] rounded-[6px]"
                           >
                             <span>{col.header}</span>
                             {isSorted ? (
                               sortDir === "asc" ? (
-                                <ArrowUp className="h-3.5 w-3.5 text-[var(--pw-ink)]" aria-hidden="true" />
+                                <ArrowUp className="h-3.5 w-3.5 text-[#F4A261]" aria-hidden="true" />
                               ) : (
-                                <ArrowDown className="h-3.5 w-3.5 text-[var(--pw-ink)]" aria-hidden="true" />
+                                <ArrowDown className="h-3.5 w-3.5 text-[#F4A261]" aria-hidden="true" />
                               )
                             ) : (
                               <ArrowUpDown className="h-3.5 w-3.5 opacity-45" aria-hidden="true" />
@@ -169,7 +171,7 @@ export function PwDataTable<T>({
                   })}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--pw-border)]">
+              <tbody className="divide-y divide-[rgba(246,215,176,0.1)]">
                 {pagedRows.map((row) => (
                   <tr
                     key={getRowId(row)}
@@ -177,15 +179,15 @@ export function PwDataTable<T>({
                     className={cn(
                       "transition-colors",
                       onRowClick
-                        ? "hover:bg-[var(--pw-surface-subtle)] cursor-pointer"
-                        : "hover:bg-[var(--pw-surface-subtle)]/70"
+                        ? "hover:bg-[rgba(246,215,176,0.06)] cursor-pointer"
+                        : "hover:bg-[rgba(246,215,176,0.04)]"
                     )}
                   >
                     {columns.map((col) => (
                       <td
                         key={col.key}
                         className={cn(
-                          "py-3.5 px-4 text-[var(--pw-ink)] align-middle",
+                          "py-3.5 px-4 text-[#FBF3EA] align-middle",
                           col.align === "right" && "text-right",
                           col.align === "center" && "text-center",
                           col.className
@@ -201,7 +203,7 @@ export function PwDataTable<T>({
           </div>
 
           {sortedData.length > pageSize && (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-t border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] text-[12px] text-[var(--pw-ink-secondary)]">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 border-t border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)] text-[12px] text-[#C9B5A6]">
               <span className="tabular-nums">
                 Showing {(safePage - 1) * pageSize + 1}–
                 {Math.min(safePage * pageSize, sortedData.length)} of {sortedData.length}
@@ -218,7 +220,7 @@ export function PwDataTable<T>({
                   <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Prev</span>
                 </PwButton>
-                <span className="px-2 font-medium text-[var(--pw-ink)] tabular-nums">
+                <span className="px-2 font-medium text-[#FBF3EA] tabular-nums">
                   {safePage} / {totalPages}
                 </span>
                 <PwButton
@@ -237,6 +239,7 @@ export function PwDataTable<T>({
           )}
         </>
       )}
+      </div>
     </div>
   )
 }

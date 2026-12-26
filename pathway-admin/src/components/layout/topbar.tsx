@@ -23,7 +23,7 @@ const GlobalSearchDialog = dynamic(
 
 export function Topbar() {
   const pathname = usePathname()
-  const isLiquid = pathname === "/"
+  const isLiquid = true
   const { setIsOpen } = useSidebar()
   const [searchOpen, setSearchOpen] = React.useState(false)
   const [userMenuOpen, setUserMenuOpen] = React.useState(false)

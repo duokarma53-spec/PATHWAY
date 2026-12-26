@@ -307,8 +307,9 @@ export function UniversitiesClientView({
       ) : (
         <>
           {/* Filter Bar */}
-          <div className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] p-4">
-            <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+          <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4">
+            <span className="pw-liquid-sheen" aria-hidden="true" />
+            <div className="relative z-[3] flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
               <div className="flex-1 min-w-0">
                 <PwInput
                   aria-label="Search universities"
@@ -392,13 +393,14 @@ export function UniversitiesClientView({
               {filteredUnis.map((uni) => (
                 <article
                   key={uni.id}
-                  className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] flex flex-col justify-between overflow-hidden"
+                  className="pw-liquid-card flex flex-col justify-between overflow-hidden"
                 >
-                  <div className="p-6 space-y-4">
+                  <span className="pw-liquid-sheen" aria-hidden="true" />
+                  <div className="relative z-[3] p-6 space-y-4">
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="h-12 w-12 rounded-[14px] bg-[var(--pw-orange-soft)] border border-[var(--pw-border)] flex items-center justify-center shrink-0 p-1">
-                          <span className="text-[11px] font-bold text-[var(--pw-orange-ink)] text-center leading-tight break-all">
+                        <div className="h-12 w-12 rounded-[14px] bg-[rgba(232,116,44,0.18)] border border-[rgba(246,215,176,0.28)] flex items-center justify-center shrink-0 p-1">
+                          <span className="text-[11px] font-bold text-[#F6D7B0] text-center leading-tight break-all">
                             {uni.logo}
                           </span>
                         </div>
@@ -479,7 +481,7 @@ export function UniversitiesClientView({
                     )}
                   </div>
 
-                  <div className="px-6 py-3.5 border-t border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] flex items-center justify-between text-[12px]">
+                  <div className="relative z-[3] px-6 py-3.5 border-t border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.46)] flex items-center justify-between text-[12px]">
                     <span className="text-[var(--pw-ink-muted)] truncate mr-3">
                       Entry: {uni.entryRequirements}
                     </span>

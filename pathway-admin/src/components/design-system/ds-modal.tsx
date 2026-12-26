@@ -56,7 +56,7 @@ export function PwModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#140D0A]/70 backdrop-blur-[4px]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onOpenChange(false)
       }}
@@ -67,18 +67,18 @@ export function PwModal({
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         className={cn(
-          "relative w-full rounded-[var(--pw-radius-modal)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-overlay)] flex flex-col max-h-[90vh] overflow-hidden",
+          "relative w-full rounded-[28px] bg-[#1E130D] border border-[rgba(246,215,176,0.28)] shadow-[inset_0_1.5px_0_rgba(251,243,234,0.28),0_28px_60px_-16px_rgba(8,4,2,0.92)] flex flex-col max-h-[90vh] overflow-hidden text-[#FBF3EA]",
           SIZE_CLASSES[size],
           className
         )}
       >
-        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-[var(--pw-border)] shrink-0">
+        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-[rgba(246,215,176,0.14)] shrink-0">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-[18px] font-bold text-[var(--pw-ink)] leading-snug">
+            <h2 id={titleId} className="text-[18px] font-bold text-[#FBF3EA] leading-snug">
               {title}
             </h2>
             {description && (
-              <p id={descId} className="text-[13px] text-[var(--pw-ink-secondary)] mt-1">
+              <p id={descId} className="text-[13px] text-[#C9B5A6] mt-1">
                 {description}
               </p>
             )}
@@ -87,7 +87,7 @@ export function PwModal({
             type="button"
             onClick={() => onOpenChange(false)}
             aria-label="Close modal"
-            className="h-8 w-8 rounded-[9999px] border border-[var(--pw-border)] bg-[var(--pw-surface)] text-[var(--pw-ink-secondary)] hover:text-[var(--pw-ink)] hover:bg-[var(--pw-surface-subtle)] flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]"
+            className="h-8 w-8 rounded-[9999px] border border-[rgba(246,215,176,0.22)] bg-[rgba(20,13,10,0.68)] text-[#C9B5A6] hover:text-[#FBF3EA] hover:bg-[rgba(246,215,176,0.12)] flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4A261]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -96,7 +96,7 @@ export function PwModal({
         <div className="px-6 py-5 overflow-y-auto custom-scrollbar flex-1">{children}</div>
 
         {footer && (
-          <div className="flex flex-wrap items-center justify-end gap-2.5 px-6 py-4 border-t border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] shrink-0">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 px-6 py-4 border-t border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)] shrink-0">
             {footer}
           </div>
         )}

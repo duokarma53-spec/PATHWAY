@@ -6,26 +6,26 @@ import { cn } from "@/lib/utils"
 
 export function DashboardThemeShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
-  const isLiquidToday = pathname === "/"
+  const isLiquid = pathname !== "/login"
 
   React.useEffect(() => {
     if (typeof document === "undefined") return
-    document.body.classList.toggle("pw-liquid-scope", isLiquidToday)
+    document.body.classList.toggle("pw-liquid-scope", isLiquid)
     return () => {
       document.body.classList.remove("pw-liquid-scope")
     }
-  }, [isLiquidToday])
+  }, [isLiquid])
 
   return (
     <div
       className={cn(
         "relative flex h-screen flex-col overflow-hidden",
-        isLiquidToday
+        isLiquid
           ? "pw-liquid-scope bg-[#140D0A] text-[#FBF3EA]"
           : "bg-[var(--pw-bg)] text-[var(--pw-ink)]"
       )}
     >
-      {isLiquidToday && (
+      {isLiquid && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-hidden z-0 bg-[radial-gradient(90%_60%_at_22%_8%,rgba(30,19,13,0.92)_0%,#140D0A_68%)]"

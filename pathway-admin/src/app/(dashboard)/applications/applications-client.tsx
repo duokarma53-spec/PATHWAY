@@ -891,8 +891,9 @@ export function ApplicationsClientView() {
       </div>
 
       {/* Filter Toolbar */}
-      <div className="rounded-[18px] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-4">
-        <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+      <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4">
+        <span className="pw-liquid-sheen" aria-hidden="true" />
+        <div className="relative z-[3] flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
           <div className="flex-1 min-w-0">
             <PwInput
               aria-label="Search applications"
@@ -984,11 +985,13 @@ export function ApplicationsClientView() {
           onAction={clearFilters}
         />
       ) : viewMode === "table" ? (
-        <div className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] overflow-hidden">
+        <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
+          <span className="pw-liquid-sheen" aria-hidden="true" />
+          <div className="relative z-[3]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-[14px] tabular-nums">
               <thead>
-                <tr className="border-b border-[var(--pw-border)] bg-[var(--pw-canvas)]/70">
+                <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)]">
                   <SortableHead
                     label="Student"
                     active={sort.key === "studentName"}
@@ -1040,14 +1043,14 @@ export function ApplicationsClientView() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--pw-border)]">
+              <tbody className="divide-y divide-[rgba(246,215,176,0.1)]">
                 {pagedApps.map((app) => {
                   const digits = app.studentPhone.replace(/[^0-9]/g, "")
                   return (
                     <tr
                       key={app.id}
                       onClick={() => openDrawer(app)}
-                      className="hover:bg-[var(--pw-canvas)]/60 cursor-pointer transition-colors"
+                      className="hover:bg-[rgba(246,215,176,0.06)] cursor-pointer transition-colors"
                     >
                       <td className="py-3.5 px-5 font-medium text-[var(--pw-ink)]">
                         {app.studentId ? (
@@ -1149,6 +1152,7 @@ export function ApplicationsClientView() {
             totalItems={filteredApps.length}
             onPageChange={setPage}
           />
+          </div>
         </div>
       ) : (
         /* Stage Board View: 4 grouped columns */
@@ -1159,20 +1163,22 @@ export function ApplicationsClientView() {
             return (
               <div
                 key={group.id}
-                className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] flex flex-col min-w-0 overflow-hidden"
+                className="pw-liquid-card pw-liquid-no-lift flex flex-col min-w-0 overflow-hidden"
               >
-                <div className="px-4 py-3.5 border-b border-[var(--pw-border)] bg-[var(--pw-canvas)]/70 flex items-center justify-between gap-2">
-                  <h2 className="text-[14px] font-semibold text-[var(--pw-ink)] truncate">
+                <span className="pw-liquid-sheen" aria-hidden="true" />
+                <div className="relative z-[3] flex flex-col min-w-0">
+                <div className="px-5 py-4 border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.42)] flex items-center justify-between gap-2">
+                  <h2 className="text-[14px] font-semibold text-[#FBF3EA] truncate">
                     {group.title}
                   </h2>
-                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[var(--pw-surface)] border border-[var(--pw-border)] px-2 text-[12px] font-bold text-[var(--pw-ink)] tabular-nums">
+                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[rgba(246,215,176,0.14)] border border-[rgba(246,215,176,0.24)] px-2 text-[12px] font-bold text-[#F6D7B0] tabular-nums">
                     {colApps.length}
                   </span>
                 </div>
 
-                <div className="p-3 space-y-3">
+                <div className="p-3.5 space-y-3">
                   {colApps.length === 0 ? (
-                    <div className="py-8 text-center text-[12px] text-[var(--pw-ink-muted)] border border-dashed border-[var(--pw-border)] rounded-[14px]">
+                    <div className="py-8 text-center text-[12px] text-[#C9B5A6] border border-dashed border-[rgba(246,215,176,0.2)] rounded-[18px]">
                       No applications
                     </div>
                   ) : (
@@ -1183,7 +1189,7 @@ export function ApplicationsClientView() {
                         <div
                           key={app.id}
                           onClick={() => openDrawer(app)}
-                          className="p-3.5 rounded-[14px] border border-[var(--pw-border)] bg-[var(--pw-surface)] hover:border-[var(--pw-border-strong)] cursor-pointer transition-colors space-y-2.5"
+                          className="p-3.5 pw-liquid-well hover:border-[rgba(246,215,176,0.34)] cursor-pointer transition-colors space-y-2.5"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
@@ -1276,6 +1282,7 @@ export function ApplicationsClientView() {
                     })
                   )}
                 </div>
+                </div>
               </div>
             )
           })}
@@ -1319,7 +1326,7 @@ export function ApplicationsClientView() {
         {drawerApp && (
           <div className="space-y-6">
             {/* Student Contact Card */}
-            <div className="rounded-[16px] border border-[var(--pw-border)] bg-[var(--pw-canvas)]/60 p-4 space-y-3">
+            <div className="pw-liquid-well p-4 space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[11px] font-medium text-[var(--pw-ink-muted)]">Applicant</p>
@@ -1354,7 +1361,7 @@ export function ApplicationsClientView() {
                       href={`https://wa.me/${drawerApp.studentPhone.replace(/[^0-9]/g, "")}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[12px] font-medium bg-[var(--pw-success-subtle)] text-[var(--pw-success)] border border-[#BCE3CD] hover:opacity-90"
+                      className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[12px] font-medium bg-[var(--pw-success-subtle)] text-[var(--pw-success)] border border-[rgba(244,162,97,0.34)] hover:opacity-90"
                     >
                       <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
                     </a>
@@ -1386,7 +1393,7 @@ export function ApplicationsClientView() {
                 ))}
               </PwSelect>
 
-              <div className="grid grid-cols-2 gap-3 text-[12px] rounded-[14px] border border-[var(--pw-border)] p-3.5 bg-[var(--pw-surface)]">
+              <div className="grid grid-cols-2 gap-3 text-[12px] pw-liquid-well p-3.5">
                 <div>
                   <span className="text-[var(--pw-ink-muted)] block">Offer Decision</span>
                   <strong className="text-[var(--pw-ink)]">{drawerApp.offerStatus}</strong>

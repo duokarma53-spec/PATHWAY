@@ -553,10 +553,11 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
       {loadError && <PwErrorState message={loadError} onRetry={loadLeadWorkspace} />}
 
       {/* Summary Hero Card */}
-      <div className="rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <div className="pw-liquid-card p-6">
+        <span className="pw-liquid-sheen" aria-hidden="true" />
+        <div className="relative z-[3] flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="flex items-start gap-4 min-w-0">
-            <div className="h-14 w-14 rounded-[9999px] bg-[var(--pw-ink)] text-white flex items-center justify-center font-bold text-[18px] shrink-0">
+            <div className="h-14 w-14 rounded-[9999px] bg-[linear-gradient(135deg,#F4A261_0%,#E8742C_100%)] border border-[rgba(251,243,234,0.45)] text-[#140D0A] flex items-center justify-center font-bold text-[18px] shrink-0">
               {lead.avatar || lead.name.slice(0, 2).toUpperCase()}
             </div>
             <div className="space-y-1.5 min-w-0">
@@ -640,7 +641,9 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
         {/* Left 2 Columns */}
         <div className="lg:col-span-2 space-y-6">
           {/* Contact & Demographics */}
-          <section className="rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-6 space-y-4">
+          <section className="pw-liquid-card-opaque pw-liquid-no-lift p-6">
+            <span className="pw-liquid-sheen" aria-hidden="true" />
+            <div className="relative z-[3] space-y-4">
             <h2 className="text-[16px] font-semibold text-[var(--pw-ink)]">Contact Information</h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-[13px]">
               <div>
@@ -680,15 +683,18 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
               </div>
             </div>
             {lead.message && (
-              <div className="rounded-[14px] bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)] p-4 text-[13px]">
+              <div className="pw-liquid-well p-4 text-[13px]">
                 <p className="text-[12px] font-semibold text-[var(--pw-ink)] mb-1">Enquiry Message</p>
                 <p className="text-[var(--pw-ink-secondary)] leading-relaxed">{lead.message}</p>
               </div>
             )}
+            </div>
           </section>
 
           {/* Activity History */}
-          <section className="rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-6 space-y-5">
+          <section className="pw-liquid-card-opaque pw-liquid-no-lift p-6">
+            <span className="pw-liquid-sheen" aria-hidden="true" />
+            <div className="relative z-[3] space-y-5">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-[16px] font-semibold text-[var(--pw-ink)]">Activity History</h2>
@@ -713,7 +719,7 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
             <div className="relative pl-5 space-y-5 before:absolute before:left-[6px] before:top-2 before:bottom-2 before:w-0.5 before:bg-[var(--pw-border)]">
               {timeline.map((item) => (
                 <div key={item.id} className="relative">
-                  <span className="absolute -left-[20px] top-1.5 h-3 w-3 rounded-full bg-[var(--pw-orange)] ring-4 ring-[var(--pw-surface)]" />
+                  <span className="absolute -left-[20px] top-1.5 h-3 w-3 rounded-full bg-[var(--pw-orange)] ring-4 ring-[#1E130D]" />
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[14px] font-semibold text-[var(--pw-ink)]">{item.title}</p>
                     <span className="text-[12px] text-[var(--pw-ink-secondary)] tabular-nums shrink-0">
@@ -731,12 +737,15 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
                 </div>
               ))}
             </div>
+            </div>
           </section>
         </div>
 
         {/* Right Column: Stage, Next Follow-up & Notes */}
         <div className="space-y-6">
-          <section className="rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-5 space-y-4">
+          <section className="pw-liquid-card-opaque pw-liquid-no-lift p-5">
+            <span className="pw-liquid-sheen" aria-hidden="true" />
+            <div className="relative z-[3] space-y-4">
             <h2 className="text-[15px] font-semibold text-[var(--pw-ink)]">Stage &amp; Next Follow-up</h2>
             <PwSelect
               label="Pipeline status"
@@ -783,10 +792,13 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
                 </PwButton>
               </div>
             </div>
+            </div>
           </section>
 
           {/* Notes */}
-          <section className="rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-5 space-y-4">
+          <section className="pw-liquid-card-opaque pw-liquid-no-lift p-5">
+            <span className="pw-liquid-sheen" aria-hidden="true" />
+            <div className="relative z-[3] space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-[15px] font-semibold text-[var(--pw-ink)] flex items-center gap-1.5">
                 <FileText className="h-4 w-4 text-[var(--pw-orange)]" aria-hidden="true" />
@@ -820,10 +832,10 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
                   .map((note) => (
                     <div
                       key={note.id}
-                      className={`p-3.5 rounded-[14px] border text-[13px] space-y-1.5 ${
+                      className={`p-3.5 rounded-[18px] border text-[13px] space-y-1.5 ${
                         note.isPinned
-                          ? "bg-[var(--pw-orange-soft)] border-[var(--pw-orange)]/40"
-                          : "bg-[var(--pw-surface-subtle)] border-[var(--pw-border)]"
+                          ? "bg-[rgba(232,116,44,0.16)] border-[rgba(244,162,97,0.4)]"
+                          : "pw-liquid-well"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -865,6 +877,7 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
                   ))}
               </div>
             )}
+            </div>
           </section>
         </div>
       </div>

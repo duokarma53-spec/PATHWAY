@@ -263,7 +263,7 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
         {dropdownOpen && (
           <div
             role="menu"
-            className="origin-top-right absolute right-0 mt-2 w-52 rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-overlay)] p-1.5 z-50 space-y-0.5"
+            className="origin-top-right absolute right-0 mt-2 w-52 rounded-[24px] bg-[#1E130D] border border-[rgba(246,215,176,0.26)] shadow-[inset_0_1.5px_0_rgba(251,243,234,0.28),0_28px_60px_-16px_rgba(8,4,2,0.92)] p-1.5 z-50 space-y-0.5"
           >
             <button
               type="button"
@@ -272,9 +272,9 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
                 setActiveModal("lead")
                 setDropdownOpen(false)
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[var(--pw-ink)] hover:bg-[var(--pw-surface-subtle)] rounded-[12px] transition-colors text-left cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#FBF3EA] hover:bg-[rgba(246,215,176,0.1)] rounded-[14px] transition-colors text-left cursor-pointer"
             >
-              <UserPlus className="h-4 w-4 text-[var(--pw-orange)] shrink-0" aria-hidden="true" />
+              <UserPlus className="h-4 w-4 text-[#F4A261] shrink-0" aria-hidden="true" />
               <span>New Lead</span>
             </button>
             <button
@@ -284,9 +284,9 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
                 setActiveModal("application")
                 setDropdownOpen(false)
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[var(--pw-ink)] hover:bg-[var(--pw-surface-subtle)] rounded-[12px] transition-colors text-left cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#FBF3EA] hover:bg-[rgba(246,215,176,0.1)] rounded-[14px] transition-colors text-left cursor-pointer"
             >
-              <FileText className="h-4 w-4 text-[var(--pw-orange)] shrink-0" aria-hidden="true" />
+              <FileText className="h-4 w-4 text-[#F4A261] shrink-0" aria-hidden="true" />
               <span>New Application</span>
             </button>
             <button
@@ -296,9 +296,9 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
                 setActiveModal("appointment")
                 setDropdownOpen(false)
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[var(--pw-ink)] hover:bg-[var(--pw-surface-subtle)] rounded-[12px] transition-colors text-left cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#FBF3EA] hover:bg-[rgba(246,215,176,0.1)] rounded-[14px] transition-colors text-left cursor-pointer"
             >
-              <Calendar className="h-4 w-4 text-[var(--pw-orange)] shrink-0" aria-hidden="true" />
+              <Calendar className="h-4 w-4 text-[#F4A261] shrink-0" aria-hidden="true" />
               <span>New Appointment</span>
             </button>
             <button
@@ -308,9 +308,9 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
                 setActiveModal("task")
                 setDropdownOpen(false)
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[var(--pw-ink)] hover:bg-[var(--pw-surface-subtle)] rounded-[12px] transition-colors text-left cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[#FBF3EA] hover:bg-[rgba(246,215,176,0.1)] rounded-[14px] transition-colors text-left cursor-pointer"
             >
-              <CheckSquare className="h-4 w-4 text-[var(--pw-orange)] shrink-0" aria-hidden="true" />
+              <CheckSquare className="h-4 w-4 text-[#F4A261] shrink-0" aria-hidden="true" />
               <span>New Task</span>
             </button>
           </div>

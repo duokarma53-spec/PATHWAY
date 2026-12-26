@@ -200,8 +200,9 @@ export function AuditLogsClientView() {
       )}
 
       {/* Filter Bar */}
-      <div className="rounded-[18px] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-4">
-        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+      <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4">
+        <span className="pw-liquid-sheen" aria-hidden="true" />
+        <div className="relative z-[3] flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
           <div className="flex-1 min-w-0">
             <PwInput
               aria-label="Search audit logs"
@@ -266,11 +267,13 @@ export function AuditLogsClientView() {
           }}
         />
       ) : (
-        <div className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] overflow-hidden">
+        <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
+          <span className="pw-liquid-sheen" aria-hidden="true" />
+          <div className="relative z-[3]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-[14px]">
               <thead>
-                <tr className="border-b border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] text-[12px] font-semibold text-[var(--pw-ink-muted)]">
+                <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)] text-[12px] font-semibold text-[#C9B5A6]">
                   <th className="py-3 px-5">Timestamp</th>
                   <th className="py-3 px-4">Actor</th>
                   <th className="py-3 px-4">Action</th>
@@ -278,7 +281,7 @@ export function AuditLogsClientView() {
                   <th className="py-3 px-5">Category</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--pw-border)]">
+              <tbody className="divide-y divide-[rgba(246,215,176,0.1)]">
                 {filteredLogs.map((log) => {
                   const meta = TYPE_META[log.type] || {
                     label: log.type,
@@ -288,7 +291,7 @@ export function AuditLogsClientView() {
                   return (
                     <tr
                       key={log.id}
-                      className="hover:bg-[var(--pw-surface-subtle)] transition-colors"
+                      className="hover:bg-[rgba(246,215,176,0.06)] transition-colors"
                     >
                       <td className="py-3.5 px-5 whitespace-nowrap">
                         <div className="flex items-center gap-2 text-[12px] text-[var(--pw-ink-muted)] tabular-nums">
@@ -320,6 +323,7 @@ export function AuditLogsClientView() {
                 })}
               </tbody>
             </table>
+          </div>
           </div>
         </div>
       )}

@@ -48,7 +48,6 @@ import {
   PwModal,
   PwSelect,
   PwStatusBadge,
-  PwTableSkeleton,
   pwToast,
   type PwColumn,
 } from "@/components/design-system"
@@ -1492,64 +1491,58 @@ export function DashboardClientView() {
 
         {/* RIGHT COLUMN: Opaque Readable Glass Table for Recent Leads */}
         <div className="lg:col-span-7">
-          <LiquidCard variant="opaque" className="p-0">
-            {loading ? (
-              <PwTableSkeleton rows={6} columns={4} />
-            ) : (
-              <PwDataTable
-                title="Recent leads"
-                subtitle="Click any lead row to open their full profile"
-                columns={recentLeadColumns}
-                data={filteredRecentLeads}
-                getRowId={(r) => r.id}
-                error={errorMsg}
-                onRetry={loadTodayData}
-                pageSize={6}
-                onRowClick={(r) => router.push(`/leads/${r.id}`)}
-                className="border-0 bg-transparent shadow-none rounded-none"
-                emptyTitle="No leads match your filters"
-                emptyDescription="Clear search filters or add a new lead to get started."
-                emptyActionLabel={
-                  leadSearch || leadStatusFilter !== "ALL" ? "Reset filters" : "New lead"
-                }
-                onEmptyAction={() => {
-                  if (leadSearch || leadStatusFilter !== "ALL") {
-                    setLeadSearch("")
-                    setLeadStatusFilter("ALL")
-                  } else {
-                    setNewLeadOpen(true)
-                  }
-                }}
-                toolbar={
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="w-44 sm:w-52">
-                      <PwInput
-                        value={leadSearch}
-                        onChange={(e) => setLeadSearch(e.target.value)}
-                        placeholder="Search leads..."
-                        aria-label="Search recent leads"
-                        leftIcon={<Search className="h-4 w-4" />}
-                      />
-                    </div>
-                    <div className="w-40">
-                      <PwSelect
-                        aria-label="Filter recent leads by status"
-                        value={leadStatusFilter}
-                        onChange={(e) => setLeadStatusFilter(e.target.value)}
-                      >
-                        <option value="ALL">All statuses</option>
-                        {availableLeadStatuses.map((st) => (
-                          <option key={st} value={st}>
-                            {st}
-                          </option>
-                        ))}
-                      </PwSelect>
-                    </div>
-                  </div>
-                }
-              />
-            )}
-          </LiquidCard>
+          <PwDataTable
+            title="Recent leads"
+            subtitle="Click any lead row to open their full profile"
+            columns={recentLeadColumns}
+            data={filteredRecentLeads}
+            getRowId={(r) => r.id}
+            loading={loading}
+            error={errorMsg}
+            onRetry={loadTodayData}
+            pageSize={6}
+            onRowClick={(r) => router.push(`/leads/${r.id}`)}
+            emptyTitle="No leads match your filters"
+            emptyDescription="Clear search filters or add a new lead to get started."
+            emptyActionLabel={
+              leadSearch || leadStatusFilter !== "ALL" ? "Reset filters" : "New lead"
+            }
+            onEmptyAction={() => {
+              if (leadSearch || leadStatusFilter !== "ALL") {
+                setLeadSearch("")
+                setLeadStatusFilter("ALL")
+              } else {
+                setNewLeadOpen(true)
+              }
+            }}
+            toolbar={
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="w-44 sm:w-52">
+                  <PwInput
+                    value={leadSearch}
+                    onChange={(e) => setLeadSearch(e.target.value)}
+                    placeholder="Search leads..."
+                    aria-label="Search recent leads"
+                    leftIcon={<Search className="h-4 w-4" />}
+                  />
+                </div>
+                <div className="w-40">
+                  <PwSelect
+                    aria-label="Filter recent leads by status"
+                    value={leadStatusFilter}
+                    onChange={(e) => setLeadStatusFilter(e.target.value)}
+                  >
+                    <option value="ALL">All statuses</option>
+                    {availableLeadStatuses.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </PwSelect>
+                </div>
+              </div>
+            }
+          />
         </div>
       </div>
 

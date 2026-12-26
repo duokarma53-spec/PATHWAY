@@ -148,8 +148,10 @@ export function NewInsightPostClient() {
         <form
           noValidate
           onSubmit={handleSubmit}
-          className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] p-6 space-y-5"
+          className="pw-liquid-card-opaque pw-liquid-no-lift p-6"
         >
+          <span className="pw-liquid-sheen" aria-hidden="true" />
+          <div className="relative z-[3] space-y-5">
           <PwInput
             label="Title *"
             placeholder="e.g. UK Graduate Route Visa Checklist for 2027 Intakes"
@@ -229,6 +231,7 @@ export function NewInsightPostClient() {
               <Save className="h-4 w-4" />
               {isPublished ? "Publish Post" : "Save Draft"}
             </PwButton>
+          </div>
           </div>
         </form>
       )}

@@ -29,20 +29,20 @@ export function PwErrorState({
     <div
       role="alert"
       className={cn(
-        "flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-[var(--pw-radius-card)] border border-[var(--pw-danger)]/25 bg-[var(--pw-danger-soft)] px-5 py-4 text-[var(--pw-ink)]",
+        "flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-[24px] border border-[rgba(244,162,97,0.34)] bg-[rgba(194,83,28,0.22)] px-5 py-4 text-[#FBF3EA] shadow-[inset_0_1px_0_rgba(251,243,234,0.2)]",
         className
       )}
     >
       <div className="flex items-start gap-3 min-w-0">
         <span
-          className="h-9 w-9 rounded-[9999px] bg-white border border-[var(--pw-danger)]/25 flex items-center justify-center shrink-0 mt-0.5"
+          className="h-9 w-9 rounded-[9999px] bg-[#140D0A] border border-[rgba(244,162,97,0.35)] flex items-center justify-center shrink-0 mt-0.5"
           aria-hidden="true"
         >
-          <AlertCircle className="h-4 w-4 text-[var(--pw-danger)]" />
+          <AlertCircle className="h-4 w-4 text-[#F4A261]" />
         </span>
         <div className="min-w-0">
-          <h3 className="text-[14px] font-semibold text-[var(--pw-danger)]">{title}</h3>
-          <p className="text-[13px] text-[var(--pw-ink-secondary)] mt-0.5 break-words">{safeMessage}</p>
+          <h3 className="text-[14px] font-semibold text-[#F6D7B0]">{title}</h3>
+          <p className="text-[13px] text-[#C9B5A6] mt-0.5 break-words">{safeMessage}</p>
         </div>
       </div>
       {onRetry && (

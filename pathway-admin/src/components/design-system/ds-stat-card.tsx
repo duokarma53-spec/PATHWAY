@@ -3,6 +3,7 @@
 import * as React from "react"
 import { ArrowDownRight, ArrowUpRight } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { LiquidCard } from "@/components/liquid/liquid-card"
 
 export interface PwStatCardProps {
   title: string
@@ -29,26 +30,17 @@ export function PwStatCard({
   const isDark = variant === "dark"
 
   return (
-    <div
-      className={cn(
-        "rounded-[var(--pw-radius-card)] p-5 border transition-colors shadow-[var(--pw-shadow-card)]",
-        isOrange
-          ? "bg-[var(--pw-orange)] border-[var(--pw-orange)] text-[var(--pw-orange-ink)]"
-          : isDark
-          ? "bg-[var(--pw-ink)] border-[var(--pw-ink)] text-white"
-          : "bg-[var(--pw-surface)] border-[var(--pw-border)] text-[var(--pw-ink)]",
-        className
-      )}
+    <LiquidCard
+      variant={isOrange ? "hero" : isDark ? "opaque" : "glass"}
+      className={cn("p-5", className)}
     >
       <div className="flex items-start justify-between gap-3">
         <p
           className={cn(
             "text-[13px] font-medium truncate",
             isOrange
-              ? "text-[var(--pw-orange-ink)]/85"
-              : isDark
-              ? "text-white/75"
-              : "text-[var(--pw-ink-secondary)]"
+              ? "font-semibold text-[#140D0A]/85"
+              : "text-[#C9B5A6]"
           )}
         >
           {title}
@@ -58,10 +50,10 @@ export function PwStatCard({
             className={cn(
               "h-9 w-9 rounded-[9999px] flex items-center justify-center shrink-0 border",
               isOrange
-                ? "bg-white/25 border-black/15 text-[var(--pw-orange-ink)]"
+                ? "bg-[rgba(20,13,10,0.14)] border-[rgba(20,13,10,0.22)] text-[#140D0A]"
                 : isDark
-                ? "bg-white/10 border-white/15 text-white"
-                : "bg-[var(--pw-surface-subtle)] border-[var(--pw-border)] text-[var(--pw-ink)]"
+                ? "bg-[rgba(232,116,44,0.16)] border-[rgba(246,215,176,0.26)] text-[#F4A261]"
+                : "bg-[rgba(246,215,176,0.1)] border-[rgba(246,215,176,0.22)] text-[#F6D7B0]"
             )}
             aria-hidden="true"
           >
@@ -72,8 +64,8 @@ export function PwStatCard({
 
       <div
         className={cn(
-          "mt-3 text-[30px] leading-[1.1] font-bold tracking-tight tabular-nums",
-          isOrange ? "text-[var(--pw-orange-ink)]" : isDark ? "text-white" : "text-[var(--pw-ink)]"
+          "mt-3 text-[32px] leading-[1.08] font-bold tracking-[-0.02em] tabular-nums",
+          isOrange ? "text-[#140D0A]" : "text-[#FBF3EA]"
         )}
       >
         {value}
@@ -86,12 +78,10 @@ export function PwStatCard({
               className={cn(
                 "inline-flex items-center gap-0.5 px-2 py-0.5 rounded-[9999px] font-semibold tabular-nums shrink-0",
                 isOrange
-                  ? "bg-white/85 text-[var(--pw-ink)]"
-                  : isDark
-                  ? "bg-white/15 text-white"
+                  ? "bg-[rgba(20,13,10,0.16)] text-[#140D0A]"
                   : deltaPositive
-                  ? "bg-[var(--pw-success-soft)] text-[var(--pw-success)]"
-                  : "bg-[var(--pw-danger-soft)] text-[var(--pw-danger)]"
+                  ? "bg-[rgba(244,162,97,0.18)] text-[#F4A261]"
+                  : "bg-[rgba(194,83,28,0.3)] text-[#F6D7B0]"
               )}
             >
               {deltaPositive ? (
@@ -106,11 +96,7 @@ export function PwStatCard({
             <span
               className={cn(
                 "truncate",
-                isOrange
-                  ? "text-[var(--pw-orange-ink)]/85"
-                  : isDark
-                  ? "text-white/75"
-                  : "text-[var(--pw-ink-secondary)]"
+                isOrange ? "text-[#140D0A]/80 font-medium" : "text-[#C9B5A6]"
               )}
             >
               {subtitle}
@@ -118,6 +104,6 @@ export function PwStatCard({
           )}
         </div>
       )}
-    </div>
+    </LiquidCard>
   )
 }

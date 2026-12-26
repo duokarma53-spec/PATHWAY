@@ -234,38 +234,53 @@ export function DestinationsClientView({ embedded = false }: { embedded?: boolea
                       setSelectedDest(dest)
                     }
                   }}
-                  className={`p-4 rounded-[18px] border text-left transition-colors cursor-pointer relative group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)] shadow-[var(--pw-shadow-card)] ${
-                    selected
-                      ? "bg-[var(--pw-orange-soft)] border-[var(--pw-orange)]"
-                      : "bg-[var(--pw-surface)] border-[var(--pw-border)] hover:bg-[var(--pw-surface-subtle)]"
+                  className={`p-5 text-left cursor-pointer relative group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4A261] overflow-hidden ${
+                    selected ? "pw-liquid-card-hero" : "pw-liquid-card"
                   }`}
                 >
+                  <span className="pw-liquid-sheen" aria-hidden="true" />
+                  <div className="relative z-[3]">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-3xl">{dest.flag}</span>
                     <button
                       type="button"
                       onClick={(e) => handleDeleteDestination(dest.id, dest.name, e)}
-                      className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-full text-[var(--pw-ink-muted)] hover:text-[var(--pw-danger)] hover:bg-[var(--pw-danger-soft)] transition-all"
+                      className={`opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-full transition-all ${
+                        selected
+                          ? "text-[#140D0A]/70 hover:text-[#140D0A] hover:bg-[rgba(20,13,10,0.16)]"
+                          : "text-[#C9B5A6] hover:text-[#F4A261] hover:bg-[rgba(194,83,28,0.28)]"
+                      }`}
                       title="Delete Destination"
                       aria-label={`Delete ${dest.name}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                  <h3 className="font-semibold text-[var(--pw-ink)] text-[14px] truncate">
+                  <h3
+                    className={`font-semibold text-[14px] truncate ${
+                      selected ? "text-[#140D0A]" : "text-[#FBF3EA]"
+                    }`}
+                  >
                     {dest.name}
                   </h3>
-                  <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-0.5 tabular-nums">
+                  <p
+                    className={`text-[12px] mt-0.5 tabular-nums ${
+                      selected ? "text-[#140D0A]/80 font-medium" : "text-[#C9B5A6]"
+                    }`}
+                  >
                     {dest.universitiesCount}+ Universities
                   </p>
+                  </div>
                 </div>
               )
             })}
           </div>
 
           {selectedDest && (
-            <div className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] overflow-hidden">
-              <div className="border-b border-[var(--pw-border)] p-6 flex items-center gap-3.5">
+            <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
+              <span className="pw-liquid-sheen" aria-hidden="true" />
+              <div className="relative z-[3]">
+              <div className="border-b border-[rgba(246,215,176,0.14)] p-6 flex items-center gap-3.5">
                 <span className="text-4xl">{selectedDest.flag}</span>
                 <div>
                   <h2 className="text-[20px] font-bold text-[var(--pw-ink)]">
@@ -279,7 +294,7 @@ export function DestinationsClientView({ embedded = false }: { embedded?: boolea
 
               <div className="p-6 space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="p-4 rounded-[14px] bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)]">
+                  <div className="p-4 pw-liquid-well">
                     <span className="text-[12px] font-medium text-[var(--pw-ink-secondary)] flex items-center gap-1.5">
                       <IndianRupee className="h-4 w-4 text-[var(--pw-orange)]" /> Estimated Tuition
                     </span>
@@ -287,7 +302,7 @@ export function DestinationsClientView({ embedded = false }: { embedded?: boolea
                       {selectedDest.estimatedTuition}
                     </p>
                   </div>
-                  <div className="p-4 rounded-[14px] bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)]">
+                  <div className="p-4 pw-liquid-well">
                     <span className="text-[12px] font-medium text-[var(--pw-ink-secondary)] flex items-center gap-1.5">
                       <Compass className="h-4 w-4 text-[var(--pw-success)]" /> Living Costs
                     </span>
@@ -295,7 +310,7 @@ export function DestinationsClientView({ embedded = false }: { embedded?: boolea
                       {selectedDest.livingCosts}
                     </p>
                   </div>
-                  <div className="p-4 rounded-[14px] bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)]">
+                  <div className="p-4 pw-liquid-well">
                     <span className="text-[12px] font-medium text-[var(--pw-ink-secondary)] flex items-center gap-1.5">
                       <Clock className="h-4 w-4 text-[var(--pw-warning)]" /> Deadlines
                     </span>
@@ -305,7 +320,7 @@ export function DestinationsClientView({ embedded = false }: { embedded?: boolea
                   </div>
                 </div>
 
-                <div className="p-5 rounded-[14px] bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)] space-y-2">
+                <div className="p-5 pw-liquid-well space-y-2">
                   <h4 className="text-[13px] font-bold text-[var(--pw-ink)] flex items-center gap-2">
                     <ShieldCheck className="h-4 w-4 text-[var(--pw-success)]" /> Student Visa &amp;
                     Immigration Framework
@@ -352,6 +367,7 @@ export function DestinationsClientView({ embedded = false }: { embedded?: boolea
                     ))}
                   </div>
                 </div>
+              </div>
               </div>
             </div>
           )}

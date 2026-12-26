@@ -5,26 +5,26 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[4px] text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ds-surface)] disabled:pointer-events-none disabled:opacity-50 select-none",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[9999px] text-[14px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--pw-bg)] disabled:pointer-events-none disabled:opacity-50 select-none cursor-pointer",
   {
     variants: {
       variant: {
         default:
-          "bg-[var(--ds-accent)] text-white border border-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)]",
+          "bg-[linear-gradient(155deg,#F6D7B0_0%,#F4A261_24%,#E8742C_78%,#C2531C_100%)] text-[#140D0A] border border-[rgba(251,243,234,0.55)] shadow-[inset_0_1.5px_0_rgba(251,243,234,0.75),0_8px_18px_-6px_rgba(10,5,3,0.82)] hover:brightness-105",
         destructive:
-          "bg-[var(--ds-danger)] text-white border border-[var(--ds-danger)] hover:bg-[var(--ds-danger-hover)]",
+          "bg-[#C2531C] text-[#FBF3EA] border border-[rgba(246,215,176,0.36)] hover:bg-[#E8742C]",
         outline:
-          "border border-[var(--ds-border)] bg-[var(--ds-surface)] text-[var(--ds-text)] hover:bg-[var(--ds-bg)]",
+          "border border-[rgba(246,215,176,0.3)] bg-[rgba(46,27,17,0.82)] text-[#FBF3EA] hover:border-[rgba(246,215,176,0.5)] hover:bg-[rgba(64,37,23,0.9)]",
         secondary:
-          "border border-[var(--ds-border)] bg-[var(--ds-surface)] text-[var(--ds-text)] hover:bg-[var(--ds-bg)]",
+          "border border-[rgba(246,215,176,0.32)] bg-[rgba(46,27,17,0.86)] text-[#FBF3EA] hover:border-[rgba(246,215,176,0.52)]",
         ghost:
-          "bg-transparent text-[var(--ds-text-secondary)] hover:bg-[var(--ds-bg)] hover:text-[var(--ds-text)]",
+          "bg-transparent text-[#C9B5A6] hover:bg-[rgba(246,215,176,0.12)] hover:text-[#FBF3EA]",
         link:
-          "bg-transparent text-[var(--ds-accent)] underline-offset-4 hover:underline",
+          "bg-transparent text-[#F4A261] underline-offset-4 hover:underline",
       },
       size: {
         default: "h-9 px-4 py-2 text-[14px]",
-        sm: "h-8 px-3 text-[12px]",
+        sm: "h-8 px-3.5 text-[12px]",
         lg: "h-11 px-6 text-[16px]",
         icon: "h-9 w-9 p-0",
       },

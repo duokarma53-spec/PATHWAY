@@ -694,8 +694,9 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
           )}
         </div>
 
-        <div className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] p-4">
-          <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+        <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4">
+          <span className="pw-liquid-sheen" aria-hidden="true" />
+          <div className="relative z-[3] flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
             <div className="flex-1 min-w-0">
               <PwInput
                 aria-label="Search tasks"
@@ -791,11 +792,13 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
           }}
         />
       ) : (
-        <div className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] overflow-hidden">
+        <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
+          <span className="pw-liquid-sheen" aria-hidden="true" />
+          <div className="relative z-[3]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-[14px] tabular-nums">
               <thead>
-                <tr className="border-b border-[var(--pw-border)] bg-[var(--pw-surface-subtle)]">
+                <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)]">
                   <th className="py-3 px-4 w-12 text-[12px] font-semibold text-[var(--pw-ink-muted)]">
                     Done
                   </th>
@@ -840,14 +843,14 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--pw-border)]">
+              <tbody className="divide-y divide-[rgba(246,215,176,0.1)]">
                 {pagedTasks.map((t) => {
                   const isCompleted = t.status === "Completed"
                   const isOverdue = t.status === "Overdue"
                   return (
                     <tr
                       key={t.id}
-                      className="hover:bg-[var(--pw-surface-subtle)] transition-colors"
+                      className="hover:bg-[rgba(246,215,176,0.06)] transition-colors"
                     >
                       <td className="py-3.5 px-4">
                         <button
@@ -858,8 +861,8 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
                           }
                           className={`h-5 w-5 rounded-[6px] border flex items-center justify-center transition-colors cursor-pointer ${
                             isCompleted
-                              ? "bg-[var(--pw-success)] border-[var(--pw-success)] text-white"
-                              : "border-[var(--pw-border-strong)] hover:border-[var(--pw-ink)] bg-[var(--pw-surface)]"
+                              ? "bg-[linear-gradient(135deg,#F4A261_0%,#E8742C_100%)] border-[#F6D7B0] text-[#140D0A]"
+                              : "border-[rgba(246,215,176,0.3)] hover:border-[#F4A261] bg-[rgba(20,13,10,0.72)]"
                           }`}
                         >
                           {isCompleted && <CheckCircle2 className="h-3.5 w-3.5" />}
@@ -963,6 +966,7 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
             totalItems={filteredTasks.length}
             onPageChange={setPage}
           />
+          </div>
         </div>
       )}
 

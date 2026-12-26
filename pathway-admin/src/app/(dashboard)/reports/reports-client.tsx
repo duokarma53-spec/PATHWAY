@@ -507,13 +507,15 @@ export function ReportsClientView() {
           )}
 
           {/* Counsellor Performance Table */}
-          <div className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] overflow-hidden">
-            <div className="px-6 py-4 border-b border-[var(--pw-border)]">
-              <h2 className="text-[16px] font-semibold text-[var(--pw-ink)] flex items-center gap-2">
-                <Award className="h-4 w-4 text-[var(--pw-orange)]" />
+          <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
+            <span className="pw-liquid-sheen" aria-hidden="true" />
+            <div className="relative z-[3]">
+            <div className="px-6 py-4 border-b border-[rgba(246,215,176,0.14)]">
+              <h2 className="text-[16px] font-semibold text-[#FBF3EA] flex items-center gap-2">
+                <Award className="h-4 w-4 text-[#F4A261]" />
                 Counsellor Performance
               </h2>
-              <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-0.5">
+              <p className="text-[12px] text-[#C9B5A6] mt-0.5">
                 Assigned enquiries, conversions, and conversion rate for the selected date range.
               </p>
             </div>
@@ -524,32 +526,32 @@ export function ReportsClientView() {
                   icon={Award}
                   title="No counsellor performance data in this period"
                   description="Select All Time or add leads to see counsellor attribution."
-                  className="border-0 shadow-none"
+                  className="border-0 shadow-none bg-transparent"
                 />
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-[14px] tabular-nums">
                   <thead>
-                    <tr className="border-b border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] text-[var(--pw-ink-muted)] text-[12px] font-semibold">
+                    <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)] text-[#C9B5A6] text-[12px] font-semibold">
                       <th className="py-3 px-5">Counsellor</th>
                       <th className="py-3 px-3">Assigned Leads</th>
                       <th className="py-3 px-3">Converted Students</th>
                       <th className="py-3 px-5 text-right">Conversion Rate</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[var(--pw-border)]">
+                  <tbody className="divide-y divide-[rgba(246,215,176,0.1)]">
                     {metrics.counsellorPerf.map((c) => (
                       <tr
                         key={c.name}
-                        className="hover:bg-[var(--pw-surface-subtle)] transition-colors"
+                        className="hover:bg-[rgba(246,215,176,0.06)] transition-colors"
                       >
-                        <td className="py-3.5 px-5 font-semibold text-[var(--pw-ink)]">{c.name}</td>
-                        <td className="py-3.5 px-3 text-[var(--pw-ink-secondary)]">{c.leads}</td>
-                        <td className="py-3.5 px-3 font-semibold text-[var(--pw-success)]">
+                        <td className="py-3.5 px-5 font-semibold text-[#FBF3EA]">{c.name}</td>
+                        <td className="py-3.5 px-3 text-[#C9B5A6]">{c.leads}</td>
+                        <td className="py-3.5 px-3 font-semibold text-[#F4A261]">
                           {c.converted}
                         </td>
-                        <td className="py-3.5 px-5 text-right font-semibold text-[var(--pw-ink)]">
+                        <td className="py-3.5 px-5 text-right font-semibold text-[#FBF3EA]">
                           {c.conversionRate}
                         </td>
                       </tr>
@@ -558,6 +560,7 @@ export function ReportsClientView() {
                 </table>
               </div>
             )}
+            </div>
           </div>
         </>
       )}

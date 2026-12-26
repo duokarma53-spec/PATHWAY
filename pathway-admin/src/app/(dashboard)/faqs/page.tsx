@@ -270,8 +270,9 @@ export default function FaqsPage() {
       )}
 
       {/* Filter Bar */}
-      <div className="rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-4">
-        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+      <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4">
+        <span className="pw-liquid-sheen" aria-hidden="true" />
+        <div className="relative z-[3] flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
           <div className="flex-1 min-w-0">
             <PwInput
               aria-label="Search FAQs"
@@ -351,11 +352,13 @@ export default function FaqsPage() {
           }}
         />
       ) : (
-        <div className="rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] overflow-hidden">
+        <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
+          <span className="pw-liquid-sheen" aria-hidden="true" />
+          <div className="relative z-[3]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] text-[11px] font-semibold uppercase tracking-wider text-[var(--pw-ink-secondary)]">
+                <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)] text-[11px] font-semibold uppercase tracking-wider text-[#C9B5A6]">
                   <th className="py-3 px-4 w-20">Order</th>
                   <th className="py-3 px-4">Question &amp; Answer</th>
                   <th className="py-3 px-4 w-40">Category</th>
@@ -363,9 +366,9 @@ export default function FaqsPage() {
                   <th className="py-3 px-4 w-36 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--pw-border)] text-[13.5px]">
+              <tbody className="divide-y divide-[rgba(246,215,176,0.1)] text-[13.5px]">
                 {filteredFaqs.map((faq) => (
-                  <tr key={faq.id} className="hover:bg-[var(--pw-surface-subtle)]/60 transition-colors">
+                  <tr key={faq.id} className="hover:bg-[rgba(246,215,176,0.06)] transition-colors">
                     <td className="py-3.5 px-4 tabular-nums font-medium text-[var(--pw-ink-secondary)]">
                       #{faq.display_order}
                     </td>
@@ -426,6 +429,7 @@ export default function FaqsPage() {
                 ))}
               </tbody>
             </table>
+          </div>
           </div>
         </div>
       )}

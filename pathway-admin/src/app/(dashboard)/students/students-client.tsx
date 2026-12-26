@@ -801,8 +801,9 @@ export function StudentsClientView({
           )}
 
           {/* Filters */}
-          <div className="rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-4">
-            <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+          <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4">
+            <span className="pw-liquid-sheen" aria-hidden="true" />
+            <div className="relative z-[3] flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
               <div className="flex-1 min-w-0">
                 <PwInput
                   placeholder="Search students by name, email, course or code..."
@@ -871,7 +872,9 @@ export function StudentsClientView({
           </div>
 
           {/* Students Table */}
-          <div className="rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] overflow-hidden">
+          <div className="pw-liquid-card-opaque pw-liquid-no-lift overflow-hidden">
+            <span className="pw-liquid-sheen" aria-hidden="true" />
+            <div className="relative z-[3]">
             {loading ? (
               <PwTableSkeleton rows={6} columns={7} />
             ) : pagedStudents.length === 0 && !hasActiveFilters ? (
@@ -903,7 +906,7 @@ export function StudentsClientView({
                 <div className="overflow-x-auto custom-scrollbar">
                   <table className="w-full text-left border-collapse text-[14px] tabular-nums">
                     <thead>
-                      <tr className="border-b border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] text-[var(--pw-ink-secondary)]">
+                      <tr className="border-b border-[rgba(246,215,176,0.14)] bg-[rgba(20,13,10,0.52)] text-[#C9B5A6]">
                         <SortableHead
                           label="Student Profile"
                           active={sort.key === "name"}
@@ -946,18 +949,18 @@ export function StudentsClientView({
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[var(--pw-border)]">
+                    <tbody className="divide-y divide-[rgba(246,215,176,0.1)]">
                       {pagedStudents.map((s) => {
                         const cleanPhone = (s.phone || "").replace(/[^0-9]/g, "")
                         return (
                           <tr
                             key={s.id}
                             onClick={() => openStudentDrawer(s)}
-                            className="cursor-pointer hover:bg-[var(--pw-surface-subtle)] transition-colors"
+                            className="cursor-pointer hover:bg-[rgba(246,215,176,0.06)] transition-colors"
                           >
                             <td className="py-3.5 px-4 min-w-[200px]">
                               <div className="flex items-center gap-3">
-                                <div className="h-9 w-9 rounded-[9999px] bg-[var(--pw-ink)] text-white flex items-center justify-center font-semibold text-[12px] shrink-0">
+                                <div className="h-9 w-9 rounded-[9999px] bg-[linear-gradient(135deg,#F4A261_0%,#E8742C_100%)] border border-[rgba(251,243,234,0.45)] text-[#140D0A] flex items-center justify-center font-bold text-[12px] shrink-0">
                                   {s.avatar || s.name.slice(0, 2).toUpperCase()}
                                 </div>
                                 <div className="min-w-0">
@@ -994,14 +997,14 @@ export function StudentsClientView({
 
                             <td className="py-3.5 px-3 min-w-[130px]">
                               <div className="flex items-center gap-2">
-                                <div className="flex-1 bg-[var(--pw-surface-muted)] h-2 rounded-[9999px] overflow-hidden">
+                                <div className="flex-1 bg-[rgba(246,215,176,0.12)] h-2 rounded-[9999px] overflow-hidden">
                                   <div
                                     className={`h-full rounded-[9999px] ${
                                       s.documentProgress === 100
-                                        ? "bg-[var(--pw-success)]"
+                                        ? "bg-[#F6D7B0]"
                                         : s.documentProgress >= 60
-                                        ? "bg-[var(--pw-ink)]"
-                                        : "bg-[var(--pw-orange)]"
+                                        ? "bg-[#F4A261]"
+                                        : "bg-[#E8742C]"
                                     }`}
                                     style={{ width: `${s.documentProgress}%` }}
                                   />
@@ -1079,6 +1082,7 @@ export function StudentsClientView({
                 />
               </>
             )}
+            </div>
           </div>
         </>
       )}
@@ -1154,7 +1158,7 @@ export function StudentsClientView({
               )}
             </div>
 
-            <div className="rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] p-4 grid grid-cols-2 gap-3.5 text-[13px]">
+            <div className="pw-liquid-well p-4 grid grid-cols-2 gap-3.5 text-[13px]">
               <div>
                 <p className="text-[11px] font-medium text-[var(--pw-ink-secondary)]">Email</p>
                 <p className="font-medium text-[var(--pw-ink)] truncate mt-0.5">
@@ -1185,7 +1189,7 @@ export function StudentsClientView({
             </div>
 
             {/* Next Follow-up Tasks */}
-            <div className="rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface)] p-4 space-y-3">
+            <div className="pw-liquid-well p-4 space-y-3">
               <h3 className="text-[14px] font-semibold text-[var(--pw-ink)] flex items-center gap-1.5">
                 <Calendar className="h-4 w-4 text-[var(--pw-orange)]" aria-hidden="true" />
                 Next Follow-ups ({drawerTasks.length})
@@ -1234,7 +1238,7 @@ export function StudentsClientView({
             </div>
 
             {/* Notes */}
-            <div className="rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface)] p-4 space-y-3">
+            <div className="pw-liquid-well p-4 space-y-3">
               <h3 className="text-[14px] font-semibold text-[var(--pw-ink)]">
                 Notes ({drawerNotes.length})
               </h3>

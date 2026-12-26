@@ -97,23 +97,24 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
 
   return (
     <>
-      <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-3.5 sm:p-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="pw-liquid-card-opaque pw-liquid-no-lift p-4 sm:p-5">
+        <span className="pw-liquid-sheen" aria-hidden="true" />
+        <div className="relative z-[3] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3 min-w-0">
             {status === "unlocked" ? (
-              <div className="h-9 w-9 rounded-[8px] bg-[var(--ds-success-subtle)] border border-[var(--ds-border)] flex items-center justify-center text-[var(--ds-success)] shrink-0">
+              <div className="h-9 w-9 rounded-[12px] bg-[rgba(244,162,97,0.16)] border border-[rgba(244,162,97,0.32)] flex items-center justify-center text-[#F4A261] shrink-0">
                 <FolderCheck className="h-4.5 w-4.5" />
               </div>
             ) : status === "locked" ? (
-              <div className="h-9 w-9 rounded-[8px] bg-[var(--ds-warning-subtle)] border border-[var(--ds-border)] flex items-center justify-center text-[var(--ds-warning)] shrink-0">
+              <div className="h-9 w-9 rounded-[12px] bg-[rgba(246,215,176,0.14)] border border-[rgba(246,215,176,0.28)] flex items-center justify-center text-[#F6D7B0] shrink-0">
                 <Lock className="h-4.5 w-4.5" />
               </div>
             ) : status === "unsupported" ? (
-              <div className="h-9 w-9 rounded-[8px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] flex items-center justify-center text-[var(--ds-accent)] shrink-0">
+              <div className="h-9 w-9 rounded-[12px] bg-[rgba(232,116,44,0.16)] border border-[rgba(246,215,176,0.26)] flex items-center justify-center text-[#F4A261] shrink-0">
                 <Smartphone className="h-4.5 w-4.5" />
               </div>
             ) : (
-              <div className="h-9 w-9 rounded-[8px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-accent)] flex items-center justify-center text-[var(--ds-accent)] shrink-0">
+              <div className="h-9 w-9 rounded-[12px] bg-[rgba(232,116,44,0.18)] border border-[rgba(244,162,97,0.34)] flex items-center justify-center text-[#F4A261] shrink-0">
                 <HardDrive className="h-4.5 w-4.5" />
               </div>
             )}
@@ -152,7 +153,7 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
               <Button
                 size="sm"
                 onClick={() => setShowLinkDialog(true)}
-                className="h-8 text-xs bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white rounded-[8px]"
+                className="h-8 text-xs rounded-[9999px]"
               >
                 <HardDrive className="h-3.5 w-3.5 mr-1.5" /> Link Local Folder
               </Button>
@@ -164,7 +165,7 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
                   size="sm"
                   disabled={busy}
                   onClick={handleUnlock}
-                  className="h-8 text-xs bg-amber-500 hover:bg-amber-600 text-black font-semibold rounded-[8px]"
+                  className="h-8 text-xs rounded-[9999px]"
                 >
                   <Unlock className="h-3.5 w-3.5 mr-1.5" /> Unlock Vault
                 </Button>
@@ -172,7 +173,7 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
                   size="sm"
                   variant="ghost"
                   onClick={() => setShowLinkDialog(true)}
-                  className="h-8 text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] rounded-[8px]"
+                  className="h-8 text-xs rounded-[9999px]"
                 >
                   Switch Folder
                 </Button>
@@ -187,7 +188,7 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
                     variant="outline"
                     disabled={verifying || busy}
                     onClick={onVerifyIntegrity}
-                    className="h-8 text-xs border-[var(--ds-border)] bg-[var(--ds-bg)] text-[var(--ds-text)] hover:bg-white/5 rounded-[8px]"
+                    className="h-8 text-xs rounded-[9999px]"
                   >
                     <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${verifying ? "animate-spin" : ""}`} />
                     Verify Disk
@@ -199,7 +200,7 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
                   variant="outline"
                   disabled={busy}
                   onClick={handleReconcile}
-                  className="h-8 text-xs border-[var(--ds-border)] bg-[var(--ds-bg)] text-[var(--ds-text)] hover:bg-white/5 rounded-[8px]"
+                  className="h-8 text-xs rounded-[9999px]"
                 >
                   Sync
                 </Button>
@@ -212,7 +213,7 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
                       exportVaultManifestJson(documents, vaultMeta?.label);
                       toast.success("Exported vault manifest JSON for backup");
                     }}
-                    className="h-8 text-xs border-[var(--ds-border)] bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] rounded-[8px]"
+                    className="h-8 text-xs rounded-[9999px]"
                   >
                     <Download className="h-3.5 w-3.5 mr-1.5" /> Manifest
                   </Button>
@@ -226,7 +227,7 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
                     toast.success("Unlinked folder from this browser (files remain safely on disk)");
                   }}
                   title="Unlink folder from browser"
-                  className="h-8 w-8 p-0 text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] rounded-[8px]"
+                  className="h-8 w-8 p-0 text-[#C9B5A6] hover:text-[#F4A261] rounded-[9999px]"
                 >
                   <Unlink className="h-3.5 w-3.5" />
                 </Button>
@@ -237,7 +238,7 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
       </div>
 
       <Dialog open={showLinkDialog} onOpenChange={setShowLinkDialog}>
-        <DialogContent className="sm:max-w-[440px] bg-[var(--ds-surface)] border border-[var(--ds-border)] text-[var(--ds-text)] rounded-[8px]">
+        <DialogContent className="sm:max-w-[440px]">
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <HardDrive className="h-4 w-4 text-[var(--ds-accent)]" /> Link Laptop Vault Folder

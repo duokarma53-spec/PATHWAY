@@ -218,8 +218,10 @@ export function CommunicationsClientView() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column: Recipient Selector */}
-          <div className="lg:col-span-5 rounded-[18px] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] flex flex-col overflow-hidden">
-            <div className="p-4 border-b border-[var(--pw-border)] space-y-3">
+          <div className="lg:col-span-5 pw-liquid-card-opaque pw-liquid-no-lift flex flex-col overflow-hidden">
+            <span className="pw-liquid-sheen" aria-hidden="true" />
+            <div className="relative z-[3] flex flex-col">
+            <div className="p-4 border-b border-[rgba(246,215,176,0.14)] space-y-3">
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-[15px] font-semibold text-[var(--pw-ink)]">
@@ -289,15 +291,15 @@ export function CommunicationsClientView() {
                           if (tpl) applyTemplateForLead(tpl, lead)
                         }
                       }}
-                      className={`w-full text-left p-3.5 rounded-[14px] border transition-colors cursor-pointer ${
+                      className={`w-full text-left p-3.5 rounded-[16px] border transition-colors cursor-pointer ${
                         isSelected
-                          ? "bg-[var(--pw-orange-soft)] border-[var(--pw-orange)]"
-                          : "bg-[var(--pw-surface)] border-[var(--pw-border)] hover:bg-[var(--pw-surface-subtle)]"
+                          ? "bg-[rgba(232,116,44,0.18)] border-[#F4A261]"
+                          : "pw-liquid-well hover:border-[rgba(246,215,176,0.3)]"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="h-8 w-8 rounded-full bg-[var(--pw-surface-muted)] flex items-center justify-center font-bold text-[11px] text-[var(--pw-ink)] shrink-0">
+                          <div className="h-8 w-8 rounded-full bg-[linear-gradient(135deg,#F4A261_0%,#E8742C_100%)] text-[#140D0A] flex items-center justify-center font-bold text-[11px] shrink-0">
                             {lead.avatar || lead.name.slice(0, 2).toUpperCase()}
                           </div>
                           <span className="font-semibold text-[13px] text-[var(--pw-ink)] truncate">
@@ -329,16 +331,19 @@ export function CommunicationsClientView() {
                 })
               )}
             </div>
+            </div>
           </div>
 
           {/* Right Column: Workspace */}
           <div className="lg:col-span-7 space-y-5">
             {selectedLead && (
               <>
-                <div className="rounded-[18px] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-5">
+                <div className="pw-liquid-card p-5">
+                  <span className="pw-liquid-sheen" aria-hidden="true" />
+                  <div className="relative z-[3]">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="h-12 w-12 rounded-[14px] bg-[var(--pw-orange-soft)] border border-[var(--pw-border)] flex items-center justify-center font-bold text-[var(--pw-orange-ink)] text-[15px] shrink-0">
+                      <div className="h-12 w-12 rounded-[14px] bg-[linear-gradient(135deg,#F4A261_0%,#E8742C_100%)] border border-[rgba(251,243,234,0.45)] flex items-center justify-center font-bold text-[#140D0A] text-[15px] shrink-0">
                         {selectedLead.avatar || selectedLead.name.slice(0, 2).toUpperCase()}
                       </div>
                       <div className="min-w-0">
@@ -393,6 +398,7 @@ export function CommunicationsClientView() {
                       </span>
                     </div>
                   )}
+                  </div>
                 </div>
 
                 {/* Templates */}
@@ -414,10 +420,10 @@ export function CommunicationsClientView() {
                           key={tpl.id}
                           type="button"
                           onClick={() => handleApplyTemplate(tpl)}
-                          className={`p-3.5 text-left rounded-[14px] border transition-colors cursor-pointer space-y-1 ${
+                          className={`p-3.5 text-left rounded-[18px] border transition-colors cursor-pointer space-y-1 ${
                             isActive
-                              ? "bg-[var(--pw-orange-soft)] border-[var(--pw-orange)]"
-                              : "bg-[var(--pw-surface)] border-[var(--pw-border)] hover:bg-[var(--pw-surface-subtle)]"
+                              ? "bg-[rgba(232,116,44,0.2)] border-[#F4A261]"
+                              : "pw-liquid-well hover:border-[rgba(246,215,176,0.3)]"
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
@@ -438,7 +444,9 @@ export function CommunicationsClientView() {
                 </div>
 
                 {/* Composer */}
-                <div className="rounded-[18px] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-5 space-y-4">
+                <div className="pw-liquid-card-opaque pw-liquid-no-lift p-5">
+                  <span className="pw-liquid-sheen" aria-hidden="true" />
+                  <div className="relative z-[3] space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="text-[14px] font-semibold text-[var(--pw-ink)]">
@@ -515,6 +523,7 @@ export function CommunicationsClientView() {
                         </>
                       )}
                     </PwButton>
+                  </div>
                   </div>
                 </div>
               </>

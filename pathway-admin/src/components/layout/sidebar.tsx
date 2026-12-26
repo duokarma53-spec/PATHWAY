@@ -139,7 +139,7 @@ function SecurityReminderBanner({ onLogout }: { onLogout: () => void }) {
 
 export function Sidebar() {
   const pathname = usePathname()
-  const isLiquid = pathname === "/"
+  const isLiquid = true
   const router = useRouter()
   const { isOpen, setIsOpen } = useSidebar()
   const [tooltip, setTooltip] = useState<{ label: string; top: number; left: number } | null>(null)
