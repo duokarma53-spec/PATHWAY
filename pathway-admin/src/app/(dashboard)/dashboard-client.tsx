@@ -1,51 +1,60 @@
 "use client"
 
 import * as React from "react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   Calendar,
-  CheckCircle2,
   CreditCard,
   FileText,
-  FileWarning,
   GraduationCap,
   Inbox,
   Plus,
   Search,
-  BarChart3,
 } from "lucide-react"
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-} from "recharts"
 import { format, subMonths } from "date-fns"
 import { createClient } from "@/lib/supabase/client"
+import {
+  getCachedAuthUser,
+  getCachedQuery,
+  invalidateCachePrefix,
+  setCachedQuery,
+} from "@/lib/cache/crm-cache"
 import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error"
 import { useAdminProfile } from "@/lib/profile/use-admin-profile"
 import { recalculateStudentDocumentProgress } from "@/lib/local-vault/documents-service"
-import { AppointmentFormModal } from "@/components/forms/appointment-form-modal"
+
+const TodayEnquiriesChart = dynamic(
+  () => import("@/components/liquid/today-enquiries-chart").then((m) => m.TodayEnquiriesChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[256px] w-full rounded-[20px] bg-[rgba(246,215,176,0.06)] animate-pulse" />
+    ),
+  }
+)
+
+const AppointmentFormModal = dynamic(
+  () =>
+    import("@/components/forms/appointment-form-modal").then((m) => m.AppointmentFormModal),
+  { ssr: false }
+)
 import {
   PwButton,
   PwDataTable,
-  PwEmptyState,
   PwErrorState,
   PwInput,
   PwModal,
   PwSelect,
-  PwStatCard,
-  PwStatCardSkeleton,
   PwStatusBadge,
   PwTableSkeleton,
-  PwTabs,
   pwToast,
   type PwColumn,
 } from "@/components/design-system"
+import { LiquidCard } from "@/components/liquid/liquid-card"
+import { LiquidCompactEmpty } from "@/components/liquid/liquid-compact-empty"
+import { LiquidSlidingTabs } from "@/components/liquid/liquid-sliding-tabs"
 
 function toIstDateKey(input: string | Date): string {
   const d = typeof input === "string" ? new Date(input) : input
@@ -212,31 +221,31 @@ const STAGE_BUCKETS: { key: string; label: string; statuses: string[]; color: st
     key: "prep",
     label: "Preparation",
     statuses: ["university_shortlisted", "documents_pending", "ready_to_apply"],
-    color: "bg-[var(--pw-ink)]",
+    color: "bg-[#F6D7B0]",
   },
   {
     key: "review",
     label: "Review & submission",
     statuses: ["application_submitted", "under_university_review"],
-    color: "bg-[var(--pw-info)]",
+    color: "bg-[#F4A261]",
   },
   {
     key: "offer",
     label: "Offers received",
     statuses: ["conditional_offer_received", "unconditional_offer_received"],
-    color: "bg-[var(--pw-orange)]",
+    color: "bg-[#E8742C]",
   },
   {
     key: "visa",
     label: "Deposit & visa",
     statuses: ["deposit_pending", "fee_deposit_paid", "cas_i20_issued", "visa_applied"],
-    color: "bg-[var(--pw-warning)]",
+    color: "bg-[#C2531C]",
   },
   {
     key: "done",
     label: "Completed / closed",
     statuses: ["visa_approved_enrolled", "rejected", "withdrawn"],
-    color: "bg-[var(--pw-success)]",
+    color: "bg-[#8C3F1D]",
   },
 ]
 
@@ -287,70 +296,117 @@ export function DashboardClientView() {
     setGreeting(getIstGreeting())
 
     try {
-      const { data: userData } = await supabase.auth.getUser()
-      const currentUid = userData?.user?.id || null
-      const ids: string[] = []
-      if (currentUid) {
-        ids.push(currentUid)
-        const { data: profileRow } = await supabase
-          .from("profiles")
-          .select("id, role")
-          .or(`auth_user_id.eq.${currentUid},id.eq.${currentUid}`)
-          .maybeSingle()
-        if (profileRow?.id && !ids.includes(profileRow.id)) {
-          ids.push(profileRow.id)
-        }
-        const roleLower = (profileRow?.role || "").toLowerCase()
-        const ownerCheck =
-          roleLower === "super admin" || roleLower === "admin" || roleLower === "owner" || !roleLower
-        setIsOwner(ownerCheck)
-        if (!ownerCheck) setScope("mine")
-      }
-      setIdentityIds(ids)
+      const user = await getCachedAuthUser()
+      const currentUid = user?.id || null
 
-      const [tasksRes, apptsRes, leadsRes, studentsRes, appsRes, docsRes, paymentsRes] =
-        await Promise.all([
-          supabase
-            .from("tasks")
-            .select(
-              "id, title, due_date, status, category, assigned_to, student_id, lead_id, students(first_name, last_name), leads(full_name)"
-            )
-            .neq("status", "completed")
-            .order("due_date", { ascending: true }),
-          supabase
-            .from("appointments")
-            .select(
-              "id, scheduled_at, appointment_type, mode, status, notes, counsellor_id, student_id, lead_id, profiles(full_name), students(first_name, last_name), leads(full_name)"
-            )
-            .neq("status", "cancelled")
-            .order("scheduled_at", { ascending: true }),
-          supabase
-            .from("leads")
-            .select(
-              "id, full_name, destination, course, email, phone, status, assigned_counsellor, created_at, profiles(full_name)"
-            )
-            .order("created_at", { ascending: false }),
-          supabase
-            .from("students")
-            .select("id, status, assigned_counsellor, created_at"),
-          supabase
-            .from("applications")
-            .select("id, status, assigned_counsellor"),
-          supabase
-            .from("documents")
-            .select(
-              "id, file_name, category, status, student_id, created_at, students(first_name, last_name, assigned_counsellor)"
-            )
-            .eq("pending_local_delete", false)
-            .in("status", ["requested", "under_review", "rejected"])
-            .order("created_at", { ascending: false }),
-          supabase
-            .from("payments")
-            .select(
-              "id, total_amount, paid_amount, status, student_id, students(assigned_counsellor)"
-            )
-            .in("status", ["pending", "partial", "overdue"]),
-        ])
+      const cached = getCachedQuery<{
+        identityIds: string[]
+        isOwner: boolean
+        tasks: RawTask[]
+        appointments: RawAppointment[]
+        leads: RawLead[]
+        students: RawStudent[]
+        applications: RawApplication[]
+        documents: RawDocument[]
+        payments: RawPayment[]
+      }>(`today:overview:${todayKey}`)
+
+      if (cached) {
+        setIdentityIds(cached.data.identityIds)
+        setIsOwner(cached.data.isOwner)
+        if (!cached.data.isOwner) setScope("mine")
+        setTasks(cached.data.tasks)
+        setAppointments(cached.data.appointments)
+        setLeads(cached.data.leads)
+        setStudents(cached.data.students)
+        setApplications(cached.data.applications)
+        setDocuments(cached.data.documents)
+        setPayments(cached.data.payments)
+        setLoading(false)
+        if (!cached.isStale) return
+      }
+
+      // Run profile resolution AND all 7 queries in parallel (zero waterfall)
+      const [
+        profileRes,
+        tasksRes,
+        apptsRes,
+        leadsRes,
+        studentsRes,
+        appsRes,
+        docsRes,
+        paymentsRes,
+      ] = await Promise.all([
+        currentUid
+          ? supabase
+              .from("profiles")
+              .select("id, role")
+              .or(`auth_user_id.eq.${currentUid},id.eq.${currentUid}`)
+              .maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+        supabase
+          .from("tasks")
+          .select(
+            "id, title, due_date, status, category, assigned_to, student_id, lead_id, students(first_name, last_name), leads(full_name)"
+          )
+          .neq("status", "completed")
+          .lte("due_date", `${todayKey}T23:59:59+05:30`)
+          .order("due_date", { ascending: true })
+          .limit(50),
+        supabase
+          .from("appointments")
+          .select(
+            "id, scheduled_at, appointment_type, mode, status, notes, counsellor_id, student_id, lead_id, profiles(full_name), students(first_name, last_name), leads(full_name)"
+          )
+          .neq("status", "cancelled")
+          .gte("scheduled_at", `${todayKey}T00:00:00+05:30`)
+          .lte("scheduled_at", `${todayKey}T23:59:59+05:30`)
+          .order("scheduled_at", { ascending: true })
+          .limit(30),
+        supabase
+          .from("leads")
+          .select(
+            "id, full_name, destination, course, phone, status, assigned_counsellor, created_at, profiles(full_name)"
+          )
+          .order("created_at", { ascending: false })
+          .limit(200),
+        supabase
+          .from("students")
+          .select("id, status, assigned_counsellor, created_at")
+          .limit(500),
+        supabase
+          .from("applications")
+          .select("id, status, assigned_counsellor")
+          .limit(500),
+        supabase
+          .from("documents")
+          .select(
+            "id, file_name, category, status, student_id, created_at, students(first_name, last_name, assigned_counsellor)"
+          )
+          .eq("pending_local_delete", false)
+          .in("status", ["requested", "under_review", "rejected"])
+          .order("created_at", { ascending: false })
+          .limit(25),
+        supabase
+          .from("payments")
+          .select(
+            "id, total_amount, paid_amount, status, student_id, students(assigned_counsellor)"
+          )
+          .in("status", ["pending", "partial", "overdue"])
+          .limit(200),
+      ])
+
+      const ids: string[] = currentUid ? [currentUid] : []
+      const profileRow = profileRes?.data
+      if (profileRow?.id && !ids.includes(profileRow.id)) {
+        ids.push(profileRow.id)
+      }
+      const roleLower = (profileRow?.role || "").toLowerCase()
+      const ownerCheck =
+        roleLower === "super admin" || roleLower === "admin" || roleLower === "owner" || !roleLower
+      setIsOwner(ownerCheck)
+      if (!ownerCheck) setScope("mine")
+      setIdentityIds(ids)
 
       const firstErr =
         tasksRes.error ||
@@ -362,7 +418,7 @@ export function DashboardClientView() {
         paymentsRes.error
 
       if (firstErr) {
-        setErrorMsg(firstErr.message)
+        setErrorMsg(toFriendlyErrorMessage(firstErr, "Some Today queries could not load."))
       }
 
       // Tasks (overdue or today)
@@ -441,24 +497,26 @@ export function DashboardClientView() {
 
       // Students
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      setStudents(((studentsRes.data || []) as any[]).map((s) => ({
+      const mappedStudents: RawStudent[] = ((studentsRes.data || []) as any[]).map((s) => ({
         id: s.id,
         status: (s.status || "active").toLowerCase(),
         assignedCounsellor: s.assigned_counsellor || null,
         createdAt: s.created_at || "",
-      })))
+      }))
+      setStudents(mappedStudents)
 
       // Applications
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      setApplications(((appsRes.data || []) as any[]).map((a) => ({
+      const mappedApps: RawApplication[] = ((appsRes.data || []) as any[]).map((a) => ({
         id: a.id,
         status: (a.status || "university_shortlisted").toLowerCase(),
         assignedCounsellor: a.assigned_counsellor || null,
-      })))
+      }))
+      setApplications(mappedApps)
 
       // Documents
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      setDocuments(((docsRes.data || []) as any[]).map((d) => {
+      const mappedDocs: RawDocument[] = ((docsRes.data || []) as any[]).map((d) => {
         const stuName = d.students
           ? `${d.students.first_name || ""} ${d.students.last_name || ""}`.trim()
           : "Student"
@@ -472,19 +530,39 @@ export function DashboardClientView() {
           counsellorId: d.students?.assigned_counsellor || null,
           href: d.student_id ? `/students/${d.student_id}` : "/students?tab=pending-documents",
         }
-      }))
+      })
+      setDocuments(mappedDocs)
 
       // Payments
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      setPayments(((paymentsRes.data || []) as any[]).map((p) => ({
+      const mappedPayments: RawPayment[] = ((paymentsRes.data || []) as any[]).map((p) => ({
         id: p.id,
         totalAmount: Number(p.total_amount || 0),
         paidAmount: Number(p.paid_amount || 0),
         status: p.status || "pending",
         counsellorId: p.students?.assigned_counsellor || null,
-      })))
+      }))
+      setPayments(mappedPayments)
+
+      if (!firstErr && currentUid) {
+        setCachedQuery(
+          `today:overview:${todayKey}`,
+          {
+            identityIds: ids,
+            isOwner: ownerCheck,
+            tasks: mappedTasks,
+            appointments: mappedAppts,
+            leads: mappedLeads,
+            students: mappedStudents,
+            applications: mappedApps,
+            documents: mappedDocs,
+            payments: mappedPayments,
+          },
+          currentUid
+        )
+      }
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed to load Today data")
+      setErrorMsg(toFriendlyErrorMessage(err, "Failed to load Today data."))
     } finally {
       setLoading(false)
     }
@@ -644,6 +722,8 @@ export function DashboardClientView() {
       return
     }
     setTasks((prev) => prev.filter((t) => t.id !== taskId))
+    invalidateCachePrefix("today:")
+    invalidateCachePrefix("tasks:")
     pwToast.success("Task marked completed")
   }
 
@@ -662,6 +742,8 @@ export function DashboardClientView() {
     setAppointments((prev) =>
       prev.map((a) => (a.id === aptId ? { ...a, status: "completed" } : a))
     )
+    invalidateCachePrefix("today:")
+    invalidateCachePrefix("appointments:")
     pwToast.success("Appointment marked completed")
   }
 
@@ -682,6 +764,8 @@ export function DashboardClientView() {
     }
     setBusyKey(null)
     setDocuments((prev) => prev.filter((d) => d.id !== doc.id))
+    invalidateCachePrefix("today:")
+    invalidateCachePrefix("documents:")
     pwToast.success("Document approved")
   }
 
@@ -704,6 +788,8 @@ export function DashboardClientView() {
         l.id === leadId ? { ...l, statusDb: "contacted", statusLabel: "Contacted" } : l
       )
     )
+    invalidateCachePrefix("today:")
+    invalidateCachePrefix("leads:")
     pwToast.success("Marked as Contacted")
   }
 
@@ -745,6 +831,8 @@ export function DashboardClientView() {
         source: "Walk-in / Referral",
         priority: "medium",
       })
+      invalidateCachePrefix("today:")
+      invalidateCachePrefix("leads:")
       await loadTodayData()
     } finally {
       setSavingLead(false)
@@ -811,22 +899,66 @@ export function DashboardClientView() {
     },
   ]
 
+  const totalStudentsCount = scopedStudents.length
+  const activeStudentsPct =
+    totalStudentsCount > 0 ? Math.round((activeStudentsCount / totalStudentsCount) * 100) : 0
+  const totalAppsCount = scopedApps.length
+  const openAppsPct =
+    totalAppsCount > 0 ? Math.round((openApplicationsCount / totalAppsCount) * 100) : 0
+  const uncontactedLeadShare =
+    scopedLeads.length > 0 ? Math.round((newEnquiriesCount / scopedLeads.length) * 100) : 0
+
+  const unpaidBilledSum = React.useMemo(
+    () => scopedPayments.reduce((sum, p) => sum + p.totalAmount, 0),
+    [scopedPayments]
+  )
+  const unpaidPaidSum = React.useMemo(
+    () => scopedPayments.reduce((sum, p) => sum + p.paidAmount, 0),
+    [scopedPayments]
+  )
+  const unpaidSettlementPct =
+    unpaidBilledSum > 0 ? Math.round((unpaidPaidSum / unpaidBilledSum) * 100) : 0
+
+  const followUpOverduePct =
+    scopedTasks.length > 0 ? Math.round((overdueTasks.length / scopedTasks.length) * 100) : 0
+
+  const sparklineGeometry = React.useMemo(() => {
+    const vals = monthlySeries.map((m) => m.enquiries)
+    const maxVal = Math.max(...vals, 1)
+    const width = 220
+    const height = 42
+    const step = vals.length > 1 ? width / (vals.length - 1) : width
+    const points = vals.map((v, i) => {
+      const x = Math.round(i * step * 10) / 10
+      const y = Math.round((height - 6 - (v / maxVal) * (height - 14)) * 10) / 10
+      return `${x},${y}`
+    })
+    return {
+      line: points.join(" "),
+      area: `0,${height} ${points.join(" ")} ${width},${height}`,
+      hasValues: vals.some((v) => v > 0),
+    }
+  }, [monthlySeries])
+
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-10 min-w-0">
+    <div className="max-w-[1440px] mx-auto space-y-6 pb-10 min-w-0">
       {/* Greeting Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 pt-1">
         <div>
-          <h1 className="text-[26px] sm:text-[30px] font-bold tracking-tight text-[var(--pw-ink)] leading-tight">
+          <p className="text-[12px] font-medium tracking-[0.06em] uppercase text-[#C9B5A6]">
+            {todayLabel || "India Standard Time"}
+          </p>
+          <h1 className="text-[28px] sm:text-[34px] font-semibold tracking-tight text-[#FBF3EA] leading-[1.12] mt-1">
             {greeting}, {profile.name || "Owner"}
           </h1>
-          <p className="text-[14px] text-[var(--pw-ink-secondary)] mt-1 tabular-nums">
-            {todayLabel || "India Standard Time"} · Stay on top of follow-ups, applications and student work.
+          <p className="text-[13.5px] text-[#C9B5A6] mt-1.5">
+            Daily enquiries, student follow-ups, applications and payments at a glance.
           </p>
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
           {isOwner && (
-            <PwTabs
+            <LiquidSlidingTabs
               ariaLabel="Work scope filter"
               value={scope}
               onValueChange={setScope}
@@ -847,304 +979,406 @@ export function DashboardClientView() {
         />
       )}
 
-      {/* TOP BENTO ROW */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* LEFT CARD: Follow-ups count, Quick Action Buttons, Overdue Tasks & Pending Documents */}
-        <section className="lg:col-span-5 xl:col-span-4 rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-5 flex flex-col gap-5">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[13px] font-medium text-[var(--pw-ink-secondary)]">
-                Today&apos;s follow-ups
-              </p>
-              <Link
-                href="/tasks?filter=followups"
-                className="text-[12px] font-semibold text-[var(--pw-ink)] hover:text-[var(--pw-orange)] transition-colors"
-              >
-                View all
-              </Link>
-            </div>
-            <div className="mt-2 flex items-baseline gap-3">
-              <span className="text-[36px] font-bold tracking-tight text-[var(--pw-ink)] tabular-nums leading-none">
-                {loading ? "—" : scopedTasks.length}
-              </span>
-              <span className="text-[12px] text-[var(--pw-ink-secondary)] tabular-nums">
-                {overdueTasks.length} overdue · {dueTodayCount} due today
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5 mt-4">
-              <PwButton
-                type="button"
-                variant="primary"
-                size="md"
-                onClick={() => setNewLeadOpen(true)}
-                className="w-full"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>New lead</span>
-              </PwButton>
-              <PwButton
-                type="button"
-                variant="secondary"
-                size="md"
-                onClick={() => setApptModalOpen(true)}
-                className="w-full"
-              >
-                <Calendar className="h-4 w-4" aria-hidden="true" />
-                <span>Book appointment</span>
-              </PwButton>
-            </div>
-          </div>
-
-          {/* Overdue tasks sub-list */}
-          <div className="pt-4 border-t border-[var(--pw-border)] space-y-2.5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[13px] font-semibold text-[var(--pw-ink)]">
-                Overdue tasks ({overdueTasks.length})
-              </h2>
-              <Link
-                href="/tasks"
-                className="text-[12px] font-medium text-[var(--pw-ink-secondary)] hover:text-[var(--pw-ink)]"
-              >
-                All tasks
-              </Link>
-            </div>
-            {loading ? (
-              <div className="text-[12px] text-[var(--pw-ink-secondary)] py-2">Loading tasks...</div>
-            ) : overdueTasks.length === 0 ? (
-              <div className="rounded-[14px] border border-dashed border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] px-3.5 py-3 flex items-center gap-2.5 text-[12px] text-[var(--pw-ink-secondary)]">
-                <CheckCircle2 className="h-4 w-4 text-[var(--pw-success)] shrink-0" aria-hidden="true" />
-                <span>No overdue tasks right now.</span>
+      {/* TOP BENTO ROW — Varied Visual Weights, No Identical Boxes */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+        {/* 1. MOLTEN ORANGE HERO CARD: New Enquiries + Trend Line + Primary Quick Actions */}
+        <LiquidCard
+          variant="hero"
+          className="xl:col-span-4 p-6 flex flex-col justify-between gap-5"
+        >
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="h-9 w-9 rounded-[9999px] bg-[rgba(20,13,10,0.14)] border border-[rgba(20,13,10,0.22)] flex items-center justify-center shrink-0">
+                  <Inbox className="h-4 w-4 text-[#140D0A]" aria-hidden="true" />
+                </span>
+                <span className="text-[13.5px] font-semibold text-[#140D0A]">
+                  New enquiries
+                </span>
               </div>
-            ) : (
-              <ul className="space-y-2">
-                {overdueTasks.slice(0, 3).map((t) => (
-                  <li
-                    key={t.id}
-                    className="flex items-center justify-between gap-2.5 rounded-[14px] border border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] px-3 py-2"
-                  >
-                    <Link href={t.href} className="min-w-0 flex-1">
-                      <p className="text-[13px] font-medium text-[var(--pw-ink)] truncate">
-                        {t.title}
-                      </p>
-                      <p className="text-[11px] text-[var(--pw-danger)] truncate tabular-nums">
-                        {t.entityName} · Due {formatIstDate(t.dueDate)}
-                      </p>
-                    </Link>
-                    <PwButton
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      loading={busyKey === `task:${t.id}`}
-                      onClick={() => handleCompleteTask(t.id)}
-                    >
-                      Done
-                    </PwButton>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          {/* Pending documents sub-list */}
-          <div className="pt-4 border-t border-[var(--pw-border)] space-y-2.5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[13px] font-semibold text-[var(--pw-ink)]">
-                Pending documents ({scopedDocs.length})
-              </h2>
               <Link
-                href="/students?tab=pending-documents"
-                className="text-[12px] font-medium text-[var(--pw-ink-secondary)] hover:text-[var(--pw-ink)]"
+                href="/leads"
+                className="rounded-[9999px] bg-[rgba(20,13,10,0.14)] hover:bg-[rgba(20,13,10,0.22)] border border-[rgba(20,13,10,0.18)] px-3 py-1 text-[11.5px] font-semibold text-[#140D0A] tabular-nums transition-colors"
               >
-                All docs
+                {scopedLeads.length} total leads
               </Link>
             </div>
-            {loading ? (
-              <div className="text-[12px] text-[var(--pw-ink-secondary)] py-2">Loading documents...</div>
-            ) : scopedDocs.length === 0 ? (
-              <div className="rounded-[14px] border border-dashed border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] px-3.5 py-3 flex items-center gap-2.5 text-[12px] text-[var(--pw-ink-secondary)]">
-                <FileWarning className="h-4 w-4 text-[var(--pw-ink-muted)] shrink-0" aria-hidden="true" />
-                <span>All student documents are clear.</span>
-              </div>
-            ) : (
-              <ul className="space-y-2">
-                {scopedDocs.slice(0, 3).map((d) => (
-                  <li
-                    key={d.id}
-                    className="flex items-center justify-between gap-2.5 rounded-[14px] border border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] px-3 py-2"
-                  >
-                    <Link href={d.href} className="min-w-0 flex-1">
-                      <p className="text-[13px] font-medium text-[var(--pw-ink)] truncate">
-                        {d.title}
-                      </p>
-                      <p className="text-[11px] text-[var(--pw-ink-secondary)] truncate">
-                        {d.studentName} · {d.statusLabel}
-                      </p>
-                    </Link>
-                    {d.statusDb === "under_review" ? (
-                      <PwButton
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        loading={busyKey === `doc:${d.id}`}
-                        onClick={() => handleApproveDoc(d)}
-                      >
-                        Approve
-                      </PwButton>
-                    ) : (
-                      <Link
-                        href={d.href}
-                        className="text-[12px] font-semibold text-[var(--pw-ink)] hover:text-[var(--pw-orange)] px-2 py-1"
-                      >
-                        Open
-                      </Link>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </section>
 
-        {/* MIDDLE: 4 Stat Cards */}
-        <section className="lg:col-span-7 xl:col-span-4 grid grid-cols-1 sm:grid-cols-2 gap-4 content-start">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <div className="text-[48px] sm:text-[52px] font-bold tracking-[-0.03em] leading-none text-[#140D0A] tabular-nums">
+                  {loading ? "—" : newEnquiriesCount}
+                </div>
+                <p className="text-[12.5px] font-medium text-[#140D0A]/80 mt-2">
+                  Uncontacted prospects awaiting first call
+                </p>
+              </div>
+
+              {sparklineGeometry.hasValues && (
+                <div className="shrink-0 text-right">
+                  <svg
+                    width="126"
+                    height="42"
+                    viewBox="0 0 220 42"
+                    className="overflow-visible"
+                    aria-label="6-month enquiries trend"
+                  >
+                    <polygon
+                      points={sparklineGeometry.area}
+                      fill="rgba(20, 13, 10, 0.14)"
+                    />
+                    <polyline
+                      fill="none"
+                      stroke="#140D0A"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      points={sparklineGeometry.line}
+                    />
+                  </svg>
+                  <p className="text-[10.5px] font-semibold text-[#140D0A]/75 mt-1">
+                    6-mo inflow
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Real uncontacted share progress bar */}
+            <div className="space-y-1.5 pt-1">
+              <div className="flex items-center justify-between text-[11.5px] font-semibold text-[#140D0A]/85 tabular-nums">
+                <span>Uncontacted share of leads</span>
+                <span>{loading ? "—" : `${uncontactedLeadShare}%`}</span>
+              </div>
+              <div className="h-1.5 rounded-[9999px] bg-[rgba(20,13,10,0.18)] overflow-hidden">
+                <div
+                  className="h-full rounded-[9999px] bg-[#140D0A] transition-all duration-300"
+                  style={{ width: `${uncontactedLeadShare}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => setNewLeadOpen(true)}
+              className="h-10 rounded-[9999px] bg-[#140D0A] hover:bg-[#1E130D] hover:-translate-y-[1px] text-[#FBF3EA] border border-[rgba(246,215,176,0.34)] px-4 text-[13px] font-semibold inline-flex items-center justify-center gap-2 shadow-[inset_0_1px_0_rgba(246,215,176,0.42),0_12px_24px_-6px_rgba(14,7,4,0.82)] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#140D0A]"
+            >
+              <Plus className="h-4 w-4 text-[#F4A261]" aria-hidden="true" />
+              <span>New lead</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setApptModalOpen(true)}
+              className="h-10 rounded-[9999px] bg-[rgba(20,13,10,0.22)] hover:bg-[rgba(20,13,10,0.34)] hover:-translate-y-[1px] text-[#140D0A] border border-[rgba(20,13,10,0.34)] px-3 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 shadow-[inset_0_1px_0_rgba(251,243,234,0.52),0_8px_16px_-6px_rgba(14,7,4,0.45)] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#140D0A]"
+            >
+              <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">Book session</span>
+            </button>
+          </div>
+        </LiquidCard>
+
+        {/* 2. QUIETER LIQUID GLASS METRICS COLUMN: Asymmetric 2 Compact + 1 Wide Copper Anchor */}
+        <div className="xl:col-span-3 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-5">
           {loading ? (
             <>
-              <PwStatCardSkeleton />
-              <PwStatCardSkeleton />
-              <PwStatCardSkeleton />
-              <PwStatCardSkeleton />
+              <div className="pw-liquid-card p-5 h-[108px] animate-pulse" />
+              <div className="pw-liquid-card p-5 h-[108px] animate-pulse" />
+              <div className="pw-liquid-card sm:col-span-2 xl:col-span-1 p-5 h-[116px] animate-pulse" />
             </>
           ) : (
             <>
-              <PwStatCard
-                variant="orange"
-                title="New enquiries"
-                value={newEnquiriesCount}
-                subtitle="Uncontacted leads"
-                icon={Inbox}
-              />
-              <PwStatCard
-                title="Active students"
-                value={activeStudentsCount}
-                subtitle="Active & in-progress"
-                icon={GraduationCap}
-              />
-              <PwStatCard
-                title="Open applications"
-                value={openApplicationsCount}
-                subtitle="In university pipeline"
-                icon={FileText}
-              />
-              <PwStatCard
-                title="Payments due"
-                value={`₹${paymentsDueTotal.toLocaleString("en-IN")}`}
-                subtitle={`${scopedPayments.length} unpaid invoice${scopedPayments.length === 1 ? "" : "s"}`}
-                icon={CreditCard}
-              />
+              <LiquidCard variant="glass" className="p-5 flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-2">
+                  <Link
+                    href="/students"
+                    className="text-[12.5px] font-medium text-[#C9B5A6] hover:text-[#FBF3EA] transition-colors"
+                  >
+                    Active students
+                  </Link>
+                  <GraduationCap className="h-4 w-4 text-[#F6D7B0]" aria-hidden="true" />
+                </div>
+                <div className="mt-2 flex items-baseline justify-between gap-2">
+                  <span className="text-[30px] font-bold tracking-tight text-[#FBF3EA] tabular-nums leading-none">
+                    {activeStudentsCount}
+                  </span>
+                  <span className="text-[11.5px] text-[#C9B5A6] tabular-nums">
+                    of {totalStudentsCount} total ({activeStudentsPct}%)
+                  </span>
+                </div>
+                <div className="mt-3 h-1.5 rounded-[9999px] bg-[rgba(246,215,176,0.12)] overflow-hidden">
+                  <div
+                    className="h-full rounded-[9999px] bg-[#F4A261]"
+                    style={{ width: `${activeStudentsPct}%` }}
+                  />
+                </div>
+              </LiquidCard>
+
+              <LiquidCard variant="glass" className="p-5 flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-2">
+                  <Link
+                    href="/applications"
+                    className="text-[12.5px] font-medium text-[#C9B5A6] hover:text-[#FBF3EA] transition-colors"
+                  >
+                    Open applications
+                  </Link>
+                  <FileText className="h-4 w-4 text-[#F4A261]" aria-hidden="true" />
+                </div>
+                <div className="mt-2 flex items-baseline justify-between gap-2">
+                  <span className="text-[30px] font-bold tracking-tight text-[#FBF3EA] tabular-nums leading-none">
+                    {openApplicationsCount}
+                  </span>
+                  <span className="text-[11.5px] text-[#C9B5A6] tabular-nums">
+                    of {totalAppsCount} apps ({openAppsPct}%)
+                  </span>
+                </div>
+                <div className="mt-3 h-1.5 rounded-[9999px] bg-[rgba(246,215,176,0.12)] overflow-hidden">
+                  <div
+                    className="h-full rounded-[9999px] bg-[#E8742C]"
+                    style={{ width: `${openAppsPct}%` }}
+                  />
+                </div>
+              </LiquidCard>
+
+              <LiquidCard
+                variant="glass"
+                className="sm:col-span-2 xl:col-span-1 p-5 flex flex-col justify-between"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <Link
+                    href="/payments"
+                    className="text-[12.5px] font-medium text-[#C9B5A6] hover:text-[#FBF3EA] transition-colors"
+                  >
+                    Payments due
+                  </Link>
+                  <CreditCard className="h-4 w-4 text-[#E8742C]" aria-hidden="true" />
+                </div>
+                <div className="mt-2 flex items-baseline justify-between gap-2">
+                  <span className="text-[28px] font-bold tracking-tight text-[#F6D7B0] tabular-nums leading-none">
+                    ₹{paymentsDueTotal.toLocaleString("en-IN")}
+                  </span>
+                  <span className="text-[11.5px] text-[#C9B5A6] tabular-nums">
+                    {scopedPayments.length} unpaid invoice{scopedPayments.length === 1 ? "" : "s"}
+                  </span>
+                </div>
+                <div className="mt-3 space-y-1">
+                  <div className="h-1.5 rounded-[9999px] bg-[rgba(246,215,176,0.12)] overflow-hidden">
+                    <div
+                      className="h-full rounded-[9999px] bg-[linear-gradient(90deg,#C2531C_0%,#F6D7B0_100%)]"
+                      style={{ width: `${unpaidSettlementPct}%` }}
+                    />
+                  </div>
+                  <p className="text-[11px] text-[#C9B5A6] tabular-nums">
+                    {unpaidSettlementPct}% settled on open invoices
+                  </p>
+                </div>
+              </LiquidCard>
             </>
           )}
-        </section>
+        </div>
 
-        {/* RIGHT: Monthly Enquiries & Enrolments Chart */}
-        <section className="lg:col-span-12 xl:col-span-4 rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-5 flex flex-col justify-between">
-          <div className="flex items-start justify-between gap-2 mb-3">
+        {/* 3. LIQUID GRADIENT BAR CHART: Enquiries & Enrolments */}
+        <LiquidCard variant="glass" className="xl:col-span-5 p-6 flex flex-col justify-between">
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
             <div>
-              <h2 className="text-[16px] font-semibold text-[var(--pw-ink)]">
+              <h2 className="text-[17px] font-semibold text-[#FBF3EA] tracking-tight">
                 Enquiries &amp; enrolments
               </h2>
-              <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-0.5">
-                Last 6 months from leads &amp; students
+              <p className="text-[12px] text-[#C9B5A6] mt-0.5">
+                Last 6 months from live leads &amp; student records
               </p>
             </div>
-            <div className="flex items-center gap-3 text-[11px] font-medium text-[var(--pw-ink-secondary)] shrink-0">
+            <div className="flex items-center gap-3.5 text-[11.5px] font-medium text-[#C9B5A6] shrink-0">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[var(--pw-orange)]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#E8742C]" />
                 Enquiries
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[var(--pw-ink)]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#F6D7B0]" />
                 Students
               </span>
             </div>
           </div>
 
           {!mounted || loading ? (
-            <div className="h-[240px] w-full rounded-[14px] bg-[var(--pw-surface-subtle)] animate-pulse" />
+            <div className="h-[248px] w-full rounded-[20px] bg-[rgba(246,215,176,0.06)] animate-pulse" />
           ) : !hasMonthlyChartData ? (
-            <PwEmptyState
-              icon={BarChart3}
-              title="No monthly trend data yet"
-              description="Enquiry and student creation counts over the last 6 months will render here."
-              className="border-0 shadow-none py-10"
+            <LiquidCompactEmpty
+              kind="chart"
+              sentence="No enquiry or student activity recorded over the last 6 months yet."
+              actionLabel="Add lead"
+              onAction={() => setNewLeadOpen(true)}
             />
           ) : (
-            <div className="h-[240px] w-full pt-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={monthlySeries} margin={{ top: 8, right: 6, left: -22, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E6E4DD" />
-                  <XAxis
-                    dataKey="month"
-                    stroke="#5C5950"
-                    fontSize={12}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <YAxis
-                    stroke="#5C5950"
-                    fontSize={12}
-                    tickLine={false}
-                    axisLine={false}
-                    allowDecimals={false}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "#FFFFFF",
-                      border: "1px solid #E6E4DD",
-                      borderRadius: "14px",
-                      color: "#1C1B17",
-                      fontSize: "12px",
-                    }}
-                  />
-                  <Bar
-                    dataKey="enquiries"
-                    name="Enquiries"
-                    fill="#F05A28"
-                    radius={[6, 6, 0, 0]}
-                    barSize={16}
-                  />
-                  <Bar
-                    dataKey="enrolments"
-                    name="Students"
-                    fill="#1C1B17"
-                    radius={[6, 6, 0, 0]}
-                    barSize={16}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            <TodayEnquiriesChart data={monthlySeries} />
           )}
-        </section>
+        </LiquidCard>
       </div>
 
-      {/* BOTTOM BENTO ROW */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* BOTTOM LEFT: Applications by Stage + Today's Appointments */}
-        <div className="lg:col-span-5 space-y-5">
+      {/* SECOND BENTO ROW */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* LEFT COLUMN: Follow-ups & Tasks, Pending Docs, Stage Breakdown, Appointments */}
+        <div className="lg:col-span-5 space-y-6">
+          {/* Today's follow-ups + Overdue tasks + Pending documents */}
+          <LiquidCard variant="glass" className="p-6 space-y-5">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[13px] font-medium text-[#C9B5A6]">
+                  Today&apos;s follow-ups &amp; due tasks
+                </p>
+                <Link
+                  href="/tasks?filter=followups"
+                  className="text-[12px] font-semibold text-[#F4A261] hover:text-[#F6D7B0] transition-colors"
+                >
+                  View all
+                </Link>
+              </div>
+              <div className="mt-2 flex items-baseline gap-3">
+                <span className="text-[36px] font-bold tracking-tight text-[#FBF3EA] tabular-nums leading-none">
+                  {loading ? "—" : scopedTasks.length}
+                </span>
+                <span className="text-[12.5px] text-[#C9B5A6] tabular-nums">
+                  {overdueTasks.length} overdue · {dueTodayCount} due today
+                </span>
+              </div>
+              {!loading && scopedTasks.length > 0 && (
+                <div className="mt-3 h-1.5 rounded-[9999px] bg-[rgba(246,215,176,0.12)] overflow-hidden">
+                  <div
+                    className="h-full rounded-[9999px] bg-[#C2531C]"
+                    style={{ width: `${followUpOverduePct}%` }}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Overdue tasks sub-list */}
+            <div className="pt-4 border-t border-[rgba(246,215,176,0.12)] space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[13px] font-semibold text-[#FBF3EA]">
+                  Overdue tasks ({overdueTasks.length})
+                </h2>
+                <Link
+                  href="/tasks"
+                  className="text-[12px] font-medium text-[#C9B5A6] hover:text-[#FBF3EA]"
+                >
+                  All tasks
+                </Link>
+              </div>
+              {loading ? (
+                <div className="text-[12px] text-[#C9B5A6] py-2">Loading tasks...</div>
+              ) : overdueTasks.length === 0 ? (
+                <LiquidCompactEmpty
+                  kind="tasks"
+                  sentence="No overdue tasks waiting for follow-up."
+                  actionLabel="Open tasks"
+                  actionHref="/tasks"
+                />
+              ) : (
+                <ul className="space-y-2">
+                  {overdueTasks.slice(0, 3).map((t) => (
+                    <li
+                      key={t.id}
+                      className="flex items-center justify-between gap-2.5 rounded-[18px] border border-[rgba(246,215,176,0.16)] bg-[rgba(14,8,5,0.68)] shadow-[inset_0_2px_8px_rgba(10,5,3,0.78)] px-3.5 py-2.5"
+                    >
+                      <Link href={t.href} className="min-w-0 flex-1">
+                        <p className="text-[13px] font-medium text-[#FBF3EA] truncate">
+                          {t.title}
+                        </p>
+                        <p className="text-[11.5px] text-[#F4A261] truncate tabular-nums">
+                          {t.entityName} · Due {formatIstDate(t.dueDate)}
+                        </p>
+                      </Link>
+                      <PwButton
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        loading={busyKey === `task:${t.id}`}
+                        onClick={() => handleCompleteTask(t.id)}
+                      >
+                        Done
+                      </PwButton>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {/* Pending documents sub-list */}
+            <div className="pt-4 border-t border-[rgba(246,215,176,0.12)] space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[13px] font-semibold text-[#FBF3EA]">
+                  Pending documents ({scopedDocs.length})
+                </h2>
+                <Link
+                  href="/students?tab=pending-documents"
+                  className="text-[12px] font-medium text-[#C9B5A6] hover:text-[#FBF3EA]"
+                >
+                  All docs
+                </Link>
+              </div>
+              {loading ? (
+                <div className="text-[12px] text-[#C9B5A6] py-2">Loading documents...</div>
+              ) : scopedDocs.length === 0 ? (
+                <LiquidCompactEmpty
+                  kind="docs"
+                  sentence="Every student document in review is up to date."
+                  actionLabel="Documents"
+                  actionHref="/documents"
+                />
+              ) : (
+                <ul className="space-y-2">
+                  {scopedDocs.slice(0, 3).map((d) => (
+                    <li
+                      key={d.id}
+                      className="flex items-center justify-between gap-2.5 rounded-[18px] border border-[rgba(246,215,176,0.16)] bg-[rgba(14,8,5,0.68)] shadow-[inset_0_2px_8px_rgba(10,5,3,0.78)] px-3.5 py-2.5"
+                    >
+                      <Link href={d.href} className="min-w-0 flex-1">
+                        <p className="text-[13px] font-medium text-[#FBF3EA] truncate">
+                          {d.title}
+                        </p>
+                        <p className="text-[11.5px] text-[#C9B5A6] truncate">
+                          {d.studentName} · {d.statusLabel}
+                        </p>
+                      </Link>
+                      {d.statusDb === "under_review" ? (
+                        <PwButton
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          loading={busyKey === `doc:${d.id}`}
+                          onClick={() => handleApproveDoc(d)}
+                        >
+                          Approve
+                        </PwButton>
+                      ) : (
+                        <Link
+                          href={d.href}
+                          className="text-[12px] font-semibold text-[#F4A261] hover:text-[#F6D7B0] px-2 py-1"
+                        >
+                          Open
+                        </Link>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </LiquidCard>
+
           {/* Applications by stage */}
-          <section className="rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-5 space-y-4">
+          <LiquidCard variant="glass" className="p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-[16px] font-semibold text-[var(--pw-ink)]">
+                <h2 className="text-[16px] font-semibold text-[#FBF3EA]">
                   Applications by stage
                 </h2>
-                <p className="text-[12px] text-[var(--pw-ink-secondary)]">
+                <p className="text-[12px] text-[#C9B5A6]">
                   {scopedApps.length} total application{scopedApps.length === 1 ? "" : "s"}
                 </p>
               </div>
               <Link
                 href="/applications"
-                className="text-[12px] font-semibold text-[var(--pw-ink)] hover:text-[var(--pw-orange)]"
+                className="text-[12px] font-semibold text-[#F4A261] hover:text-[#F6D7B0]"
               >
                 Open pipeline
               </Link>
@@ -1152,28 +1386,28 @@ export function DashboardClientView() {
 
             {loading ? (
               <div className="space-y-3 py-2">
-                <div className="h-3 rounded-full bg-[var(--pw-surface-muted)] animate-pulse" />
-                <div className="h-3 rounded-full bg-[var(--pw-surface-muted)] animate-pulse" />
-                <div className="h-3 rounded-full bg-[var(--pw-surface-muted)] animate-pulse" />
+                <div className="h-3 rounded-full bg-[rgba(246,215,176,0.12)] animate-pulse" />
+                <div className="h-3 rounded-full bg-[rgba(246,215,176,0.12)] animate-pulse" />
+                <div className="h-3 rounded-full bg-[rgba(246,215,176,0.12)] animate-pulse" />
               </div>
             ) : scopedApps.length === 0 ? (
-              <PwEmptyState
-                icon={FileText}
-                title="No applications yet"
-                description="University applications grouped by stage will appear here once created."
-                className="border-0 shadow-none py-8"
+              <LiquidCompactEmpty
+                kind="apps"
+                sentence="Applications grouped by stage will show here once created."
+                actionLabel="Applications"
+                actionHref="/applications"
               />
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 {stageBreakdown.map((st) => (
                   <div key={st.key} className="space-y-1.5">
                     <div className="flex items-center justify-between text-[13px]">
-                      <span className="font-medium text-[var(--pw-ink)]">{st.label}</span>
-                      <span className="text-[var(--pw-ink-secondary)] tabular-nums">
-                        <strong className="text-[var(--pw-ink)]">{st.count}</strong> ({st.pct}%)
+                      <span className="font-medium text-[#FBF3EA]">{st.label}</span>
+                      <span className="text-[#C9B5A6] tabular-nums">
+                        <strong className="text-[#FBF3EA]">{st.count}</strong> ({st.pct}%)
                       </span>
                     </div>
-                    <div className="h-2 rounded-[9999px] bg-[var(--pw-surface-muted)] overflow-hidden">
+                    <div className="h-2 rounded-[9999px] bg-[rgba(246,215,176,0.12)] overflow-hidden">
                       <div
                         className={`h-full rounded-[9999px] ${st.color}`}
                         style={{ width: `${st.pct}%` }}
@@ -1183,55 +1417,55 @@ export function DashboardClientView() {
                 ))}
               </div>
             )}
-          </section>
+          </LiquidCard>
 
           {/* Today's appointments */}
-          <section className="rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-5 space-y-4">
+          <LiquidCard variant="glass" className="p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-[16px] font-semibold text-[var(--pw-ink)]">
+                <h2 className="text-[16px] font-semibold text-[#FBF3EA]">
                   Today&apos;s appointments ({scopedAppointments.length})
                 </h2>
-                <p className="text-[12px] text-[var(--pw-ink-secondary)]">
+                <p className="text-[12px] text-[#C9B5A6]">
                   Counselling sessions scheduled for today
                 </p>
               </div>
               <Link
                 href="/appointments"
-                className="text-[12px] font-semibold text-[var(--pw-ink)] hover:text-[var(--pw-orange)]"
+                className="text-[12px] font-semibold text-[#F4A261] hover:text-[#F6D7B0]"
               >
                 Calendar
               </Link>
             </div>
 
             {loading ? (
-              <div className="text-[12px] text-[var(--pw-ink-secondary)] py-3">
+              <div className="text-[12px] text-[#C9B5A6] py-3">
                 Loading appointments...
               </div>
             ) : scopedAppointments.length === 0 ? (
-              <PwEmptyState
-                icon={Calendar}
-                title="No appointments today"
-                description="Book a student or parent counselling session from the top left."
-                className="border-0 shadow-none py-8"
+              <LiquidCompactEmpty
+                kind="appointments"
+                sentence="No counselling sessions scheduled for today yet."
+                actionLabel="Book session"
+                onAction={() => setApptModalOpen(true)}
               />
             ) : (
               <ul className="space-y-2.5">
                 {scopedAppointments.map((apt) => (
                   <li
                     key={apt.id}
-                    className="flex items-center justify-between gap-3 rounded-[14px] border border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] px-3.5 py-2.5"
+                    className="flex items-center justify-between gap-3 rounded-[18px] border border-[rgba(246,215,176,0.16)] bg-[rgba(14,8,5,0.68)] shadow-[inset_0_2px_8px_rgba(10,5,3,0.78)] px-4 py-3"
                   >
                     <Link href={apt.href} className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-[13px] font-bold text-[var(--pw-ink)] tabular-nums shrink-0">
+                        <span className="text-[13px] font-bold text-[#F4A261] tabular-nums shrink-0">
                           {apt.timeLabel}
                         </span>
-                        <span className="text-[13px] font-semibold text-[var(--pw-ink)] truncate">
+                        <span className="text-[13px] font-semibold text-[#FBF3EA] truncate">
                           {apt.studentName}
                         </span>
                       </div>
-                      <p className="text-[12px] text-[var(--pw-ink-secondary)] truncate mt-0.5">
+                      <p className="text-[12px] text-[#C9B5A6] truncate mt-0.5">
                         {apt.counsellorName} · {apt.mode}
                       </p>
                     </Link>
@@ -1253,77 +1487,84 @@ export function DashboardClientView() {
                 ))}
               </ul>
             )}
-          </section>
+          </LiquidCard>
         </div>
 
-        {/* BOTTOM RIGHT: Recent Leads Table */}
+        {/* RIGHT COLUMN: Opaque Readable Glass Table for Recent Leads */}
         <div className="lg:col-span-7">
-          {loading ? (
-            <div className="rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)]">
+          <LiquidCard variant="opaque" className="p-0">
+            {loading ? (
               <PwTableSkeleton rows={6} columns={4} />
-            </div>
-          ) : (
-            <PwDataTable
-              title="Recent leads"
-              subtitle="Click any lead row to open their full profile"
-              columns={recentLeadColumns}
-              data={filteredRecentLeads}
-              getRowId={(r) => r.id}
-              error={errorMsg}
-              onRetry={loadTodayData}
-              pageSize={6}
-              onRowClick={(r) => router.push(`/leads/${r.id}`)}
-              emptyTitle="No leads match your filters"
-              emptyDescription="Clear search filters or add a new lead using the button above."
-              emptyActionLabel={leadSearch || leadStatusFilter !== "ALL" ? "Reset filters" : "New lead"}
-              onEmptyAction={() => {
-                if (leadSearch || leadStatusFilter !== "ALL") {
-                  setLeadSearch("")
-                  setLeadStatusFilter("ALL")
-                } else {
-                  setNewLeadOpen(true)
+            ) : (
+              <PwDataTable
+                title="Recent leads"
+                subtitle="Click any lead row to open their full profile"
+                columns={recentLeadColumns}
+                data={filteredRecentLeads}
+                getRowId={(r) => r.id}
+                error={errorMsg}
+                onRetry={loadTodayData}
+                pageSize={6}
+                onRowClick={(r) => router.push(`/leads/${r.id}`)}
+                className="border-0 bg-transparent shadow-none rounded-none"
+                emptyTitle="No leads match your filters"
+                emptyDescription="Clear search filters or add a new lead to get started."
+                emptyActionLabel={
+                  leadSearch || leadStatusFilter !== "ALL" ? "Reset filters" : "New lead"
                 }
-              }}
-              toolbar={
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="w-44 sm:w-52">
-                    <PwInput
-                      value={leadSearch}
-                      onChange={(e) => setLeadSearch(e.target.value)}
-                      placeholder="Search leads..."
-                      aria-label="Search recent leads"
-                      leftIcon={<Search className="h-4 w-4" />}
-                    />
+                onEmptyAction={() => {
+                  if (leadSearch || leadStatusFilter !== "ALL") {
+                    setLeadSearch("")
+                    setLeadStatusFilter("ALL")
+                  } else {
+                    setNewLeadOpen(true)
+                  }
+                }}
+                toolbar={
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="w-44 sm:w-52">
+                      <PwInput
+                        value={leadSearch}
+                        onChange={(e) => setLeadSearch(e.target.value)}
+                        placeholder="Search leads..."
+                        aria-label="Search recent leads"
+                        leftIcon={<Search className="h-4 w-4" />}
+                      />
+                    </div>
+                    <div className="w-40">
+                      <PwSelect
+                        aria-label="Filter recent leads by status"
+                        value={leadStatusFilter}
+                        onChange={(e) => setLeadStatusFilter(e.target.value)}
+                      >
+                        <option value="ALL">All statuses</option>
+                        {availableLeadStatuses.map((st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        ))}
+                      </PwSelect>
+                    </div>
                   </div>
-                  <div className="w-40">
-                    <PwSelect
-                      aria-label="Filter recent leads by status"
-                      value={leadStatusFilter}
-                      onChange={(e) => setLeadStatusFilter(e.target.value)}
-                    >
-                      <option value="ALL">All statuses</option>
-                      {availableLeadStatuses.map((st) => (
-                        <option key={st} value={st}>
-                          {st}
-                        </option>
-                      ))}
-                    </PwSelect>
-                  </div>
-                </div>
-              }
-            />
-          )}
+                }
+              />
+            )}
+          </LiquidCard>
         </div>
       </div>
 
-      {/* Book Appointment Modal */}
-      <AppointmentFormModal
-        open={apptModalOpen}
-        onOpenChange={setApptModalOpen}
-        onCreated={() => {
-          loadTodayData()
-        }}
-      />
+      {/* Book Appointment Modal (lazy loaded on demand) */}
+      {apptModalOpen && (
+        <AppointmentFormModal
+          open={apptModalOpen}
+          onOpenChange={setApptModalOpen}
+          onCreated={() => {
+            invalidateCachePrefix("today:")
+            invalidateCachePrefix("appointments:")
+            loadTodayData()
+          }}
+        />
+      )}
 
       {/* New Lead Modal */}
       <PwModal

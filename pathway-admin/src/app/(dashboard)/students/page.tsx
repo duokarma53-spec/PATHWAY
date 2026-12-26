@@ -1,17 +1,16 @@
+import * as React from "react"
 import { StudentsClientView } from "./students-client"
+import { RouteLoadingSkeleton } from "@/components/layout/route-skeleton"
 
 export const metadata = {
   title: "Students | Pathway CRM",
   description: "Manage converted students, application statuses, documents and visa progression.",
 }
 
-export default async function StudentsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ tab?: string }>
-}) {
-  const params = await searchParams
-  const initialTab =
-    params?.tab === "pending-documents" ? "pending-documents" : "students"
-  return <StudentsClientView initialTab={initialTab} />
+export default function StudentsPage() {
+  return (
+    <React.Suspense fallback={<RouteLoadingSkeleton columns={6} rows={10} />}>
+      <StudentsClientView />
+    </React.Suspense>
+  )
 }

@@ -1,0 +1,408 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   PATHWAY CRM — WARM AMBER & COPPER LIQUID GLASS THEME
+   Shared palette tokens exclusively:
+     #140D0A (espresso canvas)
+     #1E130D (deep warm surface)
+     #C2531C (burnt orange)
+     #E8742C (tangerine primary accent)
+     #F4A261 (apricot)
+     #F6D7B0 (champagne highlight & specular edges)
+     #8C3F1D (copper)
+     #FBF3EA (primary text)
+     #C9B5A6 (secondary text)
+   ───────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  --pw-lg-bg: #140D0A;
+  --pw-lg-area: #1E130D;
+  --pw-lg-burnt: #C2531C;
+  --pw-lg-tangerine: #E8742C;
+  --pw-lg-apricot: #F4A261;
+  --pw-lg-champagne: #F6D7B0;
+  --pw-lg-copper: #8C3F1D;
+  --pw-lg-text: #FBF3EA;
+  --pw-lg-text-secondary: #C9B5A6;
+}
+
+.pw-liquid-scope {
+  color-scheme: dark;
+
+  /* Remap shared --pw-* component tokens inside liquid glass viewports */
+  --pw-bg: var(--pw-lg-bg);
+  --pw-canvas: var(--pw-lg-bg);
+  --pw-surface: rgba(30, 19, 13, 0.92);
+  --pw-surface-subtle: rgba(30, 19, 13, 0.72);
+  --pw-surface-muted: rgba(140, 63, 29, 0.22);
+  --pw-ink: var(--pw-lg-text);
+  --pw-ink-secondary: var(--pw-lg-text-secondary);
+  --pw-ink-muted: #C9B5A6;
+  --pw-border: rgba(246, 215, 176, 0.16);
+  --pw-border-strong: rgba(246, 215, 176, 0.28);
+
+  --pw-orange: var(--pw-lg-tangerine);
+  --pw-orange-hover: var(--pw-lg-apricot);
+  --pw-orange-soft: rgba(232, 116, 44, 0.18);
+  --pw-orange-subtle: rgba(232, 116, 44, 0.18);
+  --pw-orange-ink: var(--pw-lg-bg);
+  --pw-orange-text: var(--pw-lg-apricot);
+
+  /* Semantic tones mapped strictly to the warm copper/amber palette */
+  --pw-success: var(--pw-lg-apricot);
+  --pw-success-soft: rgba(244, 162, 97, 0.16);
+  --pw-success-subtle: rgba(244, 162, 97, 0.16);
+  --pw-warning: var(--pw-lg-champagne);
+  --pw-warning-soft: rgba(246, 215, 176, 0.14);
+  --pw-warning-subtle: rgba(246, 215, 176, 0.14);
+  --pw-danger: var(--pw-lg-apricot);
+  --pw-danger-hover: var(--pw-lg-tangerine);
+  --pw-danger-soft: rgba(194, 83, 28, 0.28);
+  --pw-danger-subtle: rgba(194, 83, 28, 0.28);
+  --pw-info: var(--pw-lg-champagne);
+  --pw-info-soft: rgba(246, 215, 176, 0.12);
+
+  --pw-radius-card: 28px;
+  --pw-radius-modal: 28px;
+  --pw-radius-control: 9999px;
+  --pw-shadow-card: 0 24px 48px -18px rgba(10, 5, 3, 0.72), 0 8px 22px -8px rgba(20, 13, 10, 0.62);
+  --pw-shadow-overlay: 0 28px 60px -16px rgba(10, 5, 3, 0.85), 0 10px 26px -8px rgba(20, 13, 10, 0.7);
+
+  /* Also align legacy --ds-* tokens so portaled dialogs/dropdowns stay warm espresso */
+  --ds-bg: var(--pw-lg-bg);
+  --ds-surface: var(--pw-lg-area);
+  --ds-border: rgba(246, 215, 176, 0.2);
+  --ds-text: var(--pw-lg-text);
+  --ds-text-secondary: var(--pw-lg-text-secondary);
+  --ds-accent: var(--pw-lg-tangerine);
+  --ds-accent-hover: var(--pw-lg-apricot);
+  --ds-accent-subtle: rgba(232, 116, 44, 0.18);
+  --ds-success: var(--pw-lg-apricot);
+  --ds-warning: var(--pw-lg-champagne);
+  --ds-danger: var(--pw-lg-apricot);
+
+  background-color: var(--pw-lg-bg);
+  color: var(--pw-lg-text);
+  font-family: var(--pw-font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Refractive Ambient Backdrop Shapes */
+@keyframes pwAmberFloatOne {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(28px, 18px, 0) scale(1.06); }
+}
+
+@keyframes pwAmberFloatTwo {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-26px, -22px, 0) scale(1.05); }
+}
+
+@keyframes pwAmberFloatThree {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(18px, -16px, 0) scale(0.96); }
+}
+
+.pw-ambient-orb-1 {
+  background: radial-gradient(circle at 35% 35%, rgba(244, 162, 97, 0.36) 0%, rgba(232, 116, 44, 0.22) 38%, rgba(194, 83, 28, 0.08) 65%, transparent 78%);
+  animation: pwAmberFloatOne 26s ease-in-out infinite;
+}
+
+.pw-ambient-orb-2 {
+  background: radial-gradient(circle at 50% 45%, rgba(194, 83, 28, 0.34) 0%, rgba(140, 63, 29, 0.22) 45%, rgba(30, 19, 13, 0) 76%);
+  animation: pwAmberFloatTwo 32s ease-in-out infinite;
+}
+
+.pw-ambient-orb-3 {
+  background: radial-gradient(circle at 45% 55%, rgba(246, 215, 176, 0.14) 0%, rgba(140, 63, 29, 0.24) 42%, transparent 74%);
+  animation: pwAmberFloatThree 29s ease-in-out infinite;
+}
+
+/* Liquid Glass Cards — Prominent top lens reflection, bright champagne TL bevel, deep warm lift */
+.pw-liquid-card {
+  position: relative;
+  border-radius: 28px;
+  background: linear-gradient(
+    155deg,
+    rgba(56, 33, 21, 0.56) 0%,
+    rgba(34, 21, 14, 0.52) 48%,
+    rgba(22, 14, 10, 0.72) 100%
+  );
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+  backdrop-filter: blur(28px) saturate(140%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(251, 243, 234, 0.36),
+    inset 0 -22px 34px -14px rgba(10, 5, 3, 0.88),
+    inset 0 -3px 10px rgba(20, 13, 10, 0.68),
+    0 30px 64px -16px rgba(8, 4, 2, 0.9),
+    0 12px 28px -8px rgba(14, 7, 4, 0.75);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease;
+}
+
+.pw-liquid-card-opaque {
+  position: relative;
+  border-radius: 28px;
+  background: linear-gradient(
+    155deg,
+    rgba(42, 25, 16, 0.94) 0%,
+    rgba(30, 19, 13, 0.92) 55%,
+    rgba(20, 13, 10, 0.96) 100%
+  );
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+  backdrop-filter: blur(28px) saturate(140%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(251, 243, 234, 0.32),
+    inset 0 -22px 34px -14px rgba(10, 5, 3, 0.9),
+    inset 0 -3px 10px rgba(20, 13, 10, 0.7),
+    0 32px 66px -16px rgba(8, 4, 2, 0.92),
+    0 12px 28px -8px rgba(14, 7, 4, 0.78);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease;
+}
+
+.pw-liquid-card-hero {
+  position: relative;
+  border-radius: 28px;
+  background: linear-gradient(
+    144deg,
+    #F6D7B0 0%,
+    #F4A261 24%,
+    #E8742C 66%,
+    #C2531C 100%
+  );
+  color: #140D0A;
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+  backdrop-filter: blur(28px) saturate(140%);
+  box-shadow:
+    inset 0 2px 0 rgba(251, 243, 234, 0.88),
+    inset 0 -24px 36px -12px rgba(140, 63, 29, 0.65),
+    inset 0 -3px 10px rgba(20, 13, 10, 0.32),
+    0 32px 64px -16px rgba(10, 5, 3, 0.88),
+    0 14px 30px -8px rgba(194, 83, 28, 0.42);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease;
+}
+
+/* 1px Champagne top-left bright edge bevel fading cleanly toward bottom-right */
+.pw-liquid-card::before,
+.pw-liquid-card-opaque::before,
+.pw-liquid-card-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(251, 243, 234, 0.82) 0%,
+    rgba(246, 215, 176, 0.56) 18%,
+    rgba(244, 162, 97, 0.22) 45%,
+    rgba(140, 63, 29, 0.08) 72%,
+    rgba(20, 13, 10, 0) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.pw-liquid-card-hero::before {
+  background: linear-gradient(
+    135deg,
+    rgba(251, 243, 234, 0.96) 0%,
+    rgba(246, 215, 176, 0.68) 26%,
+    rgba(194, 83, 28, 0.16) 66%,
+    rgba(20, 13, 10, 0) 100%
+  );
+}
+
+/* Curved top lens specular arc + smooth cursor sheen */
+.pw-liquid-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    radial-gradient(
+      96% 40% at 50% -8%,
+      rgba(251, 243, 234, 0.28) 0%,
+      rgba(246, 215, 176, 0.16) 34%,
+      rgba(244, 162, 97, 0.04) 56%,
+      transparent 72%
+    ),
+    radial-gradient(
+      72% 26% at 22% 2%,
+      rgba(251, 243, 234, 0.16) 0%,
+      transparent 62%
+    ),
+    radial-gradient(
+      340px circle at var(--lx, 24%) var(--ly, 16%),
+      rgba(246, 215, 176, 0.14) 0%,
+      rgba(244, 162, 97, 0.04) 44%,
+      transparent 72%
+    );
+  opacity: 0.96;
+  transition: opacity 250ms ease;
+}
+
+.pw-liquid-card-hero .pw-liquid-sheen {
+  background:
+    radial-gradient(
+      96% 42% at 50% -8%,
+      rgba(251, 243, 234, 0.52) 0%,
+      rgba(246, 215, 176, 0.2) 38%,
+      transparent 70%
+    ),
+    radial-gradient(
+      68% 24% at 22% 2%,
+      rgba(251, 243, 234, 0.26) 0%,
+      transparent 62%
+    ),
+    radial-gradient(
+      320px circle at var(--lx, 24%) var(--ly, 16%),
+      rgba(251, 243, 234, 0.28) 0%,
+      rgba(246, 215, 176, 0.08) 45%,
+      transparent 70%
+    );
+}
+
+.pw-liquid-card:hover,
+.pw-liquid-card-opaque:hover,
+.pw-liquid-card-hero:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1.5px 0 rgba(251, 243, 234, 0.44),
+    inset 0 -22px 34px -14px rgba(10, 5, 3, 0.9),
+    inset 0 -3px 10px rgba(20, 13, 10, 0.72),
+    0 36px 72px -16px rgba(8, 4, 2, 0.94),
+    0 14px 30px -8px rgba(14, 7, 4, 0.8);
+}
+
+.pw-liquid-card-hero:hover {
+  box-shadow:
+    inset 0 2px 0 rgba(251, 243, 234, 0.94),
+    inset 0 -24px 36px -12px rgba(140, 63, 29, 0.68),
+    inset 0 -3px 10px rgba(20, 13, 10, 0.34),
+    0 38px 74px -16px rgba(10, 5, 3, 0.92),
+    0 16px 34px -8px rgba(194, 83, 28, 0.48);
+}
+
+/* Raised Pill Buttons sitting noticeably above glass cards */
+.pw-liquid-scope button[data-pw-variant="primary"] {
+  background: linear-gradient(155deg, #F6D7B0 0%, #F4A261 24%, #E8742C 78%, #C2531C 100%);
+  color: #140D0A;
+  border: 1px solid rgba(251, 243, 234, 0.55);
+  box-shadow:
+    inset 0 1.5px 0 rgba(251, 243, 234, 0.78),
+    inset 0 -3px 6px rgba(140, 63, 29, 0.38),
+    0 10px 22px -6px rgba(10, 5, 3, 0.86),
+    0 3px 10px -2px rgba(232, 116, 44, 0.32);
+}
+
+.pw-liquid-scope button[data-pw-variant="primary"]:hover {
+  background: linear-gradient(155deg, #FBF3EA 0%, #F6D7B0 28%, #F4A261 80%, #E8742C 100%);
+  transform: translateY(-1px);
+}
+
+.pw-liquid-scope button[data-pw-variant="secondary"] {
+  background: linear-gradient(160deg, rgba(66, 39, 25, 0.88) 0%, rgba(34, 21, 14, 0.95) 100%);
+  color: #FBF3EA;
+  border: 1px solid rgba(246, 215, 176, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(251, 243, 234, 0.44),
+    inset 0 -3px 8px rgba(10, 5, 3, 0.65),
+    0 8px 18px -5px rgba(10, 5, 3, 0.84);
+}
+
+.pw-liquid-scope button[data-pw-variant="secondary"]:hover {
+  background: linear-gradient(160deg, rgba(84, 49, 30, 0.92) 0%, rgba(44, 26, 17, 0.96) 100%);
+  border-color: rgba(246, 215, 176, 0.56);
+  transform: translateY(-1px);
+}
+
+/* Liquid Shell Primitives (Topbar & Rail) */
+.pw-liquid-scope .pw-liquid-shell-pill {
+  position: relative;
+  background: linear-gradient(
+    152deg,
+    rgba(48, 28, 18, 0.82) 0%,
+    rgba(28, 17, 12, 0.78) 100%
+  );
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+  backdrop-filter: blur(28px) saturate(140%);
+  border: 1px solid rgba(246, 215, 176, 0.3);
+  box-shadow:
+    inset 0 1.5px 0 rgba(251, 243, 234, 0.36),
+    inset 0 -12px 20px -10px rgba(10, 5, 3, 0.82),
+    0 22px 44px -14px rgba(8, 4, 2, 0.86);
+}
+
+.pw-liquid-scope select option {
+  background-color: #1E130D;
+  color: #FBF3EA;
+}
+
+.pw-liquid-scope input,
+.pw-liquid-scope select,
+.pw-liquid-scope textarea {
+  background-color: rgba(30, 19, 13, 0.94);
+  color: var(--pw-lg-text);
+  border-color: rgba(246, 215, 176, 0.2);
+}
+
+.pw-liquid-scope input::placeholder,
+.pw-liquid-scope textarea::placeholder {
+  color: var(--pw-lg-text-secondary);
+  opacity: 0.72;
+}
+
+/* Keep modals & dropdown menus dark espresso & crisp */
+.pw-liquid-scope [role="menu"],
+.pw-liquid-scope [role="dialog"] {
+  background-color: #1E130D;
+  color: var(--pw-lg-text);
+  border-color: rgba(246, 215, 176, 0.24);
+}
+
+.pw-liquid-sliding-indicator {
+  transition-property: transform, opacity;
+  transition-duration: 280ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+/* Solid fallback when backdrop-filter is unsupported */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .pw-liquid-card,
+  .pw-liquid-card-opaque,
+  .pw-liquid-scope .pw-liquid-shell-pill {
+    background: #1E130D;
+  }
+
+  .pw-liquid-card-hero {
+    background: #E8742C;
+  }
+}
+
+/* Respect reduced motion strictly */
+@media (prefers-reduced-motion: reduce) {
+  .pw-ambient-orb-1,
+  .pw-ambient-orb-2,
+  .pw-ambient-orb-3 {
+    animation: none !important;
+  }
+
+  .pw-liquid-card,
+  .pw-liquid-card-opaque,
+  .pw-liquid-card-hero,
+  .pw-liquid-sliding-indicator {
+    transition: none !important;
+  }
+
+  .pw-liquid-card:hover,
+  .pw-liquid-card-opaque:hover,
+  .pw-liquid-card-hero:hover,
+  .pw-liquid-scope button[data-pw-variant="primary"]:hover,
+  .pw-liquid-scope button[data-pw-variant="secondary"]:hover {
+    transform: none !important;
+  }
+}

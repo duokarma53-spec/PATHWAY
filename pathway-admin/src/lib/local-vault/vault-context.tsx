@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { createClient } from "@/lib/supabase/client";
+import { getCachedAuthUser } from "@/lib/cache/crm-cache";
 import type {
   FileSystemDirectoryHandleWithPerms,
   PendingDocumentSync,
@@ -78,9 +79,7 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
     async (manifest: VaultManifestFile, vaultStats?: VaultStats | null) => {
       try {
         const supabase = createClient();
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
+        const user = await getCachedAuthUser();
 
         await supabase.from("vault_devices").upsert(
           {

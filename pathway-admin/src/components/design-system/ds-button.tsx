@@ -63,6 +63,7 @@ export const PwButton = React.forwardRef<HTMLButtonElement, PwButtonProps>(
     return (
       <button
         ref={ref}
+        data-pw-variant={variant || "primary"}
         disabled={disabled || loading}
         className={cn(pwButtonVariants({ variant, size, className }))}
         {...props}

@@ -29,6 +29,12 @@ import {
 } from "@/components/ui/data-table-controls"
 import { createClient } from "@/lib/supabase/client"
 import {
+  getCachedAuthUser,
+  getCachedQuery,
+  invalidateCachePrefix,
+  setCachedQuery,
+} from "@/lib/cache/crm-cache"
+import {
   PwButton,
   PwDrawer,
   PwEmptyState,
@@ -274,7 +280,10 @@ type AppSortKey =
   | "deadline"
   | "counsellor"
 
-const PAGE_SIZE = 15
+const PAGE_SIZE = 25
+
+const APP_LIST_COLUMNS =
+  "id, application_ref, student_id, university_id, assigned_counsellor, course_name, intake_term, status, offer_status, deposit_status, visa_status, deadline, application_date, tuition_fee, notes, created_at, students(first_name, last_name, phone, email), universities(name, country), profiles(full_name)"
 
 export function ApplicationsClientView() {
   const [applications, setApplications] = React.useState<ApplicationRow[]>([])
@@ -284,6 +293,7 @@ export function ApplicationsClientView() {
   const [fetchError, setFetchError] = React.useState<string | null>(null)
   const [viewMode, setViewMode] = React.useState<"table" | "board">("table")
   const [search, setSearch] = React.useState("")
+  const [debouncedSearch, setDebouncedSearch] = React.useState("")
   const [countryFilter, setCountryFilter] = React.useState("ALL")
   const [stageFilter, setStageFilter] = React.useState("ALL")
   const [counsellorFilter, setCounsellorFilter] = React.useState("ALL")
@@ -312,26 +322,59 @@ export function ApplicationsClientView() {
   const [formDirty, setFormDirty] = React.useState(false)
   const [savingForm, setSavingForm] = React.useState(false)
 
-  const fetchApplications = React.useCallback(async () => {
+  React.useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 300)
+    return () => clearTimeout(t)
+  }, [search])
+
+  const loadLookupOptions = React.useCallback(async () => {
+    if (studentsList.length > 0 && universitiesList.length > 0) return
+    const supabase = createClient()
+    const [stuRes, uniRes] = await Promise.all([
+      supabase
+        .from("students")
+        .select("id, first_name, last_name, phone")
+        .order("first_name", { ascending: true })
+        .limit(500),
+      supabase
+        .from("universities")
+        .select("id, name, country")
+        .order("name", { ascending: true })
+        .limit(300),
+    ])
+    if (stuRes.data) {
+      setStudentsList(
+        stuRes.data.map((s) => ({
+          id: s.id,
+          name: `${s.first_name || ""} ${s.last_name || ""}`.trim() || "Student",
+          phone: s.phone || "",
+        }))
+      )
+    }
+    if (uniRes.data) {
+      setUniversitiesList(uniRes.data)
+    }
+  }, [studentsList.length, universitiesList.length])
+
+  const fetchApplications = React.useCallback(async (force = false) => {
     setFetchError(null)
     try {
+      const user = await getCachedAuthUser()
+      if (!force) {
+        const cached = getCachedQuery<ApplicationRow[]>("applications:list")
+        if (cached) {
+          setApplications(cached.data)
+          setLoading(false)
+          if (!cached.isStale) return
+        }
+      }
+
       const supabase = createClient()
-      const [appsRes, stuRes, uniRes] = await Promise.all([
-        supabase
-          .from("applications")
-          .select(
-            "*, students(first_name, last_name, phone, email), universities(name, country), profiles(full_name)"
-          )
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("students")
-          .select("id, first_name, last_name, phone")
-          .order("first_name", { ascending: true }),
-        supabase
-          .from("universities")
-          .select("id, name, country")
-          .order("name", { ascending: true }),
-      ])
+      const appsRes = await supabase
+        .from("applications")
+        .select(APP_LIST_COLUMNS)
+        .order("created_at", { ascending: false })
+        .limit(500)
 
       if (appsRes.error) {
         setFetchError(appsRes.error.message)
@@ -342,26 +385,9 @@ export function ApplicationsClientView() {
         const mapped = appsRes.data.map(mapDbApp)
         setApplications(mapped)
         setDrawerApp((curr) => (curr ? mapped.find((m) => m.id === curr.id) || curr : null))
-      }
-
-      if (stuRes.data) {
-        setStudentsList(
-          stuRes.data.map((s) => ({
-            id: s.id,
-            name: `${s.first_name || ""} ${s.last_name || ""}`.trim() || "Student",
-            phone: s.phone || "",
-          }))
-        )
-      }
-
-      if (uniRes.data) {
-        setUniversitiesList(
-          uniRes.data.map((u) => ({
-            id: u.id,
-            name: u.name,
-            country: u.country || "",
-          }))
-        )
+        if (user?.id) {
+          setCachedQuery("applications:list", mapped, user.id)
+        }
       }
     } catch (err) {
       setFetchError(err instanceof Error ? err.message : "Failed to load applications")
@@ -373,11 +399,14 @@ export function ApplicationsClientView() {
   React.useEffect(() => {
     fetchApplications()
     const supabase = createClient()
+    const refresh = () => {
+      invalidateCachePrefix("applications:")
+      invalidateCachePrefix("today:")
+      fetchApplications(true)
+    }
     const channel = supabase
       .channel("applications-live-sync")
-      .on("postgres_changes", { event: "*", schema: "public", table: "applications" }, () =>
-        fetchApplications()
-      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "applications" }, refresh)
       .subscribe()
     return () => {
       supabase.removeChannel(channel)
@@ -386,7 +415,7 @@ export function ApplicationsClientView() {
 
   React.useEffect(() => {
     setPage(1)
-  }, [search, countryFilter, stageFilter, counsellorFilter, sort])
+  }, [debouncedSearch, countryFilter, stageFilter, counsellorFilter, sort])
 
   const loadDrawerDetails = React.useCallback(async (app: ApplicationRow) => {
     setDrawerLoading(true)
@@ -503,7 +532,7 @@ export function ApplicationsClientView() {
   }
 
   const filteredApps = React.useMemo(() => {
-    const q = search.toLowerCase().trim()
+    const q = debouncedSearch.toLowerCase().trim()
     const list = applications.filter((app) => {
       const matchSearch =
         !q ||
@@ -538,7 +567,7 @@ export function ApplicationsClientView() {
           return 0
       }
     })
-  }, [applications, search, countryFilter, stageFilter, counsellorFilter, sort])
+  }, [applications, debouncedSearch, countryFilter, stageFilter, counsellorFilter, sort])
 
   const pagedApps = React.useMemo(() => {
     const start = (page - 1) * PAGE_SIZE
@@ -580,6 +609,8 @@ export function ApplicationsClientView() {
       },
     ])
 
+    invalidateCachePrefix("applications:")
+    invalidateCachePrefix("today:")
     pwToast.success(`Moved ${target.studentName}'s application to "${newStatus}"`)
     if (drawerApp?.id === appId) {
       loadDrawerDetails({ ...target, status: newStatus })
@@ -645,6 +676,7 @@ export function ApplicationsClientView() {
   }
 
   const openCreateModal = () => {
+    void loadLookupOptions()
     setFormState(EMPTY_APP_FORM)
     setFormErrors({})
     setFormDirty(false)
@@ -652,6 +684,7 @@ export function ApplicationsClientView() {
   }
 
   const openEditModal = (app: ApplicationRow) => {
+    void loadLookupOptions()
     setFormState({
       id: app.id,
       studentId: app.studentId,
@@ -766,7 +799,9 @@ export function ApplicationsClientView() {
 
     setFormDirty(false)
     setFormOpen(false)
-    fetchApplications()
+    invalidateCachePrefix("applications:")
+    invalidateCachePrefix("today:")
+    fetchApplications(true)
   }
 
   const handleExportCSV = () => {
@@ -814,6 +849,8 @@ export function ApplicationsClientView() {
       pwToast.error("Failed to delete application", error.message)
       return
     }
+    invalidateCachePrefix("applications:")
+    invalidateCachePrefix("today:")
     setApplications((prev) => prev.filter((a) => a.id !== id))
     if (drawerApp?.id === id) setDrawerApp(null)
     pwToast.success(`Application "${code}" deleted`)

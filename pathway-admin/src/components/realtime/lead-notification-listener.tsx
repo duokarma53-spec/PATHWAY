@@ -113,7 +113,9 @@ export function LeadNotificationListener() {
         try {
           const { data } = await supabase
             .from("leads")
-            .select("id, full_name, phone");
+            .select("id, full_name, phone")
+            .order("created_at", { ascending: false })
+            .limit(25);
           if (data) {
             data.forEach((l) => {
               const id = l.id ? String(l.id) : `${l.full_name}-${l.phone}`;

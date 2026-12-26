@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { getCachedAuthUser } from "@/lib/cache/crm-cache";
 import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error";
 
 export interface AdminProfile {
@@ -51,14 +52,13 @@ export function useAdminProfile() {
       }
     }
 
-    // Try fetching from Supabase auth session
-    const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => {
-      if (data?.user) {
-        const userMeta = data.user.user_metadata || {};
+    // Fetch from deduplicated Supabase auth session
+    getCachedAuthUser().then((user) => {
+      if (user) {
+        const userMeta = user.user_metadata || {};
         const merged: AdminProfile = {
           name: userMeta.full_name || userMeta.name || (loaded ? profile.name : "Owner"),
-          email: data.user.email || profile.email,
+          email: user.email || profile.email,
           role: userMeta.role || profile.role,
           phone: userMeta.phone || profile.phone,
           company: userMeta.company || profile.company,

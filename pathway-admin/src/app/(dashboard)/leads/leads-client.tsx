@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import {
   Phone,
   MessageCircle,
@@ -23,6 +24,12 @@ import type { Lead } from "@/lib/crm-types"
 
 type LeadStatus = Lead["status"]
 import { createClient } from "@/lib/supabase/client"
+import {
+  getCachedAuthUser,
+  getCachedQuery,
+  invalidateCachePrefix,
+  setCachedQuery,
+} from "@/lib/cache/crm-cache"
 import {
   convertLeadToStudentRecord,
   LEAD_STATUS_UI_TO_DB,
@@ -58,8 +65,87 @@ type LeadSortKey =
   | "priority"
   | "createdDate"
 
-const PRIORITY_RANK: Record<string, number> = { Urgent: 4, High: 3, Medium: 2, Low: 1 }
-const PAGE_SIZE = 15
+const PAGE_SIZE = 25
+
+const LEAD_LIST_COLUMNS =
+  "id, full_name, email, phone, destination, course, intake, qualification, city, status, priority, lead_source, assigned_counsellor, next_followup_at, last_contacted_at, created_at, profiles(full_name)"
+
+const STATUS_UI_TO_DB_FILTER: Record<string, string[]> = {
+  New: ["new"],
+  Contacted: ["contacted"],
+  "Counselling Scheduled": ["counselling_scheduled"],
+  "Counselling Completed": ["counselling_done", "counselling_completed", "shortlisting_in_progress"],
+  Interested: ["interested"],
+  "Application Started": ["application_started"],
+  "Converted to Student": ["converted", "enrolled"],
+  "Not Interested": ["not_interested"],
+  Lost: ["lost"],
+}
+
+const SORT_COLUMN_MAP: Record<LeadSortKey, string> = {
+  name: "full_name",
+  destination: "destination",
+  source: "lead_source",
+  counsellor: "assigned_counsellor",
+  status: "status",
+  priority: "priority",
+  createdDate: "created_at",
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function applyLeadServerFilters<T extends { in: any; eq: any; or: any; ilike: any }>(
+  query: T,
+  opts: {
+    tab: "all" | "enquiries" | "uncontacted"
+    search: string
+    statusFilter: string
+    priorityFilter: string
+    destFilter: string
+    sourceFilter: string
+  }
+): T {
+  let q = query
+  if (opts.tab === "enquiries") {
+    q = q.or("lead_source.ilike.%website%,lead_source.ilike.%google%,lead_source.ilike.%fair%,lead_source.ilike.%seo%")
+  } else if (opts.tab === "uncontacted") {
+    q = q.eq("status", "new")
+  }
+
+  if (opts.statusFilter !== "ALL") {
+    const mapped = STATUS_UI_TO_DB_FILTER[opts.statusFilter]
+    if (mapped && mapped.length === 1) q = q.eq("status", mapped[0])
+    else if (mapped && mapped.length > 1) q = q.in("status", mapped)
+  }
+
+  if (opts.priorityFilter !== "ALL") {
+    q = q.eq("priority", opts.priorityFilter.toLowerCase())
+  }
+
+  if (opts.destFilter !== "ALL") {
+    q = q.eq("destination", opts.destFilter)
+  }
+
+  if (opts.sourceFilter !== "ALL") {
+    const src = opts.sourceFilter.toLowerCase()
+    if (src === "website") {
+      q = q.or("lead_source.ilike.%website%,lead_source.ilike.%google%,lead_source.ilike.%fair%,lead_source.ilike.%seo%")
+    } else if (src === "phone") {
+      q = q.or("lead_source.ilike.%phone%,lead_source.ilike.%call%")
+    } else if (src === "instagram") {
+      q = q.or("lead_source.ilike.%instagram%,lead_source.ilike.%social%")
+    } else {
+      q = q.ilike("lead_source", `%${src}%`)
+    }
+  }
+
+  const term = opts.search.trim().replace(/[,%()]/g, " ")
+  if (term) {
+    q = q.or(
+      `full_name.ilike.%${term}%,phone.ilike.%${term}%,email.ilike.%${term}%,course.ilike.%${term}%,destination.ilike.%${term}%`
+    )
+  }
+  return q
+}
 
 interface LeadDrawerNote {
   id: string
@@ -108,15 +194,38 @@ const EMPTY_LEAD_FORM: LeadFormState = {
 }
 
 export function LeadsClientView({
-  initialTab = "all",
+  initialTab,
 }: {
   initialTab?: "all" | "enquiries" | "uncontacted"
 }) {
-  const [activeTab, setActiveTab] = React.useState<"all" | "enquiries" | "uncontacted">(initialTab)
+  const searchParams = useSearchParams()
+  const urlTab = searchParams.get("tab")
+  const resolvedInitialTab: "all" | "enquiries" | "uncontacted" =
+    initialTab ||
+    (urlTab === "enquiries"
+      ? "enquiries"
+      : urlTab === "uncontacted"
+      ? "uncontacted"
+      : "all")
+
+  const [activeTab, setActiveTab] = React.useState<"all" | "enquiries" | "uncontacted">(
+    resolvedInitialTab
+  )
   const [leads, setLeads] = React.useState<Lead[]>([])
+  const [totalCount, setTotalCount] = React.useState(0)
+  const [tabCounts, setTabCounts] = React.useState({ all: 0, enquiries: 0, uncontacted: 0 })
+  const [countries, setCountries] = React.useState<string[]>([
+    "United Kingdom",
+    "Canada",
+    "United States",
+    "Australia",
+    "Germany",
+    "Ireland",
+  ])
   const [loading, setLoading] = React.useState(true)
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const [search, setSearch] = React.useState("")
+  const [debouncedSearch, setDebouncedSearch] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState("ALL")
   const [priorityFilter, setPriorityFilter] = React.useState("ALL")
   const [destFilter, setDestFilter] = React.useState("ALL")
@@ -145,55 +254,143 @@ export function LeadsClientView({
   const [savingForm, setSavingForm] = React.useState(false)
 
   React.useEffect(() => {
-    setActiveTab(initialTab)
-  }, [initialTab])
+    setActiveTab(resolvedInitialTab)
+  }, [resolvedInitialTab])
 
-  const fetchLiveLeads = React.useCallback(async () => {
-    setLoading(true)
-    setLoadError(null)
-    try {
-      const supabase = createClient()
-      const { data, error } = await supabase
-        .from("leads")
-        .select("*, profiles(full_name)")
-        .order("created_at", { ascending: false })
+  React.useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(search)
+    }, 300)
+    return () => clearTimeout(t)
+  }, [search])
 
-      if (error) {
-        setLoadError(error.message)
-        return
+  const cacheKey = React.useMemo(
+    () =>
+      `leads:page:${page}:tab:${activeTab}:q:${debouncedSearch}:st:${statusFilter}:pr:${priorityFilter}:dest:${destFilter}:src:${sourceFilter}:sort:${sort.key}:${sort.direction}`,
+    [page, activeTab, debouncedSearch, statusFilter, priorityFilter, destFilter, sourceFilter, sort]
+  )
+
+  const fetchLiveLeads = React.useCallback(
+    async (force = false) => {
+      setLoadError(null)
+      try {
+        const user = await getCachedAuthUser()
+
+        if (!force) {
+          const cached = getCachedQuery<{
+            rows: Lead[]
+            totalCount: number
+            tabCounts: { all: number; enquiries: number; uncontacted: number }
+            countries: string[]
+          }>(cacheKey)
+          if (cached) {
+            setLeads(cached.data.rows)
+            setTotalCount(cached.data.totalCount)
+            setTabCounts(cached.data.tabCounts)
+            if (cached.data.countries.length > 0) setCountries(cached.data.countries)
+            setLoading(false)
+            if (!cached.isStale) return
+          }
+        }
+
+        if (leads.length === 0) setLoading(true)
+        const supabase = createClient()
+        const from = (page - 1) * PAGE_SIZE
+        const to = from + PAGE_SIZE - 1
+        const sortColumn = SORT_COLUMN_MAP[sort.key] || "created_at"
+
+        const listQuery = applyLeadServerFilters(
+          supabase
+            .from("leads")
+            .select(LEAD_LIST_COLUMNS, { count: "exact" })
+            .order(sortColumn, { ascending: sort.direction === "asc" })
+            .range(from, to),
+          {
+            tab: activeTab,
+            search: debouncedSearch,
+            statusFilter,
+            priorityFilter,
+            destFilter,
+            sourceFilter,
+          }
+        )
+
+        const [listRes, allCntRes, webCntRes, newCntRes, destRes] = await Promise.all([
+          listQuery,
+          supabase.from("leads").select("id", { count: "exact", head: true }),
+          supabase
+            .from("leads")
+            .select("id", { count: "exact", head: true })
+            .or("lead_source.ilike.%website%,lead_source.ilike.%google%,lead_source.ilike.%fair%,lead_source.ilike.%seo%"),
+          supabase.from("leads").select("id", { count: "exact", head: true }).eq("status", "new"),
+          supabase.from("leads").select("destination").not("destination", "is", null).limit(100),
+        ])
+
+        if (listRes.error) {
+          setLoadError(listRes.error.message)
+          return
+        }
+
+        const mappedRows = (listRes.data || []).map((row) => mapDbLeadToLead(row, "LD"))
+        const nextTotal = listRes.count ?? mappedRows.length
+        const nextTabCounts = {
+          all: allCntRes.count ?? nextTotal,
+          enquiries: webCntRes.count ?? 0,
+          uncontacted: newCntRes.count ?? 0,
+        }
+        const uniqueCountries = Array.from(
+          new Set(
+            [
+              "United Kingdom",
+              "Canada",
+              "United States",
+              "Australia",
+              "Germany",
+              "Ireland",
+              ...((destRes.data || []).map((d) => d.destination).filter(Boolean) as string[]),
+            ].filter(Boolean)
+          )
+        ).sort()
+
+        setLeads(mappedRows)
+        setTotalCount(nextTotal)
+        setTabCounts(nextTabCounts)
+        setCountries(uniqueCountries)
+
+        if (user?.id) {
+          setCachedQuery(
+            cacheKey,
+            {
+              rows: mappedRows,
+              totalCount: nextTotal,
+              tabCounts: nextTabCounts,
+              countries: uniqueCountries,
+            },
+            user.id
+          )
+        }
+      } catch (err: unknown) {
+        setLoadError(err instanceof Error ? err.message : "Failed to load leads")
+      } finally {
+        setLoading(false)
       }
-      if (data !== null) {
-        setLeads(data.map((row) => mapDbLeadToLead(row, "LD")))
-      }
-    } catch (err: unknown) {
-      setLoadError(err instanceof Error ? err.message : "Failed to load leads")
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cacheKey, page, activeTab, debouncedSearch, statusFilter, priorityFilter, destFilter, sourceFilter, sort]
+  )
 
   React.useEffect(() => {
     fetchLiveLeads()
+  }, [fetchLiveLeads])
 
+  React.useEffect(() => {
     const supabase = createClient()
     const channel = supabase
       .channel("leads_client_sync")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "leads" }, (payload) => {
-        const newLead = mapDbLeadToLead(payload.new)
-        setLeads((prev) => [newLead, ...prev.filter((p) => p.id !== newLead.id)])
-      })
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "leads" }, (payload) => {
-        const updatedLead = mapDbLeadToLead(payload.new)
-        setLeads((prev) => prev.map((l) => (l.id === updatedLead.id ? updatedLead : l)))
-        setDrawerLead((prev) => (prev && prev.id === updatedLead.id ? updatedLead : prev))
-      })
-      .on("postgres_changes", { event: "DELETE", schema: "public", table: "leads" }, (payload) => {
-        const deletedId = payload.old?.id
-        if (deletedId) {
-          setLeads((prev) => prev.filter((l) => l.id !== deletedId))
-          setSelectedLeads((prev) => prev.filter((selId) => selId !== deletedId))
-          setDrawerLead((prev) => (prev && prev.id === deletedId ? null : prev))
-        }
+      .on("postgres_changes", { event: "*", schema: "public", table: "leads" }, () => {
+        invalidateCachePrefix("leads:")
+        invalidateCachePrefix("today:")
+        fetchLiveLeads(true)
       })
       .subscribe()
 
@@ -204,7 +401,7 @@ export function LeadsClientView({
 
   React.useEffect(() => {
     setPage(1)
-  }, [activeTab, search, statusFilter, priorityFilter, destFilter, sourceFilter, sort])
+  }, [activeTab, debouncedSearch, statusFilter, priorityFilter, destFilter, sourceFilter, sort])
 
   const loadDrawerExtras = React.useCallback(async (leadItem: Lead) => {
     setDrawerLoading(true)
@@ -215,7 +412,8 @@ export function LeadsClientView({
     )
     try {
       const supabase = createClient()
-      const [notesRes, tlRes] = await Promise.all([
+      const [detailRes, notesRes, tlRes] = await Promise.all([
+        supabase.from("leads").select("message, notes").eq("id", leadItem.id).maybeSingle(),
         supabase
           .from("notes")
           .select("id, content, created_at, profiles(full_name)")
@@ -229,6 +427,19 @@ export function LeadsClientView({
           .order("created_at", { ascending: false })
           .limit(20),
       ])
+
+      const detailRow = detailRes.data
+      if (detailRow) {
+        setDrawerLead((prev) =>
+          prev && prev.id === leadItem.id
+            ? {
+                ...prev,
+                message: detailRow.message || prev.message || "",
+                notes: detailRow.notes || detailRow.message || prev.notes || "",
+              }
+            : prev
+        )
+      }
 
       if (notesRes.data) {
         setDrawerNotes(
@@ -340,26 +551,28 @@ export function LeadsClientView({
           .from("leads")
           .update(payload)
           .eq("id", leadForm.id)
-          .select("*, profiles(full_name)")
+          .select(LEAD_LIST_COLUMNS)
           .single()
 
         if (error || !data) throw new Error(error?.message || "Failed to update lead")
         const updated = mapDbLeadToLead(data, "LD")
         setLeads((prev) => prev.map((l) => (l.id === updated.id ? updated : l)))
         if (drawerLead?.id === updated.id) setDrawerLead(updated)
+        invalidateCachePrefix("leads:")
+        invalidateCachePrefix("today:")
         pwToast.success("Lead details updated")
       } else {
-        const { data: userData } = await supabase.auth.getUser()
+        const user = await getCachedAuthUser()
         const { data, error } = await supabase
           .from("leads")
           .insert([
             {
               ...payload,
               status: "new",
-              assigned_counsellor: userData?.user?.id || null,
+              assigned_counsellor: user?.id || null,
             },
           ])
-          .select("*, profiles(full_name)")
+          .select(LEAD_LIST_COLUMNS)
           .single()
 
         if (error || !data) throw new Error(error?.message || "Failed to create lead")
@@ -375,7 +588,10 @@ export function LeadsClientView({
             completed: true,
           },
         ])
+        invalidateCachePrefix("leads:")
+        invalidateCachePrefix("today:")
         pwToast.success("Lead created in Supabase")
+        fetchLiveLeads(true)
       }
       setFormOpen(false)
     } catch (err: unknown) {
@@ -444,12 +660,6 @@ export function LeadsClientView({
     }
   }
 
-  const tabLeads = React.useMemo(() => {
-    if (activeTab === "enquiries") return leads.filter((l) => l.leadSource === "Website")
-    if (activeTab === "uncontacted") return leads.filter((l) => l.status === "New")
-    return leads
-  }, [leads, activeTab])
-
   const hasActiveFilters =
     search !== "" ||
     statusFilter !== "ALL" ||
@@ -459,65 +669,14 @@ export function LeadsClientView({
 
   const clearFilters = () => {
     setSearch("")
+    setDebouncedSearch("")
     setStatusFilter("ALL")
     setPriorityFilter("ALL")
     setDestFilter("ALL")
     setSourceFilter("ALL")
   }
 
-  const countries = React.useMemo(
-    () => Array.from(new Set(leads.map((l) => l.preferredDestination).filter(Boolean))).sort(),
-    [leads]
-  )
-
-  const filteredLeads = React.useMemo(() => {
-    const q = search.toLowerCase().trim()
-    const filtered = tabLeads.filter((lead) => {
-      const matchesSearch =
-        !q ||
-        lead.name.toLowerCase().includes(q) ||
-        lead.email.toLowerCase().includes(q) ||
-        lead.phone.toLowerCase().includes(q) ||
-        lead.leadCode.toLowerCase().includes(q) ||
-        lead.course.toLowerCase().includes(q)
-
-      const matchesStatus = statusFilter === "ALL" || lead.status === statusFilter
-      const matchesPriority = priorityFilter === "ALL" || lead.priority === priorityFilter
-      const matchesDest = destFilter === "ALL" || lead.preferredDestination === destFilter
-      const matchesSource = sourceFilter === "ALL" || lead.leadSource === sourceFilter
-
-      return matchesSearch && matchesStatus && matchesPriority && matchesDest && matchesSource
-    })
-
-    const mult = sort.direction === "asc" ? 1 : -1
-    return [...filtered].sort((a, b) => {
-      switch (sort.key) {
-        case "name":
-          return a.name.localeCompare(b.name) * mult
-        case "destination":
-          return a.preferredDestination.localeCompare(b.preferredDestination) * mult
-        case "source":
-          return a.leadSource.localeCompare(b.leadSource) * mult
-        case "counsellor":
-          return a.assignedCounsellor.localeCompare(b.assignedCounsellor) * mult
-        case "status":
-          return a.status.localeCompare(b.status) * mult
-        case "priority":
-          return ((PRIORITY_RANK[a.priority] || 0) - (PRIORITY_RANK[b.priority] || 0)) * mult
-        case "createdDate":
-        default:
-          return (
-            (new Date(a.createdDate || 0).getTime() - new Date(b.createdDate || 0).getTime()) *
-            mult
-          )
-      }
-    })
-  }, [tabLeads, search, statusFilter, priorityFilter, destFilter, sourceFilter, sort])
-
-  const pagedLeads = React.useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
-    return filteredLeads.slice(start, start + PAGE_SIZE)
-  }, [filteredLeads, page])
+  const pagedLeads = leads
 
   const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSelectedLeads(e.target.checked ? pagedLeads.map((l) => l.id) : [])
@@ -556,7 +715,10 @@ export function LeadsClientView({
           .eq("id", id)
         if (error) throw error
       }
+      invalidateCachePrefix("leads:")
+      invalidateCachePrefix("today:")
       pwToast.success(`Lead status updated to ${newStatus}`)
+      fetchLiveLeads(true)
     } catch (err: unknown) {
       setLeads(previous)
       pwToast.error(
@@ -594,7 +756,10 @@ export function LeadsClientView({
         prev.map((l) => (targetIds.includes(l.id) ? { ...l, status: newStatus } : l))
       )
       setSelectedLeads([])
+      invalidateCachePrefix("leads:")
+      invalidateCachePrefix("today:")
       pwToast.success(`Updated ${targetIds.length} lead(s) to ${newStatus}`)
+      fetchLiveLeads(true)
     } catch (err: unknown) {
       setLeads(previous)
       pwToast.error(
@@ -615,7 +780,10 @@ export function LeadsClientView({
       const supabase = createClient()
       const { error } = await supabase.from("leads").delete().eq("id", id)
       if (error) throw error
+      invalidateCachePrefix("leads:")
+      invalidateCachePrefix("today:")
       pwToast.success(`Lead "${name}" deleted`)
+      fetchLiveLeads(true)
     } catch (err: unknown) {
       if (snapshot) setLeads((prev) => [snapshot, ...prev.filter((l) => l.id !== id)])
       pwToast.error("Failed to delete lead", err instanceof Error ? err.message : undefined)
@@ -635,7 +803,10 @@ export function LeadsClientView({
       const supabase = createClient()
       const { error } = await supabase.from("leads").delete().in("id", toDelete)
       if (error) throw error
+      invalidateCachePrefix("leads:")
+      invalidateCachePrefix("today:")
       pwToast.success(`Deleted ${toDelete.length} leads`)
+      fetchLiveLeads(true)
     } catch (err: unknown) {
       setLeads((prev) => [...snapshots, ...prev])
       setSelectedLeads(toDelete)
@@ -643,7 +814,31 @@ export function LeadsClientView({
     }
   }
 
-  const handleExportCSV = () => {
+  const handleExportCSV = async () => {
+    const supabase = createClient()
+    const sortColumn = SORT_COLUMN_MAP[sort.key] || "created_at"
+    const { data, error } = await applyLeadServerFilters(
+      supabase
+        .from("leads")
+        .select(LEAD_LIST_COLUMNS)
+        .order(sortColumn, { ascending: sort.direction === "asc" })
+        .limit(1000),
+      {
+        tab: activeTab,
+        search: debouncedSearch,
+        statusFilter,
+        priorityFilter,
+        destFilter,
+        sourceFilter,
+      }
+    )
+
+    if (error) {
+      pwToast.error("Could not export leads", error.message)
+      return
+    }
+
+    const exportList = (data || []).map((row) => mapDbLeadToLead(row, "LD"))
     const headers = [
       "Lead Code",
       "Name",
@@ -657,7 +852,7 @@ export function LeadsClientView({
       "Priority",
       "Counsellor",
     ]
-    const rows = filteredLeads.map((l) => [
+    const rows = exportList.map((l) => [
       l.leadCode,
       `"${l.name}"`,
       l.email,
@@ -678,11 +873,8 @@ export function LeadsClientView({
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
-    pwToast.success(`Exported ${filteredLeads.length} leads to CSV`)
+    pwToast.success(`Exported ${exportList.length} leads to CSV`)
   }
-
-  const websiteCount = leads.filter((l) => l.leadSource === "Website").length
-  const uncontactedCount = leads.filter((l) => l.status === "New").length
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-12 min-w-0">
@@ -715,9 +907,9 @@ export function LeadsClientView({
         value={activeTab}
         onValueChange={setActiveTab}
         items={[
-          { value: "all", label: "All", count: leads.length },
-          { value: "enquiries", label: "Website enquiries", count: websiteCount },
-          { value: "uncontacted", label: "Uncontacted", count: uncontactedCount },
+          { value: "all", label: "All", count: tabCounts.all },
+          { value: "enquiries", label: "Website enquiries", count: tabCounts.enquiries },
+          { value: "uncontacted", label: "Uncontacted", count: tabCounts.uncontacted },
         ]}
       />
 
@@ -725,7 +917,7 @@ export function LeadsClientView({
         <PwErrorState
           title="Could not load leads"
           message={loadError}
-          onRetry={fetchLiveLeads}
+          onRetry={() => fetchLiveLeads(true)}
         />
       )}
 
@@ -857,7 +1049,7 @@ export function LeadsClientView({
       <div className="rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] overflow-hidden">
         {loading ? (
           <PwTableSkeleton rows={6} columns={7} />
-        ) : tabLeads.length === 0 ? (
+        ) : pagedLeads.length === 0 && !hasActiveFilters ? (
           <div className="p-6">
             <PwEmptyState
               icon={Users}
@@ -878,7 +1070,7 @@ export function LeadsClientView({
               className="border-0 shadow-none"
             />
           </div>
-        ) : filteredLeads.length === 0 ? (
+        ) : pagedLeads.length === 0 ? (
           <div className="p-6">
             <PwEmptyState
               icon={Search}
@@ -1094,7 +1286,7 @@ export function LeadsClientView({
             <ListPagination
               page={page}
               pageSize={PAGE_SIZE}
-              totalItems={filteredLeads.length}
+              totalItems={totalCount}
               onPageChange={setPage}
             />
           </>

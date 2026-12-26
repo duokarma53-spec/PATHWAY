@@ -20,6 +20,7 @@ import {
 } from "lucide-react"
 import { useState, useEffect, useRef } from "react"
 import { createClient } from "@/lib/supabase/client"
+import { clearAllCrmCache } from "@/lib/cache/crm-cache"
 import { useSidebar } from "@/contexts/sidebar-context"
 import { PwButton, PwDrawer } from "@/components/design-system"
 
@@ -138,6 +139,7 @@ function SecurityReminderBanner({ onLogout }: { onLogout: () => void }) {
 
 export function Sidebar() {
   const pathname = usePathname()
+  const isLiquid = pathname === "/"
   const router = useRouter()
   const { isOpen, setIsOpen } = useSidebar()
   const [tooltip, setTooltip] = useState<{ label: string; top: number; left: number } | null>(null)
@@ -145,6 +147,7 @@ export function Sidebar() {
   const handleLogout = async () => {
     setTooltip(null)
     setIsOpen(false)
+    clearAllCrmCache()
     if (typeof window !== "undefined") {
       localStorage.removeItem(SESSION_START_KEY)
     }
@@ -176,7 +179,14 @@ export function Sidebar() {
         aria-label="Operations icon navigation"
         className="hidden lg:flex flex-col items-center justify-between w-[72px] shrink-0 pl-4 py-4 select-none z-20"
       >
-        <div className="w-[52px] rounded-[20px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] py-2 flex flex-col items-center gap-1.5">
+        <div
+          className={cn(
+            "w-[52px] rounded-[26px] py-2 flex flex-col items-center gap-1.5",
+            isLiquid
+              ? "pw-liquid-shell-pill"
+              : "border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)]"
+          )}
+        >
           {RAIL_TOP_ITEMS.map((item) => {
             const Icon = item.icon
             const active = isRouteActive(item.href)
@@ -184,6 +194,7 @@ export function Sidebar() {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={true}
                 title={item.name}
                 aria-label={item.name}
                 aria-current={active ? "page" : undefined}
@@ -192,10 +203,20 @@ export function Sidebar() {
                 onFocus={(e) => showTip(item.name, e.currentTarget)}
                 onBlur={hideTip}
                 className={cn(
-                  "h-10 w-10 rounded-[9999px] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]",
-                  active
-                    ? "bg-[var(--pw-ink)] text-white"
-                    : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-surface-muted)] hover:text-[var(--pw-ink)]"
+                  "h-10 w-10 rounded-[9999px] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2",
+                  isLiquid
+                    ? cn(
+                        "focus-visible:ring-[#F4A261]",
+                        active
+                          ? "bg-[#E8742C] text-[#140D0A]"
+                          : "text-[#C9B5A6] hover:bg-[rgba(246,215,176,0.12)] hover:text-[#FBF3EA]"
+                      )
+                    : cn(
+                        "focus-visible:ring-[var(--pw-orange)]",
+                        active
+                          ? "bg-[var(--pw-ink)] text-white"
+                          : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-surface-muted)] hover:text-[var(--pw-ink)]"
+                      )
                 )}
               >
                 <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -204,9 +225,17 @@ export function Sidebar() {
           })}
         </div>
 
-        <div className="w-[52px] rounded-[20px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] py-2 flex flex-col items-center gap-1.5">
+        <div
+          className={cn(
+            "w-[52px] rounded-[26px] py-2 flex flex-col items-center gap-1.5",
+            isLiquid
+              ? "pw-liquid-shell-pill"
+              : "border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)]"
+          )}
+        >
           <Link
             href="/settings"
+            prefetch={true}
             title="Settings"
             aria-label="Settings"
             aria-current={isRouteActive("/settings") ? "page" : undefined}
@@ -215,10 +244,20 @@ export function Sidebar() {
             onFocus={(e) => showTip("Settings", e.currentTarget)}
             onBlur={hideTip}
             className={cn(
-              "h-10 w-10 rounded-[9999px] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]",
-              isRouteActive("/settings")
-                ? "bg-[var(--pw-ink)] text-white"
-                : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-surface-muted)] hover:text-[var(--pw-ink)]"
+              "h-10 w-10 rounded-[9999px] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2",
+              isLiquid
+                ? cn(
+                    "focus-visible:ring-[#F4A261]",
+                    isRouteActive("/settings")
+                      ? "bg-[#E8742C] text-[#140D0A]"
+                      : "text-[#C9B5A6] hover:bg-[rgba(246,215,176,0.12)] hover:text-[#FBF3EA]"
+                  )
+                : cn(
+                    "focus-visible:ring-[var(--pw-orange)]",
+                    isRouteActive("/settings")
+                      ? "bg-[var(--pw-ink)] text-white"
+                      : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-surface-muted)] hover:text-[var(--pw-ink)]"
+                  )
             )}
           >
             <Settings className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -233,7 +272,12 @@ export function Sidebar() {
             onMouseLeave={hideTip}
             onFocus={(e) => showTip("Logout", e.currentTarget)}
             onBlur={hideTip}
-            className="h-10 w-10 rounded-[9999px] flex items-center justify-center text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-danger-soft)] hover:text-[var(--pw-danger)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]"
+            className={cn(
+              "h-10 w-10 rounded-[9999px] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2",
+              isLiquid
+                ? "text-[#C9B5A6] hover:bg-[rgba(194,83,28,0.28)] hover:text-[#F4A261] focus-visible:ring-[#F4A261]"
+                : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-danger-soft)] hover:text-[var(--pw-danger)] focus-visible:ring-[var(--pw-orange)]"
+            )}
           >
             <LogOut className="h-[18px] w-[18px]" aria-hidden="true" />
           </button>
@@ -243,7 +287,12 @@ export function Sidebar() {
           <div
             role="tooltip"
             style={{ top: tooltip.top, left: tooltip.left }}
-            className="fixed -translate-y-1/2 px-3 py-1.5 rounded-[9999px] bg-[var(--pw-ink)] text-white text-[12px] font-medium whitespace-nowrap pointer-events-none z-[120] shadow-[var(--pw-shadow-overlay)]"
+            className={cn(
+              "fixed -translate-y-1/2 px-3 py-1.5 rounded-[9999px] text-[12px] font-medium whitespace-nowrap pointer-events-none z-[120] shadow-[var(--pw-shadow-overlay)]",
+              isLiquid
+                ? "bg-[#1E130D] text-[#FBF3EA] border border-[rgba(246,215,176,0.24)]"
+                : "bg-[var(--pw-ink)] text-white"
+            )}
           >
             {tooltip.label}
           </div>
@@ -257,7 +306,10 @@ export function Sidebar() {
         title="Navigation"
         description="Switch workspaces, tools, or account settings."
         width="sm"
-        className="lg:hidden"
+        className={cn(
+          "lg:hidden",
+          isLiquid && "bg-[#1E130D] text-[#FBF3EA] border-[rgba(246,215,176,0.22)]"
+        )}
         footer={
           <PwButton
             type="button"
@@ -288,7 +340,9 @@ export function Sidebar() {
                     className={cn(
                       "flex items-center gap-3 px-3.5 py-2.5 rounded-[14px] text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]",
                       active
-                        ? "bg-[var(--pw-ink)] text-white font-semibold"
+                        ? isLiquid
+                          ? "bg-[#E8742C] text-[#140D0A] font-semibold"
+                          : "bg-[var(--pw-ink)] text-white font-semibold"
                         : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-surface-subtle)] hover:text-[var(--pw-ink)]"
                     )}
                   >
@@ -317,7 +371,9 @@ export function Sidebar() {
                     className={cn(
                       "flex items-center gap-3 px-3.5 py-2.5 rounded-[14px] text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]",
                       active
-                        ? "bg-[var(--pw-ink)] text-white font-semibold"
+                        ? isLiquid
+                          ? "bg-[#E8742C] text-[#140D0A] font-semibold"
+                          : "bg-[var(--pw-ink)] text-white font-semibold"
                         : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-surface-subtle)] hover:text-[var(--pw-ink)]"
                     )}
                   >
@@ -334,7 +390,9 @@ export function Sidebar() {
                 className={cn(
                   "flex items-center gap-3 px-3.5 py-2.5 rounded-[14px] text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]",
                   isRouteActive("/settings")
-                    ? "bg-[var(--pw-ink)] text-white font-semibold"
+                    ? isLiquid
+                      ? "bg-[#E8742C] text-[#140D0A] font-semibold"
+                      : "bg-[var(--pw-ink)] text-white font-semibold"
                     : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-surface-subtle)] hover:text-[var(--pw-ink)]"
                 )}
               >

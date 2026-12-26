@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import dynamic from "next/dynamic"
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -16,9 +17,18 @@ import {
 import type { Appointment } from "@/lib/crm-types"
 import { createClient } from "@/lib/supabase/client"
 import {
-  AppointmentFormModal,
-  APPOINTMENT_TYPES,
-} from "@/components/forms/appointment-form-modal"
+  getCachedAuthUser,
+  getCachedQuery,
+  invalidateCachePrefix,
+  setCachedQuery,
+} from "@/lib/cache/crm-cache"
+import { APPOINTMENT_TYPES } from "@/components/forms/appointment-form-modal"
+
+const AppointmentFormModal = dynamic(
+  () =>
+    import("@/components/forms/appointment-form-modal").then((m) => m.AppointmentFormModal),
+  { ssr: false }
+)
 import {
   ListPagination,
   SortableHead,
@@ -108,7 +118,10 @@ const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 type ViewMode = "list" | "week" | "month"
 type AptSortKey = "studentName" | "type" | "date" | "counsellor" | "mode" | "status"
-const PAGE_SIZE = 15
+const PAGE_SIZE = 25
+
+const APPT_LIST_COLUMNS =
+  "id, student_id, lead_id, counsellor_id, appointment_type, scheduled_at, duration_minutes, mode, status, notes, profiles(full_name), students(first_name, last_name), leads(full_name)"
 
 export function AppointmentsClientView() {
   const todayKey = toIstDateKey(new Date())
@@ -122,6 +135,7 @@ export function AppointmentsClientView() {
   const [selectedApt, setSelectedApt] = React.useState<Appointment | null>(null)
 
   const [search, setSearch] = React.useState("")
+  const [debouncedSearch, setDebouncedSearch] = React.useState("")
   const [typeFilter, setTypeFilter] = React.useState("ALL")
   const [statusFilter, setStatusFilter] = React.useState("ALL")
   const [sort, setSort] = React.useState<SortState<AptSortKey>>({
@@ -131,14 +145,30 @@ export function AppointmentsClientView() {
   const [page, setPage] = React.useState(1)
   const [showAddModal, setShowAddModal] = React.useState(false)
 
-  const fetchAppointments = React.useCallback(async () => {
+  React.useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 300)
+    return () => clearTimeout(t)
+  }, [search])
+
+  const fetchAppointments = React.useCallback(async (force = false) => {
     setFetchError(null)
     try {
+      const user = await getCachedAuthUser()
+      if (!force) {
+        const cached = getCachedQuery<Appointment[]>("appointments:list")
+        if (cached) {
+          setAppointments(cached.data)
+          setLoading(false)
+          if (!cached.isStale) return
+        }
+      }
+
       const supabase = createClient()
       const { data, error } = await supabase
         .from("appointments")
-        .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
+        .select(APPT_LIST_COLUMNS)
         .order("scheduled_at", { ascending: true })
+        .limit(300)
       if (error) {
         setFetchError(error.message)
         return
@@ -147,6 +177,9 @@ export function AppointmentsClientView() {
         const mapped = data.map(mapDbAppointment)
         setAppointments(mapped)
         setSelectedApt((curr) => (curr ? mapped.find((m) => m.id === curr.id) || curr : null))
+        if (user?.id) {
+          setCachedQuery("appointments:list", mapped, user.id)
+        }
       }
     } catch (err) {
       setFetchError(err instanceof Error ? err.message : "Failed to load appointments")
@@ -158,11 +191,14 @@ export function AppointmentsClientView() {
   React.useEffect(() => {
     fetchAppointments()
     const supabase = createClient()
+    const refresh = () => {
+      invalidateCachePrefix("appointments:")
+      invalidateCachePrefix("today:")
+      fetchAppointments(true)
+    }
     const channel = supabase
       .channel("appointments-live-sync")
-      .on("postgres_changes", { event: "*", schema: "public", table: "appointments" }, () =>
-        fetchAppointments()
-      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "appointments" }, refresh)
       .subscribe()
     return () => {
       supabase.removeChannel(channel)
@@ -171,17 +207,18 @@ export function AppointmentsClientView() {
 
   React.useEffect(() => {
     setPage(1)
-  }, [search, typeFilter, statusFilter, sort])
+  }, [debouncedSearch, typeFilter, statusFilter, sort])
 
   const hasActiveFilters = search !== "" || typeFilter !== "ALL" || statusFilter !== "ALL"
   const clearFilters = () => {
     setSearch("")
+    setDebouncedSearch("")
     setTypeFilter("ALL")
     setStatusFilter("ALL")
   }
 
   const filteredAppts = React.useMemo(() => {
-    const q = search.toLowerCase().trim()
+    const q = debouncedSearch.toLowerCase().trim()
     const list = appointments.filter((apt) => {
       const matchSearch =
         !q ||
@@ -211,7 +248,7 @@ export function AppointmentsClientView() {
           return `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`) * mult
       }
     })
-  }, [appointments, search, typeFilter, statusFilter, sort])
+  }, [appointments, debouncedSearch, typeFilter, statusFilter, sort])
 
   const pagedAppts = React.useMemo(() => {
     const start = (page - 1) * PAGE_SIZE
@@ -830,13 +867,17 @@ export function AppointmentsClientView() {
         )}
       </PwDrawer>
 
-      <AppointmentFormModal
-        open={showAddModal}
-        onOpenChange={setShowAddModal}
-        onCreated={(row) => {
-          setAppointments((prev) => [mapDbAppointment(row), ...prev])
-        }}
-      />
+      {showAddModal && (
+        <AppointmentFormModal
+          open={showAddModal}
+          onOpenChange={setShowAddModal}
+          onCreated={(row) => {
+            invalidateCachePrefix("appointments:")
+            invalidateCachePrefix("today:")
+            setAppointments((prev) => [mapDbAppointment(row), ...prev])
+          }}
+        />
+      )}
     </div>
   )
 }

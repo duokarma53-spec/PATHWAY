@@ -16,6 +16,12 @@ import {
 import type { PaymentRecord } from "@/lib/crm-types"
 import { createClient } from "@/lib/supabase/client"
 import {
+  getCachedAuthUser,
+  getCachedQuery,
+  invalidateCachePrefix,
+  setCachedQuery,
+} from "@/lib/cache/crm-cache"
+import {
   ListPagination,
   SortableHead,
   SortState,
@@ -111,7 +117,10 @@ type PaymentSortKey =
   | "paymentDate"
   | "status"
 
-const PAGE_SIZE = 15
+const PAGE_SIZE = 25
+
+const PAYMENT_LIST_COLUMNS =
+  "id, invoice_ref, student_id, service_description, total_amount, paid_amount, payment_method, payment_date, status, created_at, students(first_name, last_name)"
 
 export function PaymentsClientView() {
   const [payments, setPayments] = React.useState<PaymentRecord[]>([])
@@ -120,6 +129,7 @@ export function PaymentsClientView() {
   const [fetchError, setFetchError] = React.useState<string | null>(null)
 
   const [search, setSearch] = React.useState("")
+  const [debouncedSearch, setDebouncedSearch] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState("ALL")
   const [sort, setSort] = React.useState<SortState<PaymentSortKey>>({
     key: "paymentDate",
@@ -138,35 +148,59 @@ export function PaymentsClientView() {
   const [pendingConfirm, setPendingConfirm] = React.useState<PendingConfirmAction | null>(null)
   const [confirmBusy, setConfirmBusy] = React.useState(false)
 
-  const fetchPayments = React.useCallback(async () => {
+  React.useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 300)
+    return () => clearTimeout(t)
+  }, [search])
+
+  const loadStudentOptions = React.useCallback(async () => {
+    if (students.length > 0) return
+    const supabase = createClient()
+    const { data } = await supabase
+      .from("students")
+      .select("id, first_name, last_name")
+      .order("first_name", { ascending: true })
+      .limit(500)
+    if (data) {
+      setStudents(
+        data.map((s) => ({
+          id: s.id,
+          name: `${s.first_name || ""} ${s.last_name || ""}`.trim() || "Student",
+        }))
+      )
+    }
+  }, [students.length])
+
+  const fetchPayments = React.useCallback(async (force = false) => {
     setFetchError(null)
     try {
+      const user = await getCachedAuthUser()
+      if (!force) {
+        const cached = getCachedQuery<PaymentRecord[]>("payments:list")
+        if (cached) {
+          setPayments(cached.data)
+          setLoading(false)
+          if (!cached.isStale) return
+        }
+      }
+
       const supabase = createClient()
-      const [payRes, stuRes] = await Promise.all([
-        supabase
-          .from("payments")
-          .select("*, students(first_name, last_name)")
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("students")
-          .select("id, first_name, last_name")
-          .order("first_name", { ascending: true }),
-      ])
+      const payRes = await supabase
+        .from("payments")
+        .select(PAYMENT_LIST_COLUMNS)
+        .order("created_at", { ascending: false })
+        .limit(300)
 
       if (payRes.error) {
         setFetchError(payRes.error.message)
         return
       }
       if (payRes.data) {
-        setPayments(payRes.data.map(mapDbPayment))
-      }
-      if (stuRes.data) {
-        setStudents(
-          stuRes.data.map((s) => ({
-            id: s.id,
-            name: `${s.first_name || ""} ${s.last_name || ""}`.trim() || "Student",
-          }))
-        )
+        const mapped = payRes.data.map(mapDbPayment)
+        setPayments(mapped)
+        if (user?.id) {
+          setCachedQuery("payments:list", mapped, user.id)
+        }
       }
     } catch (err) {
       setFetchError(err instanceof Error ? err.message : "Failed to load payments")
@@ -178,11 +212,14 @@ export function PaymentsClientView() {
   React.useEffect(() => {
     fetchPayments()
     const supabase = createClient()
+    const refresh = () => {
+      invalidateCachePrefix("payments:")
+      invalidateCachePrefix("today:")
+      fetchPayments(true)
+    }
     const channel = supabase
       .channel("payments-live-sync")
-      .on("postgres_changes", { event: "*", schema: "public", table: "payments" }, () =>
-        fetchPayments()
-      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "payments" }, refresh)
       .subscribe()
     return () => {
       supabase.removeChannel(channel)
@@ -191,16 +228,17 @@ export function PaymentsClientView() {
 
   React.useEffect(() => {
     setPage(1)
-  }, [search, statusFilter, sort])
+  }, [debouncedSearch, statusFilter, sort])
 
   const hasActiveFilters = search !== "" || statusFilter !== "ALL"
   const clearFilters = () => {
     setSearch("")
+    setDebouncedSearch("")
     setStatusFilter("ALL")
   }
 
   const filteredPayments = React.useMemo(() => {
-    const q = search.toLowerCase().trim()
+    const q = debouncedSearch.toLowerCase().trim()
     const list = payments.filter((p) => {
       const matchSearch =
         !q ||
@@ -234,7 +272,7 @@ export function PaymentsClientView() {
           return 0
       }
     })
-  }, [payments, search, statusFilter, sort])
+  }, [payments, debouncedSearch, statusFilter, sort])
 
   const pagedPayments = React.useMemo(() => {
     const start = (page - 1) * PAGE_SIZE
@@ -250,6 +288,7 @@ export function PaymentsClientView() {
   const unlinkedPayments = React.useMemo(() => payments.filter((p) => !p.studentId), [payments])
 
   const openCreateModal = () => {
+    void loadStudentOptions()
     setFormState({ ...EMPTY_FORM, paymentDate: toIstDateKey(new Date()) })
     setPayErrors({})
     setPayDirty(false)
@@ -257,6 +296,7 @@ export function PaymentsClientView() {
   }
 
   const openEditModal = (p: PaymentRecord) => {
+    void loadStudentOptions()
     setFormState({
       id: p.id,
       invoiceRef: p.invoiceRef,

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import dynamic from "next/dynamic"
 import { NativeSelect } from "@/components/ui/select"
 import { Plus, UserPlus, FileText, CheckSquare, Calendar, ChevronDown } from "lucide-react"
 import { PwButton } from "@/components/design-system"
@@ -10,11 +11,17 @@ import { Input, Textarea } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { DatePicker } from "@/components/ui/date-picker"
 import { TimePicker } from "@/components/ui/time-picker"
-import { AppointmentFormModal } from "@/components/forms/appointment-form-modal"
 import { combineIstDateTimeToIso, toIstDateKey } from "@/lib/date-time"
 import { toast } from "sonner"
 import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error"
+import { invalidateCachePrefix } from "@/lib/cache/crm-cache"
 import { createClient } from "@/lib/supabase/client"
+
+const AppointmentFormModal = dynamic(
+  () =>
+    import("@/components/forms/appointment-form-modal").then((m) => m.AppointmentFormModal),
+  { ssr: false }
+)
 
 type ActionType = "lead" | "application" | "task" | "appointment" | null
 
@@ -182,6 +189,8 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
           },
         ])
         if (error) throw error
+        invalidateCachePrefix("leads:")
+        invalidateCachePrefix("today:")
         toast.success("Lead saved to Supabase")
       } else if (activeModal === "application") {
         const appRef = `APP-${Date.now().toString().slice(-6)}`
@@ -196,6 +205,8 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
           },
         ])
         if (error) throw error
+        invalidateCachePrefix("applications:")
+        invalidateCachePrefix("today:")
         toast.success(`Application ${appRef} created in Supabase`)
       } else if (activeModal === "task") {
         const dueIso = combineIstDateTimeToIso(
@@ -217,6 +228,8 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
           },
         ])
         if (error) throw error
+        invalidateCachePrefix("tasks:")
+        invalidateCachePrefix("today:")
         toast.success("Task scheduled in Supabase")
       }
 
@@ -305,10 +318,16 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
       </div>
 
       {/* Appointment Modal */}
-      <AppointmentFormModal
-        open={activeModal === "appointment"}
-        onOpenChange={(open) => !open && setActiveModal(null)}
-      />
+      {activeModal === "appointment" && (
+        <AppointmentFormModal
+          open={true}
+          onOpenChange={(open) => !open && setActiveModal(null)}
+          onCreated={() => {
+            invalidateCachePrefix("appointments:")
+            invalidateCachePrefix("today:")
+          }}
+        />
+      )}
 
       {/* Lead / Application / Task Modal */}
       <Modal

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useSearchParams } from "next/navigation"
 import {
   AlertTriangle,
   Calendar,
@@ -15,6 +16,12 @@ import {
 } from "lucide-react"
 import type { CRMTask } from "@/lib/crm-types"
 import { createClient } from "@/lib/supabase/client"
+import {
+  getCachedAuthUser,
+  getCachedQuery,
+  invalidateCachePrefix,
+  setCachedQuery,
+} from "@/lib/cache/crm-cache"
 import { DatePicker } from "@/components/ui/date-picker"
 import { TimePicker } from "@/components/ui/time-picker"
 import {
@@ -159,7 +166,10 @@ type TimeView = "overdue" | "today" | "upcoming" | "all" | "completed"
 type TaskSortKey = "title" | "entityName" | "category" | "assignedStaff" | "priority" | "dueDate"
 
 const TASK_PRIORITY_RANK: Record<string, number> = { Urgent: 4, High: 3, Medium: 2, Low: 1 }
-const PAGE_SIZE = 15
+const PAGE_SIZE = 25
+
+const TASK_LIST_COLUMNS =
+  "id, title, description, assigned_to, student_id, lead_id, due_date, priority, category, status, completed_at, profiles(full_name), students(first_name, last_name), leads(full_name)"
 
 interface TaskFormState {
   id?: string
@@ -185,15 +195,21 @@ const getEmptyForm = (defaultOwnerId = ""): TaskFormState => ({
 })
 
 export function TasksClientView({ defaultCategory }: { defaultCategory?: string }) {
+  const searchParams = useSearchParams()
+  const filterParam = searchParams.get("filter")
+  const resolvedDefaultCategory =
+    defaultCategory || (filterParam === "followups" ? "ALL_FOLLOWUPS" : undefined)
+
   const [tasks, setTasks] = React.useState<TaskRow[]>([])
   const [loading, setLoading] = React.useState(true)
   const [fetchError, setFetchError] = React.useState<string | null>(null)
 
-  const [viewTab, setViewTab] = React.useState<TimeView>(defaultCategory ? "all" : "today")
+  const [viewTab, setViewTab] = React.useState<TimeView>(resolvedDefaultCategory ? "all" : "today")
   const [search, setSearch] = React.useState("")
+  const [debouncedSearch, setDebouncedSearch] = React.useState("")
   const [priorityFilter, setPriorityFilter] = React.useState("ALL")
   const [staffFilter, setStaffFilter] = React.useState("ALL")
-  const [categoryFilter, setCategoryFilter] = React.useState(defaultCategory || "ALL")
+  const [categoryFilter, setCategoryFilter] = React.useState(resolvedDefaultCategory || "ALL")
   const [sort, setSort] = React.useState<SortState<TaskSortKey>>({
     key: "dueDate",
     direction: "asc",
@@ -209,20 +225,40 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
   const [people, setPeople] = React.useState<PersonOption[]>([])
   const [owners, setOwners] = React.useState<OwnerOption[]>([])
 
-  const fetchTasks = React.useCallback(async () => {
+  React.useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 300)
+    return () => clearTimeout(t)
+  }, [search])
+
+  const fetchTasks = React.useCallback(async (force = false) => {
     setFetchError(null)
     try {
+      const user = await getCachedAuthUser()
+      if (!force) {
+        const cached = getCachedQuery<TaskRow[]>("tasks:list")
+        if (cached) {
+          setTasks(cached.data)
+          setLoading(false)
+          if (!cached.isStale) return
+        }
+      }
+
       const supabase = createClient()
       const { data, error } = await supabase
         .from("tasks")
-        .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
+        .select(TASK_LIST_COLUMNS)
         .order("due_date", { ascending: true })
+        .limit(500)
       if (error) {
         setFetchError(error.message)
         return
       }
       if (data) {
-        setTasks(data.map(mapDbTask))
+        const mapped = data.map(mapDbTask)
+        setTasks(mapped)
+        if (user?.id) {
+          setCachedQuery("tasks:list", mapped, user.id)
+        }
       }
     } catch (err) {
       setFetchError(err instanceof Error ? err.message : "Failed to load tasks")
@@ -232,13 +268,19 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
   }, [])
 
   const fetchLinkOptions = React.useCallback(async () => {
+    if (people.length > 0 && owners.length > 0) return
     const supabase = createClient()
     const [studentsRes, leadsRes, profilesRes] = await Promise.all([
       supabase
         .from("students")
         .select("id, first_name, last_name")
-        .order("created_at", { ascending: false }),
-      supabase.from("leads").select("id, full_name").order("created_at", { ascending: false }),
+        .order("created_at", { ascending: false })
+        .limit(300),
+      supabase
+        .from("leads")
+        .select("id, full_name")
+        .order("created_at", { ascending: false })
+        .limit(300),
       supabase
         .from("profiles")
         .select("id, full_name, role")
@@ -264,24 +306,28 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
     if (profilesRes.data) {
       setOwners(profilesRes.data.map((p) => ({ id: p.id, name: p.full_name || "Owner" })))
     }
-  }, [])
+  }, [people.length, owners.length])
 
   React.useEffect(() => {
     fetchTasks()
-    fetchLinkOptions()
     const supabase = createClient()
+    const refresh = () => {
+      invalidateCachePrefix("tasks:")
+      invalidateCachePrefix("today:")
+      fetchTasks(true)
+    }
     const channel = supabase
       .channel("tasks-live-sync")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tasks" }, () => fetchTasks())
+      .on("postgres_changes", { event: "*", schema: "public", table: "tasks" }, refresh)
       .subscribe()
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [fetchTasks, fetchLinkOptions])
+  }, [fetchTasks])
 
   React.useEffect(() => {
     setPage(1)
-  }, [viewTab, search, priorityFilter, staffFilter, categoryFilter, sort])
+  }, [viewTab, debouncedSearch, priorityFilter, staffFilter, categoryFilter, sort])
 
   const todayKey = toIstDateKey(new Date())
   const nowMs = Date.now()
@@ -313,13 +359,14 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
 
   const clearFilters = () => {
     setSearch("")
+    setDebouncedSearch("")
     setPriorityFilter("ALL")
     setStaffFilter("ALL")
     setCategoryFilter("ALL")
   }
 
   const filteredTasks = React.useMemo(() => {
-    const q = search.toLowerCase().trim()
+    const q = debouncedSearch.toLowerCase().trim()
     const list = tasks.filter((t) => {
       const isCompleted = t.status === "Completed"
       const dueMs = new Date(t.dueDate).getTime()
@@ -361,7 +408,7 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
           return (new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()) * mult
       }
     })
-  }, [tasks, viewTab, search, priorityFilter, staffFilter, categoryFilter, sort, todayKey, nowMs])
+  }, [tasks, viewTab, debouncedSearch, priorityFilter, staffFilter, categoryFilter, sort, todayKey, nowMs])
 
   const pagedTasks = React.useMemo(() => {
     const start = (page - 1) * PAGE_SIZE
@@ -396,6 +443,8 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
       pwToast.error("Failed to update task", error.message)
       return
     }
+    invalidateCachePrefix("tasks:")
+    invalidateCachePrefix("today:")
     pwToast.success(nextCompleted ? "Task completed" : "Task reopened")
   }
 
@@ -407,11 +456,14 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
       pwToast.error("Failed to delete task", error.message)
       return
     }
+    invalidateCachePrefix("tasks:")
+    invalidateCachePrefix("today:")
     setTasks((prev) => prev.filter((t) => t.id !== id))
     pwToast.success(`Task "${title}" deleted`)
   }
 
   const openCreateModal = () => {
+    void fetchLinkOptions()
     setFormState(getEmptyForm(owners[0]?.id || ""))
     setTaskErrors({})
     setTaskDirty(false)
@@ -419,6 +471,7 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
   }
 
   const openEditModal = (t: TaskRow) => {
+    void fetchLinkOptions()
     setFormState({
       id: t.id,
       title: t.title,
@@ -500,12 +553,14 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
           return
         }
         setTasks((prev) => prev.map((t) => (t.id === formState.id ? mapDbTask(data) : t)))
+        invalidateCachePrefix("tasks:")
+        invalidateCachePrefix("today:")
         pwToast.success("Task updated")
       } else {
         const { data, error } = await supabase
           .from("tasks")
           .insert([{ ...payload, status: "pending" }])
-          .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
+          .select(TASK_LIST_COLUMNS)
           .single()
 
         if (error || !data) {
@@ -513,6 +568,8 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
           return
         }
         setTasks((prev) => [mapDbTask(data), ...prev])
+        invalidateCachePrefix("tasks:")
+        invalidateCachePrefix("today:")
         pwToast.success("Task scheduled")
       }
       setTaskDirty(false)

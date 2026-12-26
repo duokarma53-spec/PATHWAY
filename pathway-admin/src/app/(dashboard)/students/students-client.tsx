@@ -1,7 +1,9 @@
 "use client"
 
 import * as React from "react"
+import dynamic from "next/dynamic"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import {
   Search,
   Download,
@@ -21,8 +23,21 @@ import {
   Calendar,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import {
+  getCachedAuthUser,
+  getCachedQuery,
+  invalidateCachePrefix,
+  setCachedQuery,
+} from "@/lib/cache/crm-cache"
 import type { Student } from "@/lib/crm-types"
-import { DocumentsClientView } from "../documents/documents-client"
+
+const DocumentsClientView = dynamic(
+  () => import("../documents/documents-client").then((m) => m.DocumentsClientView),
+  {
+    ssr: false,
+    loading: () => <PwTableSkeleton rows={6} columns={5} />,
+  }
+)
 import {
   ListPagination,
   SortableHead,
@@ -105,7 +120,56 @@ type StudentSortKey =
   | "documentProgress"
   | "applicationsCount"
 
-const PAGE_SIZE = 15
+const PAGE_SIZE = 25
+
+const STUDENT_LIST_COLUMNS =
+  "id, first_name, last_name, email, phone, target_country, career_goals, target_intake, status, document_progress, total_billed, total_paid, assigned_counsellor, created_at, profiles(full_name), applications(id)"
+
+const STUDENT_UI_STATUS_TO_DB: Record<string, string[]> = {
+  Prospect: ["prospect"],
+  Counselling: ["counselling"],
+  Application: ["active"],
+  "Offer Received": ["offer_received"],
+  "Deposit Paid": ["deposit_paid"],
+  "Visa Processing": ["pre_departure"],
+  "Visa Approved": ["visa_approved"],
+  Enrolled: ["enrolled"],
+  Completed: ["alumni"],
+  Lost: ["inactive"],
+}
+
+const STUDENT_SORT_COL: Record<StudentSortKey, string> = {
+  name: "first_name",
+  destination: "target_country",
+  counsellor: "assigned_counsellor",
+  status: "status",
+  visaStatus: "status",
+  documentProgress: "document_progress",
+  applicationsCount: "created_at",
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function applyStudentServerFilters<T extends { eq: any; in: any; or: any }>(
+  query: T,
+  opts: { search: string; statusFilter: string; destFilter: string }
+): T {
+  let q = query
+  if (opts.statusFilter !== "ALL") {
+    const mapped = STUDENT_UI_STATUS_TO_DB[opts.statusFilter]
+    if (mapped && mapped.length === 1) q = q.eq("status", mapped[0])
+    else if (mapped && mapped.length > 1) q = q.in("status", mapped)
+  }
+  if (opts.destFilter !== "ALL") {
+    q = q.eq("target_country", opts.destFilter)
+  }
+  const term = opts.search.trim().replace(/[,%()]/g, " ")
+  if (term) {
+    q = q.or(
+      `first_name.ilike.%${term}%,last_name.ilike.%${term}%,email.ilike.%${term}%,phone.ilike.%${term}%,career_goals.ilike.%${term}%`
+    )
+  }
+  return q
+}
 
 interface StudentNoteItem {
   id: string
@@ -138,15 +202,31 @@ interface EditStudentForm {
 }
 
 export function StudentsClientView({
-  initialTab = "students",
+  initialTab,
 }: {
   initialTab?: "students" | "pending-documents"
 }) {
-  const [activeTab, setActiveTab] = React.useState<"students" | "pending-documents">(initialTab)
+  const searchParams = useSearchParams()
+  const urlTab = searchParams.get("tab")
+  const resolvedInitialTab: "students" | "pending-documents" =
+    initialTab || (urlTab === "pending-documents" ? "pending-documents" : "students")
+
+  const [activeTab, setActiveTab] = React.useState<"students" | "pending-documents">(
+    resolvedInitialTab
+  )
   const [students, setStudents] = React.useState<Student[]>([])
+  const [totalCount, setTotalCount] = React.useState(0)
+  const [summaryStats, setSummaryStats] = React.useState({
+    total: 0,
+    visaProcessing: 0,
+    visaApproved: 0,
+    avgDocs: 0,
+  })
+  const [destinations, setDestinations] = React.useState<string[]>([])
   const [loading, setLoading] = React.useState(true)
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const [search, setSearch] = React.useState("")
+  const [debouncedSearch, setDebouncedSearch] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState("ALL")
   const [destFilter, setDestFilter] = React.useState("ALL")
   const [counsellorFilter, setCounsellorFilter] = React.useState("ALL")
@@ -175,43 +255,119 @@ export function StudentsClientView({
   const [savingEdit, setSavingEdit] = React.useState(false)
 
   React.useEffect(() => {
-    setActiveTab(initialTab)
-  }, [initialTab])
+    setActiveTab(resolvedInitialTab)
+  }, [resolvedInitialTab])
 
-  const fetchStudents = React.useCallback(async () => {
-    setLoading(true)
-    setLoadError(null)
-    try {
-      const supabase = createClient()
-      const { data, error } = await supabase
-        .from("students")
-        .select("*, profiles(full_name), applications(id)")
-        .order("created_at", { ascending: false })
-      if (error) {
-        setLoadError(error.message)
-        return
+  React.useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 300)
+    return () => clearTimeout(t)
+  }, [search])
+
+  const cacheKey = React.useMemo(
+    () =>
+      `students:page:${page}:q:${debouncedSearch}:st:${statusFilter}:dest:${destFilter}:sort:${sort.key}:${sort.direction}`,
+    [page, debouncedSearch, statusFilter, destFilter, sort]
+  )
+
+  const fetchStudents = React.useCallback(
+    async (force = false) => {
+      setLoadError(null)
+      try {
+        const user = await getCachedAuthUser()
+
+        if (!force) {
+          const cached = getCachedQuery<{
+            rows: Student[]
+            totalCount: number
+            summaryStats: { total: number; visaProcessing: number; visaApproved: number; avgDocs: number }
+            destinations: string[]
+          }>(cacheKey)
+          if (cached) {
+            setStudents(cached.data.rows)
+            setTotalCount(cached.data.totalCount)
+            setSummaryStats(cached.data.summaryStats)
+            setDestinations(cached.data.destinations)
+            setLoading(false)
+            if (!cached.isStale) return
+          }
+        }
+
+        if (students.length === 0) setLoading(true)
+        const supabase = createClient()
+        const from = (page - 1) * PAGE_SIZE
+        const to = from + PAGE_SIZE - 1
+        const sortColumn = STUDENT_SORT_COL[sort.key] || "created_at"
+
+        const [listRes, statsRes] = await Promise.all([
+          applyStudentServerFilters(
+            supabase
+              .from("students")
+              .select(STUDENT_LIST_COLUMNS, { count: "exact" })
+              .order(sortColumn, { ascending: sort.direction === "asc" })
+              .range(from, to),
+            { search: debouncedSearch, statusFilter, destFilter }
+          ),
+          supabase.from("students").select("status, document_progress, target_country").limit(500),
+        ])
+
+        if (listRes.error) {
+          setLoadError(listRes.error.message)
+          return
+        }
+
+        const mappedRows = (listRes.data || []).map(mapDbStudent)
+        const nextTotal = listRes.count ?? mappedRows.length
+
+        const allMeta = statsRes.data || []
+        const metaTotal = allMeta.length || nextTotal
+        const visaProcessing = allMeta.filter((s) => s.status === "pre_departure").length
+        const visaApproved = allMeta.filter((s) => s.status === "visa_approved").length
+        const avgDocs = allMeta.length
+          ? Math.round(
+              allMeta.reduce((acc, s) => acc + Number(s.document_progress || 0), 0) / allMeta.length
+            )
+          : 0
+        const nextStats = { total: metaTotal, visaProcessing, visaApproved, avgDocs }
+        const uniqueDests = Array.from(
+          new Set(allMeta.map((s) => s.target_country).filter(Boolean) as string[])
+        ).sort()
+
+        setStudents(mappedRows)
+        setTotalCount(nextTotal)
+        setSummaryStats(nextStats)
+        setDestinations(uniqueDests)
+
+        if (user?.id) {
+          setCachedQuery(
+            cacheKey,
+            { rows: mappedRows, totalCount: nextTotal, summaryStats: nextStats, destinations: uniqueDests },
+            user.id
+          )
+        }
+      } catch (err: unknown) {
+        setLoadError(err instanceof Error ? err.message : "Failed to load students")
+      } finally {
+        setLoading(false)
       }
-      if (data) {
-        setStudents(data.map(mapDbStudent))
-      }
-    } catch (err: unknown) {
-      setLoadError(err instanceof Error ? err.message : "Failed to load students")
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cacheKey, page, debouncedSearch, statusFilter, destFilter, sort]
+  )
 
   React.useEffect(() => {
     fetchStudents()
     const supabase = createClient()
     const channel = supabase
       .channel("students-live-sync")
-      .on("postgres_changes", { event: "*", schema: "public", table: "students" }, () =>
-        fetchStudents()
-      )
-      .on("postgres_changes", { event: "*", schema: "public", table: "documents" }, () =>
-        fetchStudents()
-      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "students" }, () => {
+        invalidateCachePrefix("students:")
+        invalidateCachePrefix("today:")
+        fetchStudents(true)
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "documents" }, () => {
+        invalidateCachePrefix("students:")
+        fetchStudents(true)
+      })
       .subscribe()
     return () => {
       supabase.removeChannel(channel)
@@ -220,7 +376,7 @@ export function StudentsClientView({
 
   React.useEffect(() => {
     setPage(1)
-  }, [search, statusFilter, destFilter, counsellorFilter, sort])
+  }, [debouncedSearch, statusFilter, destFilter, counsellorFilter, sort])
 
   const openStudentDrawer = React.useCallback(async (stu: Student) => {
     setDrawerStudent(stu)
@@ -355,9 +511,11 @@ export function StudentsClientView({
         .eq("id", editForm.id)
 
       if (error) throw error
+      invalidateCachePrefix("students:")
+      invalidateCachePrefix("today:")
       pwToast.success("Student profile updated")
       setEditOpen(false)
-      await fetchStudents()
+      await fetchStudents(true)
       if (drawerStudent?.id === editForm.id) {
         setDrawerStudent((prev) =>
           prev
@@ -462,10 +620,6 @@ export function StudentsClientView({
     }
   }
 
-  const destinations = React.useMemo(
-    () => Array.from(new Set(students.map((s) => s.destination).filter(Boolean))).sort(),
-    [students]
-  )
   const counsellors = React.useMemo(
     () => Array.from(new Set(students.map((s) => s.counsellor).filter(Boolean))).sort(),
     [students]
@@ -476,57 +630,35 @@ export function StudentsClientView({
 
   const clearFilters = () => {
     setSearch("")
+    setDebouncedSearch("")
     setStatusFilter("ALL")
     setDestFilter("ALL")
     setCounsellorFilter("ALL")
   }
 
   const filteredStudents = React.useMemo(() => {
-    const q = search.toLowerCase().trim()
-    const list = students.filter((s) => {
-      const matchSearch =
-        !q ||
-        s.name.toLowerCase().includes(q) ||
-        s.email.toLowerCase().includes(q) ||
-        s.studentCode.toLowerCase().includes(q) ||
-        s.course.toLowerCase().includes(q)
+    if (counsellorFilter === "ALL") return students
+    return students.filter((s) => s.counsellor === counsellorFilter)
+  }, [students, counsellorFilter])
 
-      const matchStatus = statusFilter === "ALL" || s.status === statusFilter
-      const matchDest = destFilter === "ALL" || s.destination === destFilter
-      const matchCounsellor = counsellorFilter === "ALL" || s.counsellor === counsellorFilter
+  const pagedStudents = filteredStudents
 
-      return matchSearch && matchStatus && matchDest && matchCounsellor
-    })
-
-    const mult = sort.direction === "asc" ? 1 : -1
-    return [...list].sort((a, b) => {
-      switch (sort.key) {
-        case "name":
-          return a.name.localeCompare(b.name) * mult
-        case "destination":
-          return a.destination.localeCompare(b.destination) * mult
-        case "counsellor":
-          return a.counsellor.localeCompare(b.counsellor) * mult
-        case "status":
-          return a.status.localeCompare(b.status) * mult
-        case "visaStatus":
-          return a.visaStatus.localeCompare(b.visaStatus) * mult
-        case "documentProgress":
-          return (a.documentProgress - b.documentProgress) * mult
-        case "applicationsCount":
-          return (a.applicationsCount - b.applicationsCount) * mult
-        default:
-          return 0
-      }
-    })
-  }, [students, search, statusFilter, destFilter, counsellorFilter, sort])
-
-  const pagedStudents = React.useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
-    return filteredStudents.slice(start, start + PAGE_SIZE)
-  }, [filteredStudents, page])
-
-  const handleExportCSV = () => {
+  const handleExportCSV = async () => {
+    const supabase = createClient()
+    const sortColumn = STUDENT_SORT_COL[sort.key] || "created_at"
+    const { data, error } = await applyStudentServerFilters(
+      supabase
+        .from("students")
+        .select(STUDENT_LIST_COLUMNS)
+        .order(sortColumn, { ascending: sort.direction === "asc" })
+        .limit(1000),
+      { search: debouncedSearch, statusFilter, destFilter }
+    )
+    if (error) {
+      pwToast.error("Could not export students", error.message)
+      return
+    }
+    const exportList = (data || []).map(mapDbStudent)
     const headers = [
       "Student ID",
       "Name",
@@ -540,7 +672,7 @@ export function StudentsClientView({
       "Visa Status",
       "Docs %",
     ]
-    const rows = filteredStudents.map((s) => [
+    const rows = exportList.map((s) => [
       s.studentCode,
       `"${s.name}"`,
       s.email,
@@ -561,7 +693,7 @@ export function StudentsClientView({
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
-    pwToast.success(`Exported ${filteredStudents.length} student records`)
+    pwToast.success(`Exported ${exportList.length} student records`)
   }
 
   const handleDeleteStudent = async (id: string, name: string) => {
@@ -572,14 +704,13 @@ export function StudentsClientView({
       pwToast.error("Failed to delete student", error.message)
       return
     }
+    invalidateCachePrefix("students:")
+    invalidateCachePrefix("today:")
     setStudents((prev) => prev.filter((s) => s.id !== id))
     if (drawerStudent?.id === id) setDrawerStudent(null)
     pwToast.success(`Student "${name}" deleted`)
+    fetchStudents(true)
   }
-
-  const avgDocs = Math.round(
-    students.reduce((acc, s) => acc + s.documentProgress, 0) / (students.length || 1)
-  )
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-14 min-w-0">
@@ -614,7 +745,7 @@ export function StudentsClientView({
         value={activeTab}
         onValueChange={setActiveTab}
         items={[
-          { value: "students", label: "All Students", count: students.length },
+          { value: "students", label: "All Students", count: summaryStats.total },
           { value: "pending-documents", label: "Pending Documents" },
         ]}
       />
@@ -627,7 +758,7 @@ export function StudentsClientView({
             <PwErrorState
               title="Could not load students"
               message={loadError}
-              onRetry={fetchStudents}
+              onRetry={() => fetchStudents(true)}
             />
           )}
 
@@ -644,33 +775,25 @@ export function StudentsClientView({
               <PwStatCard
                 variant="orange"
                 title="Enrolled Students"
-                value={students.length}
+                value={summaryStats.total}
                 subtitle="Live Supabase records"
                 icon={GraduationCap}
               />
               <PwStatCard
                 title="Visa Processing"
-                value={
-                  students.filter(
-                    (s) => s.status === "Visa Processing" || s.visaStatus === "Lodged"
-                  ).length
-                }
+                value={summaryStats.visaProcessing}
                 subtitle="In visa workflow"
                 icon={ShieldCheck}
               />
               <PwStatCard
                 title="Visa Approved"
-                value={
-                  students.filter(
-                    (s) => s.status === "Visa Approved" || s.visaStatus === "Approved"
-                  ).length
-                }
+                value={summaryStats.visaApproved}
                 subtitle="Ready for departure"
                 icon={ShieldCheck}
               />
               <PwStatCard
                 title="Avg Document Progress"
-                value={`${students.length ? avgDocs : 0}%`}
+                value={`${summaryStats.avgDocs}%`}
                 subtitle="Verified checklist ratio"
                 icon={FileCheck2}
               />
@@ -751,7 +874,7 @@ export function StudentsClientView({
           <div className="rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] overflow-hidden">
             {loading ? (
               <PwTableSkeleton rows={6} columns={7} />
-            ) : students.length === 0 ? (
+            ) : pagedStudents.length === 0 && !hasActiveFilters ? (
               <div className="p-6">
                 <PwEmptyState
                   icon={GraduationCap}
@@ -951,7 +1074,7 @@ export function StudentsClientView({
                 <ListPagination
                   page={page}
                   pageSize={PAGE_SIZE}
-                  totalItems={filteredStudents.length}
+                  totalItems={totalCount}
                   onPageChange={setPage}
                 />
               </>
