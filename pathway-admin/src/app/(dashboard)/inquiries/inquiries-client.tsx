@@ -21,6 +21,7 @@ import Link from "next/link"
 import { toast } from "sonner"
 import { createClient } from "@/lib/supabase/client"
 import { mapDbLeadToLead } from "@/lib/leads/lead-mapper"
+import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error"
 
 export function InquiriesClientView() {
   const [inquiries, setInquiries] = React.useState<Lead[]>([])
@@ -39,14 +40,14 @@ export function InquiriesClientView() {
         .order("created_at", { ascending: false });
 
       if (error) {
-        toast.error("Failed to load inquiries: " + error.message);
+        toast.error(toFriendlyErrorMessage(error, "Failed to load inquiries. Please try again."));
         return;
       }
       if (data !== null) {
         setInquiries(data.map((row) => mapDbLeadToLead(row, "WEB")));
       }
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to load inquiries");
+      toast.error(toFriendlyErrorMessage(err, "Failed to load inquiries. Please try again."));
     } finally {
       setIsLoading(false);
     }
@@ -80,13 +81,13 @@ export function InquiriesClientView() {
       const supabase = createClient();
       const { error } = await supabase.from("leads").delete().eq("id", id);
       if (error) {
-        toast.error(`Failed to delete inquiry: ${error.message}`);
+        toast.error(toFriendlyErrorMessage(error, "Failed to delete inquiry. Please try again."));
         return;
       }
       setInquiries((prev) => prev.filter((l) => l.id !== id));
       toast.success(`Inquiry for ${name} deleted`);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to delete inquiry");
+      toast.error(toFriendlyErrorMessage(err, "Failed to delete inquiry. Please try again."));
     }
   };
 
@@ -109,12 +110,12 @@ export function InquiriesClientView() {
       ]);
 
       if (error) {
-        toast.error(`Failed to create task: ${error.message}`);
+        toast.error(toFriendlyErrorMessage(error, "Failed to create follow-up task. Please try again."));
         return;
       }
       toast.success(`Follow-up task saved for ${lead.name}`);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to create task");
+      toast.error(toFriendlyErrorMessage(err, "Failed to create follow-up task. Please try again."));
     }
   }
 

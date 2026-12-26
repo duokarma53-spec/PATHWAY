@@ -3,6 +3,7 @@ import { createClient as createAdminClient, type SupabaseClient } from "@supabas
 import { createClient as createSsrClient } from "@/lib/supabase/server";
 import { requireCrmOwner } from "@/lib/auth/verify-owner";
 import { collectEducationFeeds, isSimilarHeadline } from "@/lib/news/aggregator";
+import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -42,7 +43,7 @@ async function runSyncWithClient(supabase: SupabaseClient) {
 
   if (fetchErr) {
     return NextResponse.json(
-      { ok: false, error: fetchErr.message || "Database read error (ensure news_updates table exists)" },
+      { ok: false, error: toFriendlyErrorMessage(fetchErr, "Could not read education updates.") },
       { status: 500 }
     );
   }
@@ -71,12 +72,15 @@ async function runSyncWithClient(supabase: SupabaseClient) {
           id: "global",
           last_synced_at: nowIso,
           last_status: "error",
-          error_message: insertErr.message,
+          error_message: toFriendlyErrorMessage(insertErr, "Sync storage error."),
           updated_at: nowIso,
         },
         { onConflict: "id" }
       );
-      return NextResponse.json({ ok: false, error: insertErr.message }, { status: 500 });
+      return NextResponse.json(
+        { ok: false, error: toFriendlyErrorMessage(insertErr, "Could not save synced updates.") },
+        { status: 500 }
+      );
     }
     insertedCount = insertedData?.length ?? toInsert.length;
   }

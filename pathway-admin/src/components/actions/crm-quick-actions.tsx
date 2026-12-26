@@ -3,6 +3,7 @@
 import * as React from "react"
 import { NativeSelect } from "@/components/ui/select"
 import { Plus, UserPlus, FileText, CheckSquare, Calendar, ChevronDown } from "lucide-react"
+import { PwButton } from "@/components/design-system"
 import { Button } from "@/components/ui/button"
 import { Modal } from "@/components/ui/modal"
 import { Input, Textarea } from "@/components/ui/input"
@@ -12,6 +13,7 @@ import { TimePicker } from "@/components/ui/time-picker"
 import { AppointmentFormModal } from "@/components/forms/appointment-form-modal"
 import { combineIstDateTimeToIso, toIstDateKey } from "@/lib/date-time"
 import { toast } from "sonner"
+import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error"
 import { createClient } from "@/lib/supabase/client"
 
 type ActionType = "lead" | "application" | "task" | "appointment" | null
@@ -222,7 +224,7 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
       setActiveModal(null)
       setFormData({})
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to save record")
+      toast.error(toFriendlyErrorMessage(err, "Failed to save record. Please try again."))
     } finally {
       setLoading(false)
     }
@@ -231,23 +233,24 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
   return (
     <>
       <div className="relative inline-block text-left" ref={dropdownRef}>
-        <Button
+        <PwButton
           type="button"
           size="sm"
+          variant="primary"
           onClick={() => setDropdownOpen((open) => !open)}
           aria-expanded={dropdownOpen}
           aria-haspopup="menu"
           className={className}
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4" aria-hidden="true" />
           <span>New</span>
-          <ChevronDown className="h-3.5 w-3.5 opacity-80" />
-        </Button>
+          <ChevronDown className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
+        </PwButton>
 
         {dropdownOpen && (
           <div
             role="menu"
-            className="origin-top-right absolute right-0 mt-1.5 w-52 rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] shadow-[var(--ds-shadow-overlay)] p-1 z-50"
+            className="origin-top-right absolute right-0 mt-2 w-52 rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-overlay)] p-1.5 z-50 space-y-0.5"
           >
             <button
               type="button"
@@ -256,9 +259,9 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
                 setActiveModal("lead")
                 setDropdownOpen(false)
               }}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 text-[14px] font-medium text-[var(--ds-text)] hover:bg-[var(--ds-bg)] rounded-[4px] transition-colors text-left"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[var(--pw-ink)] hover:bg-[var(--pw-surface-subtle)] rounded-[12px] transition-colors text-left cursor-pointer"
             >
-              <UserPlus className="h-4 w-4 text-[var(--ds-accent)] shrink-0" />
+              <UserPlus className="h-4 w-4 text-[var(--pw-orange)] shrink-0" aria-hidden="true" />
               <span>New Lead</span>
             </button>
             <button
@@ -268,9 +271,9 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
                 setActiveModal("application")
                 setDropdownOpen(false)
               }}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 text-[14px] font-medium text-[var(--ds-text)] hover:bg-[var(--ds-bg)] rounded-[4px] transition-colors text-left"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[var(--pw-ink)] hover:bg-[var(--pw-surface-subtle)] rounded-[12px] transition-colors text-left cursor-pointer"
             >
-              <FileText className="h-4 w-4 text-[var(--ds-accent)] shrink-0" />
+              <FileText className="h-4 w-4 text-[var(--pw-orange)] shrink-0" aria-hidden="true" />
               <span>New Application</span>
             </button>
             <button
@@ -280,9 +283,9 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
                 setActiveModal("appointment")
                 setDropdownOpen(false)
               }}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 text-[14px] font-medium text-[var(--ds-text)] hover:bg-[var(--ds-bg)] rounded-[4px] transition-colors text-left"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[var(--pw-ink)] hover:bg-[var(--pw-surface-subtle)] rounded-[12px] transition-colors text-left cursor-pointer"
             >
-              <Calendar className="h-4 w-4 text-[var(--ds-accent)] shrink-0" />
+              <Calendar className="h-4 w-4 text-[var(--pw-orange)] shrink-0" aria-hidden="true" />
               <span>New Appointment</span>
             </button>
             <button
@@ -292,9 +295,9 @@ export function CRMQuickActions({ className }: { variant?: string; className?: s
                 setActiveModal("task")
                 setDropdownOpen(false)
               }}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 text-[14px] font-medium text-[var(--ds-text)] hover:bg-[var(--ds-bg)] rounded-[4px] transition-colors text-left"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-[var(--pw-ink)] hover:bg-[var(--pw-surface-subtle)] rounded-[12px] transition-colors text-left cursor-pointer"
             >
-              <CheckSquare className="h-4 w-4 text-[var(--ds-accent)] shrink-0" />
+              <CheckSquare className="h-4 w-4 text-[var(--pw-orange)] shrink-0" aria-hidden="true" />
               <span>New Task</span>
             </button>
           </div>

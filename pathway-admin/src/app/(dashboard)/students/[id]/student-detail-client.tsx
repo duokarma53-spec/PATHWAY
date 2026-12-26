@@ -1,34 +1,31 @@
 "use client"
 
 import * as React from "react"
-import { NativeSelect } from "@/components/ui/select"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
 import {
   ArrowLeft,
-  Mail,
-  Phone,
-  MessageCircle,
+  Calendar,
   CheckCircle2,
   Clock,
-  FileText,
-  GraduationCap,
-  Globe,
-  Upload,
-  ShieldCheck,
-  Send,
-  Trash2,
-  Eye,
   Download,
-  Lock,
-  HardDrive,
+  ExternalLink,
+  Eye,
   FilePlus2,
-  Loader2,
+  FileText,
+  Globe,
+  GraduationCap,
+  HardDrive,
+  Lock,
+  Mail,
+  Pencil,
+  Phone,
+  MessageCircle,
+  Send,
+  ShieldCheck,
+  Trash2,
+  Upload,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input, Textarea } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Modal } from "@/components/ui/modal"
-import { DatePicker } from "@/components/ui/date-picker"
-import { StatusBadge, PriorityBadge } from "@/components/ui/status-badge"
 import type {
   ActivityLog,
   Appointment,
@@ -38,6 +35,8 @@ import type {
   Student,
   StudentDocument,
 } from "@/lib/crm-types"
+import type { ApplicationStatus } from "@/components/ui/status-badge"
+import { DatePicker } from "@/components/ui/date-picker"
 import { createClient } from "@/lib/supabase/client"
 import { useAdminProfile } from "@/lib/profile/use-admin-profile"
 import { useLocalVault } from "@/lib/local-vault/vault-context"
@@ -50,9 +49,19 @@ import {
 } from "@/lib/local-vault/documents-service"
 import { VaultBanner } from "@/components/documents/vault-banner"
 import { DocumentPreviewDialog } from "@/components/documents/document-preview-dialog"
-import Link from "next/link"
-import { toast } from "sonner"
-import { useRouter } from "next/navigation"
+import {
+  PwButton,
+  PwEmptyState,
+  PwErrorState,
+  PwInput,
+  PwModal,
+  PwSelect,
+  PwSkeleton,
+  PwStatusBadge,
+  PwTabs,
+  PwTextarea,
+  pwToast,
+} from "@/components/design-system"
 
 interface NoteItem {
   id: string
@@ -63,6 +72,25 @@ interface NoteItem {
   isPinned?: boolean
 }
 
+interface StudentEditForm {
+  firstName: string
+  lastName: string
+  email: string
+  phone: string
+  dob: string
+  passportNumber: string
+  city: string
+  country: string
+  gradeLevel: string
+  currentInstitution: string
+  academicScore: string
+  englishScore: string
+  targetCountry: string
+  careerGoals: string
+  targetIntake: string
+  status: string
+}
+
 const STUDENT_STATUS_MAP: Record<string, Student["status"]> = {
   active: "Application",
   enrolled: "Enrolled",
@@ -71,6 +99,33 @@ const STUDENT_STATUS_MAP: Record<string, Student["status"]> = {
   alumni: "Completed",
   inactive: "Lost",
 }
+
+const DB_APP_STAGE_TO_UI: Record<string, ApplicationStatus> = {
+  university_shortlisted: "Shortlisted",
+  documents_pending: "Documents Pending",
+  ready_to_apply: "Ready to Apply",
+  application_submitted: "Application Submitted",
+  under_university_review: "Under Review",
+  conditional_offer_received: "Conditional Offer",
+  unconditional_offer_received: "Unconditional Offer",
+  deposit_pending: "Deposit Pending",
+  fee_deposit_paid: "Deposit Paid",
+  cas_i20_issued: "Visa Processing",
+  visa_applied: "Visa Processing",
+  visa_approved_enrolled: "Completed",
+  rejected: "Rejected",
+  withdrawn: "Rejected",
+}
+
+type DetailTab =
+  | "overview"
+  | "applications"
+  | "documents"
+  | "tasks"
+  | "appointments"
+  | "notes"
+  | "payments"
+  | "activity"
 
 export function StudentDetailClient({ studentId }: { studentId: string }) {
   const router = useRouter()
@@ -86,8 +141,10 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
   } = useLocalVault()
 
   const [loading, setLoading] = React.useState(true)
+  const [fetchError, setFetchError] = React.useState<string | null>(null)
   const [notFound, setNotFound] = React.useState(false)
   const [student, setStudent] = React.useState<Student | null>(null)
+  const [editFormInitial, setEditFormInitial] = React.useState<StudentEditForm | null>(null)
   const [studentApps, setStudentApps] = React.useState<Application[]>([])
   const [docs, setDocs] = React.useState<StudentDocument[]>([])
   const [tasks, setTasks] = React.useState<CRMTask[]>([])
@@ -96,10 +153,33 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
   const [notes, setNotes] = React.useState<NoteItem[]>([])
   const [activityLogs, setActivityLogs] = React.useState<ActivityLog[]>([])
   const [newNote, setNewNote] = React.useState("")
+  const [savingNote, setSavingNote] = React.useState(false)
 
-  const [activeTab, setActiveTab] = React.useState<
-    "overview" | "applications" | "documents" | "tasks" | "appointments" | "notes" | "payments" | "activity"
-  >("overview")
+  const [activeTab, setActiveTab] = React.useState<DetailTab>("overview")
+
+  // Edit Student Modal state
+  const [editOpen, setEditOpen] = React.useState(false)
+  const [editForm, setEditForm] = React.useState<StudentEditForm>({
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    dob: "",
+    passportNumber: "",
+    city: "",
+    country: "India",
+    gradeLevel: "",
+    currentInstitution: "",
+    academicScore: "",
+    englishScore: "",
+    targetCountry: "United Kingdom",
+    careerGoals: "",
+    targetIntake: "",
+    status: "active",
+  })
+  const [editErrors, setEditErrors] = React.useState<Record<string, string>>({})
+  const [editDirty, setEditDirty] = React.useState(false)
+  const [savingEdit, setSavingEdit] = React.useState(false)
 
   // Local Vault Upload / Preview states
   const [showDocModal, setShowDocModal] = React.useState(false)
@@ -118,6 +198,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
   const [previewFile, setPreviewFile] = React.useState<File | null>(null)
 
   const loadStudentBundle = React.useCallback(async () => {
+    setFetchError(null)
     try {
       const supabase = createClient()
       const { data: stuRow, error: stuErr } = await supabase
@@ -126,15 +207,41 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
         .eq("id", studentId)
         .maybeSingle()
 
-      if (stuErr || !stuRow) {
+      if (stuErr) {
+        setFetchError(stuErr.message)
+        setLoading(false)
+        return
+      }
+
+      if (!stuRow) {
         setNotFound(true)
         setLoading(false)
         return
       }
 
+      setNotFound(false)
       const fullName = `${stuRow.first_name || ""} ${stuRow.last_name || ""}`.trim() || "Student"
       const totalBilled = Number(stuRow.total_billed || 0)
       const totalPaid = Number(stuRow.total_paid || 0)
+
+      setEditFormInitial({
+        firstName: stuRow.first_name || "",
+        lastName: stuRow.last_name || "",
+        email: stuRow.email || "",
+        phone: stuRow.phone || "",
+        dob: stuRow.dob || "",
+        passportNumber: stuRow.passport_number || "",
+        city: stuRow.city || "",
+        country: stuRow.country || "India",
+        gradeLevel: stuRow.grade_level || "",
+        currentInstitution: stuRow.current_institution || "",
+        academicScore: stuRow.academic_score || "",
+        englishScore: stuRow.english_test_score || "",
+        targetCountry: stuRow.target_country || "United Kingdom",
+        careerGoals: stuRow.career_goals || "",
+        targetIntake: stuRow.target_intake || "",
+        status: stuRow.status || "active",
+      })
 
       const mappedStudent: Student = {
         id: stuRow.id,
@@ -160,7 +267,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
         destination: stuRow.target_country || "Study Abroad",
         course: stuRow.career_goals || "Higher Education",
         intake: stuRow.target_intake || "Upcoming Intake",
-        counsellor: stuRow.profiles?.full_name || "Counsellor",
+        counsellor: stuRow.profiles?.full_name || "Owner",
         status: STUDENT_STATUS_MAP[stuRow.status] || "Application",
         visaStatus: stuRow.status === "visa_approved" ? "Approved" : "Not Applied",
         enrollmentStatus: stuRow.status === "enrolled" ? "Enrolled" : "Pending",
@@ -227,10 +334,29 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
             counsellor: mappedStudent.counsellor,
             applicationDate: a.submission_date || "",
             deadline: a.deadline || "Rolling",
-            status: "Application Submitted",
-            offerStatus: "Pending",
-            depositStatus: "Not Required",
-            visaStatus: "Not Started",
+            status: DB_APP_STAGE_TO_UI[a.status] || "Shortlisted",
+            offerStatus:
+              a.offer_status === "conditional"
+                ? "Conditional"
+                : a.offer_status === "unconditional"
+                ? "Unconditional"
+                : a.offer_status === "declined"
+                ? "Declined"
+                : "Pending",
+            depositStatus:
+              a.deposit_status === "paid"
+                ? "Paid"
+                : a.deposit_status === "pending"
+                ? "Pending"
+                : "Not Required",
+            visaStatus:
+              a.visa_status === "granted"
+                ? "Granted"
+                : a.visa_status === "in_process"
+                ? "In Process"
+                : a.visa_status === "refused"
+                ? "Refused"
+                : "Not Started",
             fees: a.tuition_fee || "—",
           }))
         )
@@ -250,8 +376,10 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
             entityType: "Student",
             entityId: studentId,
             entityName: fullName,
-            dueDate: t.due_date || new Date().toISOString(),
-            dueTime: t.due_date ? new Date(t.due_date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "",
+            dueDate: t.due_date || "",
+            dueTime: t.due_date
+              ? new Date(t.due_date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+              : "",
             priority:
               t.priority === "urgent"
                 ? "Urgent"
@@ -280,7 +408,9 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
             counsellor: a.profiles?.full_name || mappedStudent.counsellor,
             type: "Initial Counselling",
             date: a.scheduled_at ? new Date(a.scheduled_at).toISOString().slice(0, 10) : "",
-            time: a.scheduled_at ? new Date(a.scheduled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "",
+            time: a.scheduled_at
+              ? new Date(a.scheduled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+              : "",
             duration: `${a.duration_minutes || 45} mins`,
             mode: a.mode || "Office In-Person",
             status:
@@ -329,10 +459,10 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
         setNotes(
           notesRes.data.map((n) => ({
             id: n.id,
-            author: n.profiles?.full_name || "Counsellor",
-            role: n.profiles?.role || "Staff",
+            author: n.profiles?.full_name || "Owner",
+            role: n.profiles?.role || "Owner",
             content: n.content,
-            timestamp: n.created_at ? new Date(n.created_at).toLocaleString() : "",
+            timestamp: n.created_at ? new Date(n.created_at).toLocaleString("en-IN") : "",
             isPinned: Boolean(n.is_pinned),
           }))
         )
@@ -342,18 +472,18 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
         setActivityLogs(
           logsRes.data.map((l) => ({
             id: l.id,
-            actor: l.actor_name || "Staff",
-            actorRole: "Staff",
+            actor: l.actor_name || "Owner",
+            actorRole: "Owner",
             action: l.action,
             entity: fullName,
             entityCode: String(l.entity_id || "").slice(0, 8),
-            timestamp: l.created_at ? new Date(l.created_at).toLocaleString() : "",
+            timestamp: l.created_at ? new Date(l.created_at).toLocaleString("en-IN") : "",
             type: (l.entity_type as ActivityLog["type"]) || "student",
           }))
         )
       }
     } catch (err) {
-      console.error("Error loading student profile:", err)
+      setFetchError(err instanceof Error ? err.message : "Failed to load student profile")
     } finally {
       setLoading(false)
     }
@@ -364,13 +494,92 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
     const supabase = createClient()
     const channel = supabase
       .channel(`student-${studentId}-realtime`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "documents", filter: `student_id=eq.${studentId}` }, () => loadStudentBundle())
-      .on("postgres_changes", { event: "*", schema: "public", table: "notes", filter: `student_id=eq.${studentId}` }, () => loadStudentBundle())
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "documents", filter: `student_id=eq.${studentId}` },
+        () => loadStudentBundle()
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "notes", filter: `student_id=eq.${studentId}` },
+        () => loadStudentBundle()
+      )
       .subscribe()
     return () => {
       supabase.removeChannel(channel)
     }
   }, [studentId, loadStudentBundle])
+
+  const openEditModal = () => {
+    if (!editFormInitial) return
+    setEditForm(editFormInitial)
+    setEditErrors({})
+    setEditDirty(false)
+    setEditOpen(true)
+  }
+
+  const updateEditField = <K extends keyof StudentEditForm>(key: K, value: StudentEditForm[K]) => {
+    setEditForm((prev) => ({ ...prev, [key]: value }))
+    setEditDirty(true)
+    if (editErrors[key]) {
+      setEditErrors((prev) => {
+        const next = { ...prev }
+        delete next[key]
+        return next
+      })
+    }
+  }
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const errors: Record<string, string> = {}
+    if (!editForm.firstName.trim()) errors.firstName = "First name is required."
+    if (!editForm.lastName.trim()) errors.lastName = "Last name is required."
+    if (editForm.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editForm.email.trim())) {
+      errors.email = "Enter a valid email address."
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setEditErrors(errors)
+      return
+    }
+
+    setSavingEdit(true)
+    const supabase = createClient()
+    const { error } = await supabase
+      .from("students")
+      .update({
+        first_name: editForm.firstName.trim(),
+        last_name: editForm.lastName.trim(),
+        email: editForm.email.trim() || null,
+        phone: editForm.phone.trim() || null,
+        dob: editForm.dob.trim() || null,
+        passport_number: editForm.passportNumber.trim() || null,
+        city: editForm.city.trim() || null,
+        country: editForm.country.trim() || "India",
+        grade_level: editForm.gradeLevel.trim() || null,
+        current_institution: editForm.currentInstitution.trim() || null,
+        academic_score: editForm.academicScore.trim() || null,
+        english_test_score: editForm.englishScore.trim() || null,
+        target_country: editForm.targetCountry.trim() || "United Kingdom",
+        career_goals: editForm.careerGoals.trim() || null,
+        target_intake: editForm.targetIntake.trim() || null,
+        status: editForm.status,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", studentId)
+
+    setSavingEdit(false)
+    if (error) {
+      pwToast.error("Failed to save student", error.message)
+      return
+    }
+
+    setEditDirty(false)
+    setEditOpen(false)
+    pwToast.success("Student profile updated")
+    loadStudentBundle()
+  }
 
   const canReadDocLocally = React.useCallback(
     (doc: StudentDocument) => {
@@ -395,12 +604,12 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
   const handleDownloadLocal = async (doc: StudentDocument, existing?: File | null) => {
     if (!canReadDocLocally(doc) || !doc.localRelativePath) {
-      toast.error(`Stored locally on ${doc.vaultLabel || "the host laptop"}`)
+      pwToast.error(`Stored locally on ${doc.vaultLabel || "the host laptop"}`)
       return
     }
     const file = existing || (await readDocumentFromVault(doc.localRelativePath))
     if (!file) {
-      toast.error("File not found on disk")
+      pwToast.error("File not found on disk")
       return
     }
     const url = URL.createObjectURL(file)
@@ -417,16 +626,20 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
     const supabase = createClient()
     const { error } = await supabase
       .from("documents")
-      .update({ status: STATUS_UI_TO_DB.Approved, is_verified: true, updated_at: new Date().toISOString() })
+      .update({
+        status: STATUS_UI_TO_DB.Approved,
+        is_verified: true,
+        updated_at: new Date().toISOString(),
+      })
       .eq("id", doc.id)
 
     if (error) {
-      toast.error("Failed to approve document")
+      pwToast.error("Failed to approve document", error.message)
       return
     }
     await recalculateStudentDocumentProgress(studentId)
     await logDocumentAudit("document_approved", doc.id, profile.name, { fileName: doc.fileName })
-    toast.success("Document verified and approved")
+    pwToast.success("Document verified and approved")
     loadStudentBundle()
   }
 
@@ -434,12 +647,17 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
     if (!window.confirm(`Remove "${doc.fileName}"?`)) return
     await deleteDocumentFromVault(doc.id, doc.localRelativePath)
     await recalculateStudentDocumentProgress(studentId)
-    toast.success("Document removed")
+    pwToast.success("Document removed")
     loadStudentBundle()
   }
 
   const handleDocModalSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (docModalMode === "upload" && !selectedFile) {
+      setDocModalError("Please select a file.")
+      return
+    }
+    setDocModalError(null)
     setSubmittingDoc(true)
     try {
       const supabase = createClient()
@@ -464,16 +682,15 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
         ])
         if (error) throw error
         await recalculateStudentDocumentProgress(studentId)
-        toast.success("Document request added")
+        pwToast.success("Document request added")
+        setDocModalDirty(false)
         setShowDocModal(false)
         loadStudentBundle()
         return
       }
 
-      if (!selectedFile) {
-        toast.error("Please select a file")
-        return
-      }
+      if (!selectedFile) return
+
       if (vaultStatus === "unlinked") {
         const linked = await linkVault("Office Laptop Vault")
         if (!linked) return
@@ -481,7 +698,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
         const unlocked = await unlockVault()
         if (!unlocked) return
       } else if (vaultStatus === "unsupported") {
-        toast.error("Raw files can only be saved from desktop Chrome/Edge.")
+        pwToast.error("Raw files can only be saved from desktop Chrome/Edge.")
         return
       }
 
@@ -496,7 +713,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
       })
 
       if (!res.success) {
-        toast.error(res.error || "Failed to save locally")
+        pwToast.error(res.error || "Failed to save locally")
         return
       }
 
@@ -504,17 +721,18 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
       await logDocumentAudit("document_uploaded_local", res.docId, profile.name, {
         fileName: selectedFile.name,
       })
-      toast.success(
+      pwToast.success(
         res.queuedOffline
           ? "Saved locally — metadata queued for sync"
           : "Saved to Laptop Local Vault & synced"
       )
+      setDocModalDirty(false)
       setShowDocModal(false)
       setFulfillingDoc(null)
       setSelectedFile(null)
       loadStudentBundle()
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed")
+      pwToast.error(err instanceof Error ? err.message : "Failed")
     } finally {
       setSubmittingDoc(false)
     }
@@ -526,10 +744,10 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
     const supabase = createClient()
     const { error } = await supabase.from("students").delete().eq("id", student.id)
     if (error) {
-      toast.error("Failed to delete student")
+      pwToast.error("Failed to delete student", error.message)
       return
     }
-    toast.success(`Student "${student.name}" deleted`)
+    pwToast.success(`Student "${student.name}" deleted`)
     router.push("/students")
   }
 
@@ -543,7 +761,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
       .update({ status: nextCompleted ? "completed" : "pending" })
       .eq("id", taskId)
     if (error) {
-      toast.error(error.message || "Failed to update task")
+      pwToast.error(error.message || "Failed to update task")
       return
     }
     setTasks((prev) =>
@@ -551,12 +769,13 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
         t.id === taskId ? { ...t, status: nextCompleted ? "Completed" : "Pending" } : t
       )
     )
-    toast.success("Task updated")
+    pwToast.success("Task updated")
   }
 
   const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newNote.trim()) return
+    setSavingNote(true)
     const supabase = createClient()
     const { data, error } = await supabase
       .from("notes")
@@ -564,14 +783,15 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
       .select()
       .single()
 
+    setSavingNote(false)
     if (error) {
-      toast.error("Failed to save note")
+      pwToast.error("Failed to save note", error.message)
       return
     }
 
     setNotes((prev) => [
       {
-        id: data?.id || "sn-" + Date.now(),
+        id: data?.id || `sn-${Date.now()}`,
         author: profile.name,
         role: profile.role,
         content: newNote.trim(),
@@ -580,159 +800,208 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
       ...prev,
     ])
     setNewNote("")
-    toast.success("Internal note saved to Supabase")
+    pwToast.success("Internal note saved")
   }
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 text-[var(--ds-text-secondary)] gap-3">
-        <Loader2 className="h-6 w-6 animate-spin text-[var(--ds-accent)]" />
-        <p className="text-xs">Loading live student profile from Supabase...</p>
+      <div className="flex flex-col gap-6 max-w-7xl mx-auto pb-16">
+        <div className="flex items-center justify-between">
+          <PwSkeleton className="h-9 w-40 rounded-full" />
+          <PwSkeleton className="h-9 w-56 rounded-full" />
+        </div>
+        <div className="rounded-[20px] border border-[var(--pw-border)] bg-[var(--pw-surface)] p-6 space-y-4">
+          <div className="flex items-center gap-4">
+            <PwSkeleton className="h-16 w-16 rounded-[16px]" />
+            <div className="space-y-2 flex-1">
+              <PwSkeleton className="h-7 w-64" />
+              <PwSkeleton className="h-4 w-96 max-w-full" />
+            </div>
+          </div>
+          <PwSkeleton className="h-3 w-full" />
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <PwSkeleton className="h-48 rounded-[18px]" />
+          <PwSkeleton className="h-48 rounded-[18px]" />
+        </div>
+      </div>
+    )
+  }
+
+  if (fetchError) {
+    return (
+      <div className="flex flex-col gap-4 max-w-7xl mx-auto pb-16">
+        <PwButton variant="secondary" size="sm" asChild className="w-fit">
+          <Link href="/students">
+            <ArrowLeft className="h-4 w-4" /> Back to Students
+          </Link>
+        </PwButton>
+        <PwErrorState
+          title="Could not load student profile"
+          message={fetchError}
+          onRetry={loadStudentBundle}
+        />
       </div>
     )
   }
 
   if (notFound || !student) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 text-center gap-3">
-        <h2 className="text-xl font-bold text-[var(--ds-text)]">Student Not Found</h2>
-        <p className="text-xs text-[var(--ds-text-secondary)]">This student record does not exist in Supabase.</p>
-        <Button asChild variant="outline" size="sm" className="rounded-[8px]">
-          <Link href="/students">Back to Students</Link>
-        </Button>
+      <div className="max-w-7xl mx-auto pb-16">
+        <PwEmptyState
+          icon={GraduationCap}
+          title="Student Not Found"
+          description="This student record does not exist or has been removed."
+          actionLabel="Back to Students"
+          onAction={() => router.push("/students")}
+        />
       </div>
     )
   }
 
-  const tabs = [
-    { id: "overview", label: "Overview", count: null },
-    { id: "applications", label: "Applications", count: studentApps.length },
-    { id: "documents", label: "Documents", count: docs.length },
-    { id: "tasks", label: "Tasks", count: tasks.length },
-    { id: "appointments", label: "Appointments", count: studentAppts.length },
-    { id: "notes", label: "Notes", count: notes.length },
-    { id: "payments", label: "Payments", count: studentPayments.length },
-    { id: "activity", label: "Activity", count: null },
+  const tabItems = [
+    { value: "overview", label: "Overview" },
+    { value: "applications", label: "Applications", count: studentApps.length },
+    { value: "documents", label: "Documents", count: docs.length },
+    { value: "tasks", label: "Tasks", count: tasks.length },
+    { value: "appointments", label: "Appointments", count: studentAppts.length },
+    { value: "notes", label: "Notes", count: notes.length },
+    { value: "payments", label: "Payments", count: studentPayments.length },
+    { value: "activity", label: "Activity" },
   ]
+
+  const digits = student.phone.replace(/[^0-9]/g, "")
 
   return (
     <div className="flex flex-col gap-6 max-w-7xl mx-auto pb-16 min-w-0">
-      {/* Back button */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <Button
-            variant="ghost"
-            size="sm"
-            asChild
-            className="rounded-[8px] bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text)] hover:text-[var(--ds-accent)] border border-[var(--ds-border)] text-xs h-8 px-3"
-          >
-            <Link href="/students" className="flex items-center gap-1.5">
+      {/* Top Action Row */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <PwButton variant="secondary" size="sm" asChild>
+            <Link href="/students">
               <ArrowLeft className="h-3.5 w-3.5" /> Back to Students
             </Link>
-          </Button>
-          <span className="text-[var(--ds-text-secondary)]">•</span>
-          <span className="text-xs tabular-nums font-semibold px-2 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-accent)]">
+          </PwButton>
+          <span className="inline-flex items-center rounded-full border border-[var(--pw-border)] bg-[var(--pw-surface)] px-3 py-1 text-[12px] font-semibold text-[var(--pw-ink)] tabular-nums">
             {student.studentCode}
           </span>
-          <span className="text-xs text-[var(--ds-text-secondary)] hidden sm:inline">
-            Enrolled since {student.createdAt}
-          </span>
+          {student.createdAt && (
+            <span className="text-[12px] text-[var(--pw-ink-muted)] hidden sm:inline tabular-nums">
+              Enrolled since {student.createdAt}
+            </span>
+          )}
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleDeleteStudent}
-          className="border-[var(--ds-danger)]/40 bg-[var(--ds-danger-subtle)] text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] hover:text-[var(--ds-danger)] rounded-[8px] text-xs h-8 px-3 flex items-center gap-1.5"
-        >
-          <Trash2 className="h-3.5 w-3.5" /> Delete Student
-        </Button>
+        <div className="flex items-center gap-2">
+          <PwButton variant="secondary" size="sm" onClick={openEditModal}>
+            <Pencil className="h-3.5 w-3.5" /> Edit Student
+          </PwButton>
+          <PwButton variant="danger" size="sm" onClick={handleDeleteStudent}>
+            <Trash2 className="h-3.5 w-3.5" /> Delete Student
+          </PwButton>
+        </div>
       </div>
 
       {/* Header Profile Card */}
-      <div className="relative rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] p-6 md:p-8 overflow-hidden">
-        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="flex items-start md:items-center gap-5">
-            <div className="h-16 w-16 md:h-20 md:w-20 rounded-[8px] bg-[var(--ds-accent-subtle)] border-2 border-[var(--ds-accent)] flex items-center justify-center font-extrabold text-xl md:text-2xl text-[var(--ds-accent)] shrink-0">
+      <div className="rounded-[20px] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-6 md:p-8">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="flex items-start md:items-center gap-4 md:gap-5">
+            <div className="h-16 w-16 md:h-20 md:w-20 rounded-[18px] bg-[var(--pw-orange-subtle)] border border-[var(--pw-orange)]/25 flex items-center justify-center font-bold text-[22px] text-[var(--pw-orange-text)] shrink-0">
               {student.avatar || student.name.slice(0, 2).toUpperCase()}
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2 min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--ds-text)]">
+                <h1 className="text-[24px] md:text-[28px] font-bold tracking-tight text-[var(--pw-ink)]">
                   {student.name}
                 </h1>
-                <StatusBadge status={student.status} />
-                <span className="px-2.5 py-0.5 rounded-[4px] text-xs font-semibold bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-border)] flex items-center gap-1">
-                  <ShieldCheck className="h-3 w-3" /> Visa: {student.visaStatus}
+                <PwStatusBadge status={student.status} />
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--pw-canvas)] border border-[var(--pw-border)] px-2.5 py-0.5 text-[12px] font-medium text-[var(--pw-ink-secondary)]">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[var(--pw-success)]" /> Visa: {student.visaStatus}
                 </span>
               </div>
 
-              <p className="text-xs md:text-sm text-[var(--ds-text-secondary)] flex flex-wrap items-center gap-2">
-                <span>Target: <strong className="text-[var(--ds-text)]">{student.course}</strong></span>
-                <span className="text-[var(--ds-text-secondary)]">•</span>
-                <span className="inline-flex items-center gap-1 text-[var(--ds-text)]">
-                  <Globe className="h-3.5 w-3.5 text-[var(--ds-accent)]" />
+              <p className="text-[13px] text-[var(--pw-ink-secondary)] flex flex-wrap items-center gap-2">
+                <span>
+                  Target: <strong className="text-[var(--pw-ink)] font-semibold">{student.course}</strong>
+                </span>
+                <span className="text-[var(--pw-border-strong)]">•</span>
+                <span className="inline-flex items-center gap-1 text-[var(--pw-ink)] font-medium">
+                  <Globe className="h-3.5 w-3.5 text-[var(--pw-orange-text)]" />
                   {student.destination}
                 </span>
-                <span className="text-[var(--ds-text-secondary)]">•</span>
-                <span>Intake: <strong className="text-[var(--ds-accent)]">{student.intake}</strong></span>
-                <span className="text-[var(--ds-text-secondary)]">•</span>
-                <span>Counsellor: <strong className="text-[var(--ds-text)]">{student.counsellor}</strong></span>
+                <span className="text-[var(--pw-border-strong)]">•</span>
+                <span>
+                  Intake: <strong className="text-[var(--pw-ink)] font-semibold">{student.intake}</strong>
+                </span>
+                <span className="text-[var(--pw-border-strong)]">•</span>
+                <span>
+                  Counsellor: <strong className="text-[var(--pw-ink)] font-semibold">{student.counsellor}</strong>
+                </span>
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {student.phone && (
               <>
+                <PwButton variant="secondary" size="sm" asChild>
+                  <a href={`tel:${student.phone}`}>
+                    <Phone className="h-3.5 w-3.5" /> Call
+                  </a>
+                </PwButton>
                 <a
-                  href={`tel:${student.phone}`}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] text-xs font-semibold bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text)] border border-[var(--ds-border)]"
-                >
-                  <Phone className="h-3.5 w-3.5 text-[var(--ds-accent)]" /> Call
-                </a>
-                <a
-                  href={`https://wa.me/${student.phone.replace(/[^0-9]/g, "")}`}
+                  href={`https://wa.me/${digits}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] text-xs font-semibold bg-[var(--ds-success-subtle)] hover:bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)]"
+                  className="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-[13px] font-medium bg-[var(--pw-success-subtle)] text-[var(--pw-success)] border border-[#BCE3CD] hover:opacity-90 transition-opacity"
                 >
                   <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
                 </a>
               </>
             )}
             {student.email && (
-              <a
-                href={`mailto:${student.email}`}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] text-xs font-semibold bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text)] border border-[var(--ds-border)]"
-              >
-                <Mail className="h-3.5 w-3.5 text-[var(--ds-warning)]" /> Email
-              </a>
+              <PwButton variant="secondary" size="sm" asChild>
+                <a href={`mailto:${student.email}`}>
+                  <Mail className="h-3.5 w-3.5" /> Email
+                </a>
+              </PwButton>
             )}
           </div>
         </div>
 
-        <div className="mt-6 pt-5 border-t border-[var(--ds-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="mt-6 pt-5 border-t border-[var(--pw-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3 flex-1 max-w-md">
-            <span className="text-xs font-medium text-[var(--ds-text-secondary)] whitespace-nowrap">Documents Verified:</span>
-            <div className="flex-1 bg-[var(--ds-bg)] h-2.5 rounded-[4px] overflow-hidden border border-[var(--ds-border)]">
+            <span className="text-[12px] font-medium text-[var(--pw-ink-secondary)] whitespace-nowrap">
+              Documents Verified
+            </span>
+            <div className="flex-1 bg-[var(--pw-canvas)] h-2.5 rounded-full overflow-hidden border border-[var(--pw-border)]">
               <div
-                className="bg-emerald-400 h-full rounded-[4px] transition-all duration-500"
-                style={{ width: `${student.documentProgress}%` }}
+                className="bg-[var(--pw-success)] h-full rounded-full transition-all duration-500"
+                style={{ width: `${Math.min(100, Math.max(0, student.documentProgress))}%` }}
               />
             </div>
-            <span className="text-xs font-bold text-[var(--ds-success)] tabular-nums">{student.documentProgress}%</span>
+            <span className="text-[13px] font-bold text-[var(--pw-success)] tabular-nums">
+              {student.documentProgress}%
+            </span>
           </div>
 
-          <div className="flex items-center gap-5 text-xs">
+          <div className="flex items-center gap-6 text-[13px] tabular-nums">
             <div>
-              <span className="text-[var(--ds-text-secondary)]">Total Paid: </span>
-              <strong className="text-[var(--ds-text)]">₹{student.totalPaid.toLocaleString("en-IN")}</strong>
+              <span className="text-[var(--pw-ink-muted)]">Total Paid: </span>
+              <strong className="text-[var(--pw-ink)] font-bold">
+                ₹{student.totalPaid.toLocaleString("en-IN")}
+              </strong>
             </div>
             <div>
-              <span className="text-[var(--ds-text-secondary)]">Balance Due: </span>
-              <strong className={student.balanceDue > 0 ? "text-[var(--ds-warning)] font-bold" : "text-[var(--ds-success)]"}>
+              <span className="text-[var(--pw-ink-muted)]">Balance Due: </span>
+              <strong
+                className={
+                  student.balanceDue > 0
+                    ? "text-[var(--pw-warning)] font-bold"
+                    : "text-[var(--pw-success)] font-bold"
+                }
+              >
                 ₹{student.balanceDue.toLocaleString("en-IN")}
               </strong>
             </div>
@@ -741,83 +1010,67 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
       </div>
 
       {/* Tabs */}
-      <div className="border-b border-[var(--ds-border)] flex items-center gap-1 overflow-x-auto custom-scrollbar pb-px">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id as typeof activeTab)}
-            className={`px-4 py-3 text-xs md:text-sm font-semibold rounded-t-xl transition-all border-b-2 flex items-center gap-2 whitespace-nowrap ${
-              activeTab === tab.id
-                ? "border-orange-500 text-[var(--ds-accent)] bg-[var(--ds-accent-subtle)]"
-                : "border-transparent text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)]"
-            }`}
-          >
-            <span>{tab.label}</span>
-            {tab.count !== null && (
-              <span
-                className={`px-2 py-0.5 rounded-[4px] text-[10px] font-bold ${
-                  activeTab === tab.id
-                    ? "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-accent)]"
-                    : "bg-[var(--ds-bg)] text-[var(--ds-text-secondary)]"
-                }`}
-              >
-                {tab.count}
-              </span>
-            )}
-          </button>
-        ))}
+      <div className="overflow-x-auto pb-1">
+        <PwTabs
+          ariaLabel="Student profile sections"
+          items={tabItems}
+          value={activeTab}
+          onValueChange={(v) => setActiveTab(v as DetailTab)}
+        />
       </div>
 
       {activeTab === "overview" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] overflow-hidden">
-            <div className="px-6 py-4 border-b border-[var(--ds-border)] flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[var(--ds-text)] flex items-center gap-2">
-                <Globe className="h-4 w-4 text-[var(--ds-accent)]" /> Personal &amp; Identification
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="rounded-[18px] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] overflow-hidden">
+            <div className="px-6 py-4 border-b border-[var(--pw-border)]">
+              <h3 className="text-[15px] font-semibold text-[var(--pw-ink)] flex items-center gap-2">
+                <Globe className="h-4 w-4 text-[var(--pw-orange-text)]" /> Personal &amp; Identification
               </h3>
             </div>
-            <div className="p-6 grid grid-cols-2 gap-5 text-xs md:text-sm">
+            <div className="p-6 grid grid-cols-2 gap-5 text-[13px]">
               <div>
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Passport Number</p>
-                <p className="font-semibold text-[var(--ds-text)] tabular-nums">{student.passportNumber}</p>
+                <p className="text-[var(--pw-ink-muted)] text-[11px] font-medium mb-1">Passport Number</p>
+                <p className="font-semibold text-[var(--pw-ink)] tabular-nums">{student.passportNumber}</p>
               </div>
               <div>
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Date of Birth</p>
-                <p className="font-medium text-[var(--ds-text)]">{student.dob}</p>
+                <p className="text-[var(--pw-ink-muted)] text-[11px] font-medium mb-1">Date of Birth</p>
+                <p className="font-medium text-[var(--pw-ink)] tabular-nums">{student.dob}</p>
               </div>
               <div>
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">City &amp; Country</p>
-                <p className="font-medium text-[var(--ds-text)]">{student.city}, {student.country}</p>
+                <p className="text-[var(--pw-ink-muted)] text-[11px] font-medium mb-1">City &amp; Country</p>
+                <p className="font-medium text-[var(--pw-ink)]">
+                  {student.city}, {student.country}
+                </p>
               </div>
               <div>
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Enrolled Since</p>
-                <p className="font-medium text-[var(--ds-text)]">{student.createdAt}</p>
+                <p className="text-[var(--pw-ink-muted)] text-[11px] font-medium mb-1">Enrolled Since</p>
+                <p className="font-medium text-[var(--pw-ink)] tabular-nums">{student.createdAt || "—"}</p>
               </div>
             </div>
           </div>
 
-          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] overflow-hidden">
-            <div className="px-6 py-4 border-b border-[var(--ds-border)] flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[var(--ds-text)] flex items-center gap-2">
-                <GraduationCap className="h-4 w-4 text-[var(--ds-success)]" /> Academic &amp; English Scores
+          <div className="rounded-[18px] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] overflow-hidden">
+            <div className="px-6 py-4 border-b border-[var(--pw-border)]">
+              <h3 className="text-[15px] font-semibold text-[var(--pw-ink)] flex items-center gap-2">
+                <GraduationCap className="h-4 w-4 text-[var(--pw-success)]" /> Academic &amp; English Scores
               </h3>
             </div>
-            <div className="p-6 grid grid-cols-2 gap-5 text-xs md:text-sm">
+            <div className="p-6 grid grid-cols-2 gap-5 text-[13px]">
               <div>
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Qualification</p>
-                <p className="font-semibold text-[var(--ds-text)]">{student.highestQualification}</p>
+                <p className="text-[var(--pw-ink-muted)] text-[11px] font-medium mb-1">Qualification</p>
+                <p className="font-semibold text-[var(--pw-ink)]">{student.highestQualification}</p>
               </div>
               <div>
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Institution</p>
-                <p className="font-medium text-[var(--ds-text)]">{student.institution}</p>
+                <p className="text-[var(--pw-ink-muted)] text-[11px] font-medium mb-1">Institution</p>
+                <p className="font-medium text-[var(--pw-ink)]">{student.institution}</p>
               </div>
               <div>
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Score</p>
-                <p className="font-bold text-[var(--ds-success)]">{student.gpaOrPercentage}</p>
+                <p className="text-[var(--pw-ink-muted)] text-[11px] font-medium mb-1">Academic Score</p>
+                <p className="font-bold text-[var(--pw-success)] tabular-nums">{student.gpaOrPercentage}</p>
               </div>
               <div>
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">English Score</p>
-                <p className="font-bold text-[var(--ds-accent)]">{student.englishScore}</p>
+                <p className="text-[var(--pw-ink-muted)] text-[11px] font-medium mb-1">English Score</p>
+                <p className="font-bold text-[var(--pw-orange-text)] tabular-nums">{student.englishScore}</p>
               </div>
             </div>
           </div>
@@ -826,33 +1079,46 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
       {activeTab === "applications" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-[var(--ds-text)]">University Applications ({studentApps.length})</h3>
-            <Button size="sm" asChild className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white text-xs rounded-[8px]">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-[16px] font-semibold text-[var(--pw-ink)]">
+              University Applications ({studentApps.length})
+            </h3>
+            <PwButton variant="secondary" size="sm" asChild>
               <Link href="/applications">View Pipeline</Link>
-            </Button>
+            </PwButton>
           </div>
           {studentApps.length === 0 ? (
-            <p className="text-xs text-[var(--ds-text-secondary)] py-8 text-center rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)]">
-              No university applications linked to this student yet.
-            </p>
+            <PwEmptyState
+              icon={FileText}
+              title="No applications linked yet"
+              description="Create an application for this student from Applications or the top bar New menu."
+            />
           ) : (
             <div className="grid gap-3">
               {studentApps.map((app) => (
-                <div key={app.id} className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-5">
+                <div
+                  key={app.id}
+                  className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] p-5"
+                >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <h4 className="text-base font-bold text-[var(--ds-text)]">{app.university}</h4>
-                        <StatusBadge status={app.status} />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h4 className="text-[15px] font-bold text-[var(--pw-ink)]">{app.university}</h4>
+                        <PwStatusBadge status={app.status} />
                       </div>
-                      <p className="text-xs text-[var(--ds-text-secondary)]">
-                        {app.course} • {app.country} • Intake: <strong className="text-[var(--ds-accent)]">{app.intake}</strong>
+                      <p className="text-[13px] text-[var(--pw-ink-secondary)]">
+                        {app.course} • {app.country} • Intake:{" "}
+                        <strong className="text-[var(--pw-ink)]">{app.intake}</strong>
                       </p>
-                      <p className="text-[11px] text-[var(--ds-text-secondary)] tabular-nums">
+                      <p className="text-[12px] text-[var(--pw-ink-muted)] tabular-nums">
                         Ref: {app.applicationCode} • Tuition: {app.fees} • Deadline: {app.deadline}
                       </p>
                     </div>
+                    <PwButton variant="secondary" size="sm" asChild>
+                      <Link href={`/applications/${app.id}`}>
+                        Open <ExternalLink className="h-3.5 w-3.5" />
+                      </Link>
+                    </PwButton>
                   </div>
                 </div>
               ))}
@@ -867,129 +1133,157 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-bold text-[var(--ds-text)]">Student Documents ({docs.length})</h3>
-              <p className="text-xs text-[var(--ds-text-secondary)]">Raw files live on your laptop SSD; metadata syncs across devices.</p>
+              <h3 className="text-[16px] font-semibold text-[var(--pw-ink)]">
+                Student Documents ({docs.length})
+              </h3>
+              <p className="text-[12px] text-[var(--pw-ink-muted)]">
+                Raw files stay on your laptop SSD; metadata syncs across devices.
+              </p>
             </div>
             <div className="flex items-center gap-2">
-              <Button
+              <PwButton
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 onClick={() => {
                   setDocModalMode("request")
                   setFulfillingDoc(null)
+                  setDocTitle("")
+                  setDocExpiry("")
+                  setDocNotes("")
+                  setDocModalError(null)
+                  setDocModalDirty(false)
                   setShowDocModal(true)
                 }}
-                className="border-[var(--ds-border)] bg-[var(--ds-bg)] text-xs rounded-[8px]"
               >
-                <FilePlus2 className="h-3.5 w-3.5 mr-1.5 text-[var(--ds-warning)]" /> Request Doc
-              </Button>
+                <FilePlus2 className="h-3.5 w-3.5 text-[var(--pw-warning)]" /> Request Doc
+              </PwButton>
               {vaultStatus !== "unsupported" && (
-                <Button
+                <PwButton
                   size="sm"
+                  variant="primary"
                   onClick={() => {
                     setDocModalMode("upload")
                     setFulfillingDoc(null)
+                    setDocTitle("")
+                    setDocExpiry("")
+                    setDocNotes("")
+                    setSelectedFile(null)
+                    setDocModalError(null)
+                    setDocModalDirty(false)
                     setShowDocModal(true)
                   }}
-                  className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white text-xs rounded-[8px]"
                 >
-                  <Upload className="h-3.5 w-3.5 mr-1.5" /> Save to Local Vault
-                </Button>
+                  <Upload className="h-3.5 w-3.5" /> Save to Local Vault
+                </PwButton>
               )}
             </div>
           </div>
 
           {docs.length === 0 ? (
-            <p className="text-xs text-[var(--ds-text-secondary)] py-8 text-center rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)]">
-              No documents uploaded or requested for {student.name} yet.
-            </p>
+            <PwEmptyState
+              icon={FileText}
+              title="No documents yet"
+              description={`No documents uploaded or requested for ${student.name} yet.`}
+            />
           ) : (
             <div className="grid gap-3">
               {docs.map((doc) => {
                 const readable = canReadDocLocally(doc)
                 return (
-                  <div key={doc.id} className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4">
+                  <div
+                    key={doc.id}
+                    className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] p-4"
+                  >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="h-10 w-10 rounded-[8px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] flex items-center justify-center text-[var(--ds-accent)] shrink-0">
+                        <div className="h-10 w-10 rounded-[12px] bg-[var(--pw-orange-subtle)] border border-[var(--pw-orange)]/20 flex items-center justify-center text-[var(--pw-orange-text)] shrink-0">
                           <FileText className="h-5 w-5" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-sm font-bold text-[var(--ds-text)] truncate">{doc.fileName}</p>
-                          <p className="text-xs text-[var(--ds-text-secondary)]">
+                          <p className="text-[14px] font-semibold text-[var(--pw-ink)] truncate">
+                            {doc.fileName}
+                          </p>
+                          <p className="text-[12px] text-[var(--pw-ink-muted)]">
                             {doc.category} • {doc.fileSize} • {doc.uploadDate}
                           </p>
                           <div className="flex flex-wrap items-center gap-2 mt-1">
                             {doc.storageMode === "requested" ? (
-                              <span className="text-[10px] px-2 py-0.5 rounded bg-[var(--ds-warning-subtle)] text-[var(--ds-warning)] border border-[var(--ds-border)]">
+                              <span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--pw-warning-subtle)] text-[var(--pw-warning)] border border-[var(--pw-border)]">
                                 Pending Local Upload
                               </span>
                             ) : readable ? (
-                              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)]">
+                              <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-[var(--pw-success-subtle)] text-[var(--pw-success)] border border-[#BCE3CD]">
                                 <HardDrive className="h-3 w-3" /> Ready on This Laptop
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-white/5 text-[var(--ds-text-secondary)] border border-[var(--ds-border)]">
-                                <Lock className="h-3 w-3 text-[var(--ds-warning)]" /> {doc.vaultLabel || "Laptop Only"}
+                              <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-[var(--pw-canvas)] text-[var(--pw-ink-secondary)] border border-[var(--pw-border)]">
+                                <Lock className="h-3 w-3 text-[var(--pw-warning)]" />{" "}
+                                {doc.vaultLabel || "Laptop Only"}
                               </span>
                             )}
-                            {doc.notes && <span className="text-[11px] text-[var(--ds-accent)] italic">{doc.notes}</span>}
+                            {doc.notes && (
+                              <span className="text-[11px] text-[var(--pw-ink-secondary)] italic">
+                                {doc.notes}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <StatusBadge status={doc.status} />
+                        <PwStatusBadge status={doc.status} />
                         {doc.storageMode === "requested" && vaultStatus !== "unsupported" ? (
-                          <Button
+                          <PwButton
                             size="sm"
+                            variant="secondary"
                             onClick={() => {
                               setDocModalMode("upload")
                               setFulfillingDoc(doc)
                               setDocCategory(doc.category)
                               setDocTitle(doc.documentType)
+                              setSelectedFile(null)
+                              setDocModalError(null)
+                              setDocModalDirty(false)
                               setShowDocModal(true)
                             }}
-                            className="h-8 text-xs bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-accent)] rounded-[8px]"
                           >
-                            <Upload className="h-3.5 w-3.5 mr-1" /> Attach
-                          </Button>
+                            <Upload className="h-3.5 w-3.5" /> Attach
+                          </PwButton>
                         ) : (
-                          <Button
+                          <PwButton
                             size="sm"
                             variant="ghost"
                             onClick={() => handleOpenPreview(doc)}
-                            className="h-8 text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)]"
                           >
-                            <Eye className="h-3.5 w-3.5 mr-1" /> {readable ? "Open" : "Info"}
-                          </Button>
+                            <Eye className="h-3.5 w-3.5" /> {readable ? "Open" : "Info"}
+                          </PwButton>
                         )}
                         {readable && (
-                          <Button
-                            size="sm"
+                          <PwButton
+                            size="icon"
                             variant="ghost"
                             onClick={() => handleDownloadLocal(doc)}
-                            className="h-8 w-8 p-0 text-[var(--ds-accent)]"
+                            aria-label={`Download ${doc.fileName}`}
                           >
-                            <Download className="h-3.5 w-3.5" />
-                          </Button>
+                            <Download className="h-4 w-4" />
+                          </PwButton>
                         )}
                         {!doc.verified && doc.storageMode === "local_vault" && (
-                          <Button
+                          <PwButton
                             size="sm"
+                            variant="primary"
                             onClick={() => handleVerifyDoc(doc)}
-                            className="h-8 text-xs bg-emerald-500 hover:bg-emerald-600 text-white rounded-[8px]"
                           >
                             Verify &amp; Approve
-                          </Button>
+                          </PwButton>
                         )}
-                        <Button
-                          size="sm"
+                        <PwButton
+                          size="icon"
                           variant="ghost"
                           onClick={() => handleDeleteDoc(doc)}
-                          className="h-8 w-8 p-0 text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)]"
+                          aria-label={`Delete ${doc.fileName}`}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                          <Trash2 className="h-4 w-4 text-[var(--pw-danger)]" />
+                        </PwButton>
                       </div>
                     </div>
                   </div>
@@ -1002,42 +1296,50 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
       {activeTab === "tasks" && (
         <div className="space-y-4">
-          <h3 className="text-base font-bold text-[var(--ds-text)]">Assigned Tasks &amp; Follow-ups</h3>
+          <h3 className="text-[16px] font-semibold text-[var(--pw-ink)]">Assigned Tasks &amp; Follow-ups</h3>
           {tasks.length === 0 ? (
-            <p className="text-xs text-[var(--ds-text-secondary)] py-8 text-center rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)]">
-              No tasks assigned to this student yet.
-            </p>
+            <PwEmptyState
+              icon={CheckCircle2}
+              title="No tasks assigned"
+              description="No tasks assigned to this student yet."
+            />
           ) : (
             <div className="space-y-2.5">
               {tasks.map((t) => (
-                <div key={t.id} className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4">
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                      <button
-                        onClick={() => handleToggleTask(t.id)}
-                        className={`h-5 w-5 rounded-[4px] border flex items-center justify-center ${
+                <div
+                  key={t.id}
+                  className="rounded-[16px] border border-[var(--pw-border)] bg-[var(--pw-surface)] p-4 flex items-center justify-between gap-4"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleTask(t.id)}
+                      aria-label={`Toggle task ${t.title}`}
+                      className={`h-5 w-5 rounded-[6px] border flex items-center justify-center shrink-0 transition-colors ${
+                        t.status === "Completed"
+                          ? "bg-[var(--pw-success)] border-[var(--pw-success)] text-white"
+                          : "border-[var(--pw-border-strong)] bg-[var(--pw-canvas)]"
+                      }`}
+                    >
+                      {t.status === "Completed" && <CheckCircle2 className="h-3.5 w-3.5" />}
+                    </button>
+                    <div className="min-w-0">
+                      <p
+                        className={`text-[14px] font-semibold ${
                           t.status === "Completed"
-                            ? "bg-emerald-500 border-emerald-500 text-white"
-                            : "border-[var(--ds-border)] bg-[var(--ds-bg)]"
+                            ? "line-through text-[var(--pw-ink-muted)]"
+                            : "text-[var(--pw-ink)]"
                         }`}
                       >
-                        {t.status === "Completed" && <CheckCircle2 className="h-4 w-4" />}
-                      </button>
-                      <div>
-                        <p
-                          className={`text-sm font-semibold ${
-                            t.status === "Completed" ? "line-through text-[var(--ds-text-secondary)]" : "text-[var(--ds-text)]"
-                          }`}
-                        >
-                          {t.title}
-                        </p>
-                        <p className="text-xs text-[var(--ds-text-secondary)] mt-0.5">
-                          Due: {new Date(t.dueDate).toLocaleDateString()} • Assigned: {t.assignedStaff}
-                        </p>
-                      </div>
+                        {t.title}
+                      </p>
+                      <p className="text-[12px] text-[var(--pw-ink-muted)] mt-0.5 tabular-nums">
+                        {t.dueDate ? `Due: ${new Date(t.dueDate).toLocaleDateString("en-IN")}` : "No due date"} •
+                        Assigned: {t.assignedStaff}
+                      </p>
                     </div>
-                    <PriorityBadge priority={t.priority} />
                   </div>
+                  <PwStatusBadge status={t.priority} />
                 </div>
               ))}
             </div>
@@ -1047,23 +1349,32 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
       {activeTab === "appointments" && (
         <div className="space-y-4">
-          <h3 className="text-base font-bold text-[var(--ds-text)]">Counselling Appointments</h3>
+          <h3 className="text-[16px] font-semibold text-[var(--pw-ink)]">Counselling Appointments</h3>
           {studentAppts.length === 0 ? (
-            <p className="text-xs text-[var(--ds-text-secondary)] py-8 text-center rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)]">
-              No appointments scheduled for this student.
-            </p>
+            <PwEmptyState
+              icon={Calendar}
+              title="No appointments scheduled"
+              description="No appointments scheduled for this student."
+            />
           ) : (
             <div className="grid gap-3">
               {studentAppts.map((apt) => (
-                <div key={apt.id} className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4 flex items-center justify-between">
+                <div
+                  key={apt.id}
+                  className="rounded-[16px] border border-[var(--pw-border)] bg-[var(--pw-surface)] p-4 flex items-center justify-between gap-4"
+                >
                   <div>
-                    <p className="text-sm font-bold text-[var(--ds-text)]">{apt.type}</p>
-                    <p className="text-xs text-[var(--ds-text-secondary)] mt-0.5">
+                    <p className="text-[14px] font-bold text-[var(--pw-ink)]">{apt.type}</p>
+                    <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-0.5 tabular-nums">
                       {apt.date} at {apt.time} ({apt.mode}) with {apt.counsellor}
                     </p>
-                    {apt.notes && <p className="text-[11px] text-[var(--ds-text-secondary)] italic mt-0.5">&ldquo;{apt.notes}&rdquo;</p>}
+                    {apt.notes && (
+                      <p className="text-[12px] text-[var(--pw-ink-muted)] italic mt-1">
+                        &ldquo;{apt.notes}&rdquo;
+                      </p>
+                    )}
                   </div>
-                  <StatusBadge status={apt.status} />
+                  <PwStatusBadge status={apt.status} />
                 </div>
               ))}
             </div>
@@ -1073,60 +1384,87 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
       {activeTab === "notes" && (
         <div className="space-y-4">
-          <form onSubmit={handleAddNote} className="space-y-2.5">
-            <textarea
+          <form
+            onSubmit={handleAddNote}
+            className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] p-5 space-y-3"
+          >
+            <PwTextarea
+              label="Internal Note"
               value={newNote}
               onChange={(e) => setNewNote(e.target.value)}
               placeholder="Write a confidential note on this student profile..."
               rows={3}
-              className="w-full rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] p-3 text-xs text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] outline-none focus:border-[var(--ds-accent)]"
             />
             <div className="flex justify-end">
-              <Button type="submit" size="sm" className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white text-xs rounded-[8px]">
-                <Send className="h-3.5 w-3.5 mr-1.5" /> Post Note
-              </Button>
+              <PwButton type="submit" variant="primary" size="sm" loading={savingNote}>
+                <Send className="h-3.5 w-3.5" /> Post Note
+              </PwButton>
             </div>
           </form>
 
-          <div className="space-y-3 pt-2">
-            {notes.map((n) => (
-              <div key={n.id} className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4 space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[var(--ds-text)]">{n.author} ({n.role})</span>
-                  <span className="text-[10px] text-[var(--ds-text-secondary)]">{n.timestamp}</span>
+          {notes.length === 0 ? (
+            <PwEmptyState
+              icon={FileText}
+              title="No notes yet"
+              description="Add the first internal counselling note above."
+            />
+          ) : (
+            <div className="space-y-3">
+              {notes.map((n) => (
+                <div
+                  key={n.id}
+                  className="rounded-[16px] border border-[var(--pw-border)] bg-[var(--pw-surface)] p-4 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-semibold text-[var(--pw-ink)]">
+                      {n.author} ({n.role})
+                    </span>
+                    <span className="text-[11px] text-[var(--pw-ink-muted)] tabular-nums">{n.timestamp}</span>
+                  </div>
+                  <p className="text-[13px] text-[var(--pw-ink-secondary)] whitespace-pre-wrap leading-relaxed">
+                    {n.content}
+                  </p>
                 </div>
-                <p className="text-xs text-[var(--ds-text-secondary)] whitespace-pre-wrap leading-relaxed">{n.content}</p>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
       {activeTab === "payments" && (
         <div className="space-y-4">
-          <h3 className="text-base font-bold text-[var(--ds-text)]">Invoices &amp; Payment Records</h3>
+          <h3 className="text-[16px] font-semibold text-[var(--pw-ink)]">Invoices &amp; Payment Records</h3>
           {studentPayments.length === 0 ? (
-            <p className="text-xs text-[var(--ds-text-secondary)] py-8 text-center rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)]">
-              No payment records for this student yet.
-            </p>
+            <PwEmptyState
+              icon={FileText}
+              title="No payment records"
+              description="No payment records recorded for this student yet."
+            />
           ) : (
             <div className="grid gap-3">
               {studentPayments.map((p) => (
-                <div key={p.id} className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-0.5">
+                <div
+                  key={p.id}
+                  className="rounded-[16px] border border-[var(--pw-border)] bg-[var(--pw-surface)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="tabular-nums text-xs text-[var(--ds-accent)] font-semibold">{p.invoiceRef}</span>
-                      <StatusBadge status={p.status} />
+                      <span className="tabular-nums text-[12px] font-semibold text-[var(--pw-ink)]">
+                        {p.invoiceRef}
+                      </span>
+                      <PwStatusBadge status={p.status} />
                     </div>
-                    <p className="text-sm font-bold text-[var(--ds-text)]">{p.service}</p>
-                    <p className="text-xs text-[var(--ds-text-secondary)]">Paid via {p.method} on {p.paymentDate}</p>
+                    <p className="text-[14px] font-semibold text-[var(--pw-ink)]">{p.service}</p>
+                    <p className="text-[12px] text-[var(--pw-ink-muted)]">
+                      Paid via {p.method} on {p.paymentDate || "—"}
+                    </p>
                   </div>
-                  <div className="text-right">
-                    <p className="text-base font-bold text-[var(--ds-text)]">
+                  <div className="sm:text-right tabular-nums">
+                    <p className="text-[16px] font-bold text-[var(--pw-ink)]">
                       ₹{p.amountPaid.toLocaleString("en-IN")} / ₹{p.amount.toLocaleString("en-IN")}
                     </p>
                     {p.remaining > 0 && (
-                      <p className="text-xs text-[var(--ds-warning)] font-semibold">
+                      <p className="text-[12px] text-[var(--pw-warning)] font-semibold">
                         ₹{p.remaining.toLocaleString("en-IN")} remaining
                       </p>
                     )}
@@ -1140,21 +1478,26 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
 
       {activeTab === "activity" && (
         <div className="space-y-4">
-          <h3 className="text-base font-bold text-[var(--ds-text)]">Audit Activity History</h3>
+          <h3 className="text-[16px] font-semibold text-[var(--pw-ink)]">Audit Activity History</h3>
           {activityLogs.length === 0 ? (
-            <p className="text-xs text-[var(--ds-text-secondary)] py-8 text-center rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)]">
-              No activity logs recorded yet.
-            </p>
+            <PwEmptyState
+              icon={Clock}
+              title="No activity logs yet"
+              description="Recent actions will appear here automatically."
+            />
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {activityLogs.map((log) => (
-                <div key={log.id} className="flex items-start gap-3 p-3.5 rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] text-xs">
-                  <Clock className="h-4 w-4 text-[var(--ds-text-secondary)] mt-0.5 shrink-0" />
-                  <div className="flex-1">
-                    <p className="text-[var(--ds-text-secondary)]">
-                      <strong className="text-[var(--ds-accent)]">{log.actor}</strong> {log.action}
+                <div
+                  key={log.id}
+                  className="flex items-start gap-3 p-4 rounded-[16px] bg-[var(--pw-surface)] border border-[var(--pw-border)] text-[13px]"
+                >
+                  <Clock className="h-4 w-4 text-[var(--pw-ink-muted)] mt-0.5 shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[var(--pw-ink-secondary)]">
+                      <strong className="text-[var(--pw-ink)]">{log.actor}</strong> {log.action}
                     </p>
-                    <span className="text-[10px] text-[var(--ds-text-secondary)]">{log.timestamp}</span>
+                    <span className="text-[11px] text-[var(--pw-ink-muted)] tabular-nums">{log.timestamp}</span>
                   </div>
                 </div>
               ))}
@@ -1163,9 +1506,140 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
         </div>
       )}
 
-      <Modal
+      {/* Edit Student Modal */}
+      <PwModal
+        open={editOpen}
+        onOpenChange={(open) => {
+          if (!open && editDirty && !window.confirm("Discard unsaved student changes?")) return
+          setEditOpen(open)
+        }}
+        title="Edit Student Profile"
+        description={`Updating record for ${student.studentCode}`}
+        size="lg"
+      >
+        <form noValidate onSubmit={handleSaveEdit} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <PwInput
+              label="First Name *"
+              value={editForm.firstName}
+              onChange={(e) => updateEditField("firstName", e.target.value)}
+              error={editErrors.firstName}
+            />
+            <PwInput
+              label="Last Name *"
+              value={editForm.lastName}
+              onChange={(e) => updateEditField("lastName", e.target.value)}
+              error={editErrors.lastName}
+            />
+            <PwInput
+              label="Email"
+              type="email"
+              value={editForm.email}
+              onChange={(e) => updateEditField("email", e.target.value)}
+              error={editErrors.email}
+            />
+            <PwInput
+              label="Phone"
+              value={editForm.phone}
+              onChange={(e) => updateEditField("phone", e.target.value)}
+            />
+            <PwInput
+              label="City"
+              value={editForm.city}
+              onChange={(e) => updateEditField("city", e.target.value)}
+            />
+            <PwInput
+              label="Country"
+              value={editForm.country}
+              onChange={(e) => updateEditField("country", e.target.value)}
+            />
+            <PwInput
+              label="Passport Number"
+              value={editForm.passportNumber}
+              onChange={(e) => updateEditField("passportNumber", e.target.value)}
+            />
+            <PwInput
+              label="Date of Birth"
+              type="date"
+              value={editForm.dob}
+              onChange={(e) => updateEditField("dob", e.target.value)}
+            />
+            <PwInput
+              label="Highest Qualification"
+              value={editForm.gradeLevel}
+              onChange={(e) => updateEditField("gradeLevel", e.target.value)}
+            />
+            <PwInput
+              label="Current Institution"
+              value={editForm.currentInstitution}
+              onChange={(e) => updateEditField("currentInstitution", e.target.value)}
+            />
+            <PwInput
+              label="Academic Score / GPA"
+              value={editForm.academicScore}
+              onChange={(e) => updateEditField("academicScore", e.target.value)}
+            />
+            <PwInput
+              label="English Test Score"
+              value={editForm.englishScore}
+              onChange={(e) => updateEditField("englishScore", e.target.value)}
+            />
+            <PwInput
+              label="Target Destination"
+              value={editForm.targetCountry}
+              onChange={(e) => updateEditField("targetCountry", e.target.value)}
+            />
+            <PwInput
+              label="Target Intake"
+              value={editForm.targetIntake}
+              onChange={(e) => updateEditField("targetIntake", e.target.value)}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <PwInput
+              label="Target Course / Career Goals"
+              value={editForm.careerGoals}
+              onChange={(e) => updateEditField("careerGoals", e.target.value)}
+            />
+            <PwSelect
+              label="Student Stage"
+              value={editForm.status}
+              onChange={(e) => updateEditField("status", e.target.value)}
+            >
+              <option value="active">Application</option>
+              <option value="enrolled">Enrolled</option>
+              <option value="pre_departure">Visa Processing</option>
+              <option value="visa_approved">Visa Approved</option>
+              <option value="alumni">Completed</option>
+              <option value="inactive">Lost</option>
+            </PwSelect>
+          </div>
+
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t border-[var(--pw-border)]">
+            <PwButton
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                if (editDirty && !window.confirm("Discard unsaved student changes?")) return
+                setEditDirty(false)
+                setEditOpen(false)
+              }}
+            >
+              Cancel
+            </PwButton>
+            <PwButton type="submit" variant="primary" loading={savingEdit}>
+              Save Changes
+            </PwButton>
+          </div>
+        </form>
+      </PwModal>
+
+      {/* Local Vault Document Modal */}
+      <PwModal
         open={showDocModal}
         onOpenChange={(open) => {
+          if (!open && docModalDirty && !window.confirm("Discard unsaved document changes?")) return
           setShowDocModal(open)
           if (!open) {
             setDocModalError(null)
@@ -1178,45 +1652,34 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
             ? "File is stored on your laptop folder. Metadata syncs to Supabase."
             : "Creates a checklist request visible on all devices."
         }
-        dirty={docModalDirty}
-        className="sm:max-w-[460px]"
+        size="md"
       >
-        <form
-          noValidate
-          onSubmit={(e) => {
-            if (docModalMode === "upload" && !selectedFile) {
-              e.preventDefault()
-              setDocModalError("Please select a file.")
-              return
-            }
-            setDocModalError(null)
-            setDocModalDirty(false)
-            handleDocModalSubmit(e)
-          }}
-          className="space-y-4"
-        >
+        <form noValidate onSubmit={handleDocModalSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <PwSelect
+              label="Category"
+              value={docCategory}
+              onChange={(e) => {
+                setDocCategory(e.target.value as StudentDocument["category"])
+                setDocModalDirty(true)
+              }}
+            >
+              <option value="Passport">Passport</option>
+              <option value="Academic transcripts">Academic transcripts</option>
+              <option value="English test">English test</option>
+              <option value="Financial documents">Financial documents</option>
+              <option value="SOP">SOP / LOR</option>
+              <option value="Visa documents">Visa documents</option>
+              <option value="Other">Other</option>
+            </PwSelect>
+
             <div className="space-y-1.5">
-              <Label htmlFor="sd-doc-cat">Category</Label>
-              <NativeSelect
-                id="sd-doc-cat"
-                value={docCategory}
-                onChange={(e) => {
-                  setDocCategory(e.target.value as StudentDocument["category"])
-                  setDocModalDirty(true)
-                }}
+              <label
+                htmlFor="sd-doc-expiry"
+                className="block text-[13px] font-medium text-[var(--pw-ink)]"
               >
-                <option value="Passport">Passport</option>
-                <option value="Academic transcripts">Academic transcripts</option>
-                <option value="English test">English test</option>
-                <option value="Financial documents">Financial documents</option>
-                <option value="SOP">SOP / LOR</option>
-                <option value="Visa documents">Visa documents</option>
-                <option value="Other">Other</option>
-              </NativeSelect>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="sd-doc-expiry">Expiry date</Label>
+                Expiry date
+              </label>
               <DatePicker
                 id="sd-doc-expiry"
                 value={docExpiry}
@@ -1227,55 +1690,45 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
               />
             </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="sd-doc-title">Document title</Label>
-            <Input
-              id="sd-doc-title"
-              value={docTitle}
-              onChange={(e) => {
-                setDocTitle(e.target.value)
-                setDocModalDirty(true)
-              }}
-              placeholder="e.g. Passport Front & Back"
-            />
-          </div>
+
+          <PwInput
+            label="Document title"
+            value={docTitle}
+            onChange={(e) => {
+              setDocTitle(e.target.value)
+              setDocModalDirty(true)
+            }}
+            placeholder="e.g. Passport Front & Back"
+          />
+
           {docModalMode === "upload" && (
-            <div className="space-y-1.5">
-              <Label htmlFor="sd-doc-file">File *</Label>
-              <Input
-                id="sd-doc-file"
-                type="file"
-                onChange={(e) => {
-                  setSelectedFile(e.target.files?.[0] || null)
-                  setDocModalDirty(true)
-                  setDocModalError(null)
-                }}
-                className="h-10 pt-2"
-              />
-              {docModalError && (
-                <p role="alert" className="text-[12px] text-[var(--ds-danger)]">
-                  {docModalError}
-                </p>
-              )}
-            </div>
-          )}
-          <div className="space-y-1.5">
-            <Label htmlFor="sd-doc-notes">Notes</Label>
-            <Textarea
-              id="sd-doc-notes"
-              rows={3}
-              value={docNotes}
+            <PwInput
+              label="File *"
+              type="file"
+              error={docModalError || undefined}
               onChange={(e) => {
-                setDocNotes(e.target.value)
+                setSelectedFile(e.target.files?.[0] || null)
                 setDocModalDirty(true)
+                setDocModalError(null)
               }}
-              placeholder="Optional verification notes"
             />
-          </div>
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-            <Button
+          )}
+
+          <PwTextarea
+            label="Notes"
+            rows={3}
+            value={docNotes}
+            onChange={(e) => {
+              setDocNotes(e.target.value)
+              setDocModalDirty(true)
+            }}
+            placeholder="Optional verification notes"
+          />
+
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t border-[var(--pw-border)]">
+            <PwButton
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => {
                 if (docModalDirty && !window.confirm("You have unsaved changes. Discard them?")) return
                 setDocModalDirty(false)
@@ -1283,13 +1736,13 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
               }}
             >
               Cancel
-            </Button>
-            <Button type="submit" disabled={submittingDoc}>
-              {submittingDoc ? "Saving..." : docModalMode === "upload" ? "Save Locally" : "Send Request"}
-            </Button>
+            </PwButton>
+            <PwButton type="submit" variant="primary" loading={submittingDoc}>
+              {docModalMode === "upload" ? "Save Locally" : "Send Request"}
+            </PwButton>
           </div>
         </form>
-      </Modal>
+      </PwModal>
 
       <DocumentPreviewDialog
         doc={previewDoc}

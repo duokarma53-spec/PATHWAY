@@ -38,7 +38,7 @@ export async function verifyOwnerPassword(password: string): Promise<{
   });
 
   if (verifyError || !verified.user || verified.user.id !== user.id) {
-    return { ok: false, error: "Incorrect password. Please verify your Supabase account credentials." };
+    return { ok: false, error: "Incorrect password. Please verify your account credentials." };
   }
 
   return { ok: true };

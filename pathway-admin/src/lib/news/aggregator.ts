@@ -1,12 +1,21 @@
 import { createHash } from "node:crypto";
 import {
   EDUCATION_CATEGORIES,
+  getDisallowedNewsReason,
+  normalizeCleanNewsText,
   type EducationCategory,
   type SourceType,
   type VerificationStatus,
 } from "./constants.ts";
 
-export { EDUCATION_CATEGORIES, type EducationCategory, type SourceType, type VerificationStatus };
+export {
+  EDUCATION_CATEGORIES,
+  getDisallowedNewsReason,
+  normalizeCleanNewsText,
+  type EducationCategory,
+  type SourceType,
+  type VerificationStatus,
+};
 
 export interface AggregatedNewsRecord {
   headline: string;
@@ -97,66 +106,12 @@ const EXCLUDED_NOISE_PATTERNS = [
 const EDUCATION_RELEVANCE_REGEX =
   /\b(jee\s*main|jee\s*advanced|neet|cuet|ugc\s*net|ielts|nta|study\s*abroad|student\s*visa|graduate\s*route|study\s*permit|university|admission|admissions|scholarship|scholarships|fellowship|counselling|counseling|admit\s*card|exam|examination|merit\s*list|cutoff|cut-off|syllabus|registration)\b/i;
 
-const NAMED_HTML_ENTITIES: Record<string, string> = {
-  nbsp: " ",
-  ensp: " ",
-  emsp: " ",
-  thinsp: " ",
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  rsquo: "\u2019",
-  lsquo: "\u2018",
-  rdquo: "\u201D",
-  ldquo: "\u201C",
-  ndash: "\u2013",
-  mdash: "\u2014",
-  hellip: "\u2026",
-  copy: "\u00A9",
-  reg: "\u00AE",
-  trade: "\u2122",
-  bull: "\u2022",
-  middot: "\u00B7",
-  deg: "\u00B0",
-  euro: "\u20AC",
-  pound: "\u00A3",
-  inr: "\u20B9",
-};
-
-function decodeXmlEntitiesOnce(str: string): string {
-  return str
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&#(\d+);/g, (_, num) => {
-      const cp = Number(num);
-      return Number.isInteger(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
-    })
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
-      const cp = parseInt(hex, 16);
-      return Number.isInteger(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
-    })
-    .replace(/&([a-z]+);/gi, (match, name) => {
-      const mapped = NAMED_HTML_ENTITIES[name.toLowerCase()];
-      return mapped !== undefined ? mapped : match;
-    })
-    .replace(/\u00A0/g, " ");
-}
-
 function decodeXmlEntities(str: string): string {
-  let prev = str;
-  for (let i = 0; i < 3; i++) {
-    const next = decodeXmlEntitiesOnce(prev);
-    if (next === prev) break;
-    prev = next;
-  }
-  return prev;
+  return normalizeCleanNewsText(str);
 }
 
 function stripHtml(raw: string): string {
-  const pass1 = decodeXmlEntities(raw).replace(/<[^>]*>/g, " ");
-  const pass2 = decodeXmlEntities(pass1).replace(/<[^>]*>/g, " ");
-  return pass2.replace(/\s+/g, " ").trim();
+  return normalizeCleanNewsText(raw);
 }
 
 function extractTag(block: string, tagName: string): string {
@@ -314,6 +269,7 @@ export function parseFeedXml(xml: string, feed: FeedSourceConfig): AggregatedNew
     const combinedText = `${headline} ${rawDesc}`;
     if (EXCLUDED_NOISE_PATTERNS.some((rx) => rx.test(combinedText))) continue;
     if (!EDUCATION_RELEVANCE_REGEX.test(combinedText)) continue;
+    if (getDisallowedNewsReason(headline, rawDesc)) continue;
 
     let cleanDesc = rawDesc
       .replace(new RegExp(`^${headline.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`, "i"), "")
@@ -338,15 +294,13 @@ export function parseFeedXml(xml: string, feed: FeedSourceConfig): AggregatedNew
 
     const category = classifyCategory(headline, cleanDesc, feed.defaultCategory);
 
-    // Trust enforcement:
-    // ONLY official government/authority feeds/domains can be marked official & auto-approved.
-    // All third-party publishers remain verification_status = 'pending' until an admin approves.
+    // All newly synced items start as Draft ("pending") and only appear publicly after admin approval.
     const verifiedOfficial =
       feed.trust === "official" ||
       (feed.trust === "mixed" && (isOfficialHost(sourceTag.url) || isOfficialHost(articleUrl)));
 
     const sourceType: SourceType = verifiedOfficial ? "official" : "publisher";
-    const verificationStatus: VerificationStatus = verifiedOfficial ? "approved" : "pending";
+    const verificationStatus: VerificationStatus = "pending";
 
     results.push({
       headline,

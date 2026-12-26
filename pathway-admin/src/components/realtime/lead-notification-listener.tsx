@@ -37,7 +37,7 @@ function playChime() {
     gain2.connect(ctx.destination);
     osc2.start(now + 0.15);
     osc2.stop(now + 0.7);
-  } catch (e) {
+  } catch {
     // Quiet audio failure if autoplay not yet allowed
   }
 }

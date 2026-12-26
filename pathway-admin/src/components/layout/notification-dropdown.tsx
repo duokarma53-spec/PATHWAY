@@ -3,7 +3,6 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { Bell, Check, Clock, FileText, UserPlus, Inbox, CheckCircle2, AlertTriangle, X } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
@@ -208,33 +207,31 @@ export function NotificationDropdown() {
 
   return (
     <>
-      <Button
-        variant="ghost"
-        size="icon"
+      <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="relative h-9 w-9 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] hover:bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:border-primary/40 transition-all"
+        className="relative h-9 w-9 rounded-[9999px] border border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] hover:bg-[var(--pw-surface)] text-[var(--pw-ink-secondary)] hover:text-[var(--pw-ink)] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]"
         aria-label="View notifications"
       >
-        <Bell className="h-4 w-4" />
+        <Bell className="h-4 w-4" aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-[4px] bg-primary text-[9px] font-bold text-white animate-pulse">
+          <span className="absolute -top-1 -right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-[9999px] bg-[var(--pw-orange)] text-[10px] font-bold text-[var(--pw-orange-ink)] tabular-nums">
             {unreadCount}
           </span>
         )}
-      </Button>
+      </button>
 
       {isOpen && mounted && typeof document !== "undefined" && createPortal(
         <>
-          {/* Full-screen Backdrop Blur & Dim Overlay */}
           <div
-            className="fixed inset-0 bg-[var(--ds-bg)] z-[9998] animate-in fade-in-0 duration-200"
+            className="fixed inset-0 bg-black/25 z-[9998]"
             onClick={() => setIsOpen(false)}
             aria-hidden="true"
           />
 
           <div
             ref={dropdownRef}
-            className="fixed top-16 right-2 sm:right-6 md:right-8 w-[calc(100vw-1rem)] sm:w-[420px] max-w-[420px] rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] shadow-overlay z-[9999] overflow-hidden"
+            className="fixed top-20 right-3 sm:right-6 w-[calc(100vw-1.5rem)] sm:w-[400px] max-w-[400px] rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-overlay)] z-[9999] overflow-hidden"
             role="dialog"
             aria-label="Notifications panel"
           >

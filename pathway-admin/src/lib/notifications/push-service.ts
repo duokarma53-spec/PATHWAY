@@ -155,7 +155,12 @@ export async function sendTestPhoneNotification(): Promise<void> {
 export function playNotificationSound(): void {
   if (typeof window === "undefined") return;
   try {
-    const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const WebkitAudioCtx = (
+      window as Window & { webkitAudioContext?: typeof AudioContext }
+    ).webkitAudioContext;
+    const AudioCtx = window.AudioContext || WebkitAudioCtx;
+    if (!AudioCtx) return;
+    const audioCtx = new AudioCtx();
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
 
@@ -171,7 +176,7 @@ export function playNotificationSound(): void {
 
     osc.start();
     osc.stop(audioCtx.currentTime + 0.35);
-  } catch (e) {
+  } catch {
     // AudioContext might be blocked by autoplay policies until user interacts
   }
 }

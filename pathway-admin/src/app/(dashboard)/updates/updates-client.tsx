@@ -2,42 +2,44 @@
 
 import * as React from "react"
 import {
+  AlertTriangle,
   Check,
-  X,
-  Star,
+  ExternalLink,
+  Newspaper,
+  Pencil,
   Plus,
   RefreshCw,
-  ExternalLink,
-  Trash2,
-  Newspaper,
-  ShieldCheck,
-  Pencil,
   Search,
+  ShieldCheck,
+  Star,
+  Trash2,
+  X,
 } from "lucide-react"
-import { toast } from "sonner"
 import { createClient } from "@/lib/supabase/client"
-import { Button } from "@/components/ui/button"
-import { Input, Textarea } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { NativeSelect } from "@/components/ui/select"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Modal } from "@/components/ui/modal"
-import { Badge } from "@/components/ui/badge"
-import { EmptyState } from "@/components/ui/empty-state"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import {
   EDUCATION_CATEGORIES,
+  getDisallowedNewsReason,
+  hasEncodedEntities,
+  normalizeCleanNewsText,
   type EducationCategory,
   type SourceType,
   type VerificationStatus,
 } from "@/lib/news/constants"
+import {
+  PwButton,
+  PwEmptyState,
+  PwErrorState,
+  PwInput,
+  PwModal,
+  PwSelect,
+  PwStatCard,
+  PwStatCardSkeleton,
+  PwStatusBadge,
+  PwTableSkeleton,
+  PwTabs,
+  PwTextarea,
+  pwToast,
+} from "@/components/design-system"
 
 export interface NewsUpdateRow {
   id: string
@@ -82,7 +84,7 @@ function formatIstDateTime(iso: string | null) {
 function formatDateOnly(iso: string | null) {
   if (!iso) return "No expiry"
   const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return "-"
+  if (Number.isNaN(d.getTime())) return "—"
   return d.toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
@@ -91,11 +93,22 @@ function formatDateOnly(iso: string | null) {
   })
 }
 
+function getRowQualityIssue(row: NewsUpdateRow): string | null {
+  const disallowed = getDisallowedNewsReason(row.headline, row.description)
+  if (disallowed) return disallowed
+  if (hasEncodedEntities(row.headline) || hasEncodedEntities(row.description)) {
+    return "Contains HTML entity codes (&nbsp;)"
+  }
+  return null
+}
+
 export function UpdatesClientView() {
   const [rows, setRows] = React.useState<NewsUpdateRow[]>([])
   const [syncStatus, setSyncStatus] = React.useState<SyncStatusRow | null>(null)
   const [loading, setLoading] = React.useState(true)
+  const [fetchError, setFetchError] = React.useState<string | null>(null)
   const [syncing, setSyncing] = React.useState(false)
+
   const [statusTab, setStatusTab] = React.useState<string>("pending")
   const [categoryFilter, setCategoryFilter] = React.useState<string>("All")
   const [search, setSearch] = React.useState("")
@@ -115,11 +128,12 @@ export function UpdatesClientView() {
     article_url: "",
     published_at: new Date().toISOString().slice(0, 10),
     expires_at: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+    verification_status: "pending" as VerificationStatus,
     is_featured: false,
   })
 
   const loadData = React.useCallback(async () => {
-    setLoading(true)
+    setFetchError(null)
     try {
       const supabase = createClient()
       const [{ data: items, error }, { data: sync }] = await Promise.all([
@@ -132,11 +146,15 @@ export function UpdatesClientView() {
       ])
 
       if (error) {
-        toast.error(error.message || "Could not load education updates (run SQL migration first)")
-      } else if (items) {
+        setFetchError(error.message || "Could not load education updates.")
+        return
+      }
+      if (items) {
         setRows(items as NewsUpdateRow[])
       }
       if (sync) setSyncStatus(sync as SyncStatusRow)
+    } catch (err) {
+      setFetchError(err instanceof Error ? err.message : "Could not load education updates")
     } finally {
       setLoading(false)
     }
@@ -152,15 +170,16 @@ export function UpdatesClientView() {
       const res = await fetch("/api/news/sync", { method: "POST" })
       const data = await res.json()
       if (!res.ok || !data.ok) {
-        toast.error(data.error || "Sync failed")
+        pwToast.error("Feed sync failed", data.error)
       } else {
-        toast.success(
-          `Synced ${data.feedsOk} feeds: ${data.inserted} new update(s), ${data.expiredRemoved} expired removed`
+        pwToast.success(
+          `Synced ${data.feedsOk} feeds`,
+          `${data.inserted} new Draft item(s) collected for review.`
         )
         await loadData()
       }
     } catch {
-      toast.error("Network error while running feed sync")
+      pwToast.error("Network error while running feed sync")
     } finally {
       setSyncing(false)
     }
@@ -168,16 +187,16 @@ export function UpdatesClientView() {
 
   const updateRowStatus = async (
     id: string,
-    patch: Partial<Pick<NewsUpdateRow, "verification_status" | "is_featured">>
+    patch: Partial<Pick<NewsUpdateRow, "verification_status" | "is_featured" | "headline" | "category">>
   ) => {
     const supabase = createClient()
     const { error } = await supabase.from("news_updates").update(patch).eq("id", id)
     if (error) {
-      toast.error(error.message || "Failed to update status")
+      pwToast.error("Failed to update status", error.message)
       return
     }
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)))
-    toast.success("Update saved")
+    pwToast.success("Update saved")
   }
 
   const deleteRow = async (id: string) => {
@@ -185,11 +204,11 @@ export function UpdatesClientView() {
     const supabase = createClient()
     const { error } = await supabase.from("news_updates").delete().eq("id", id)
     if (error) {
-      toast.error(error.message || "Failed to delete update")
+      pwToast.error("Failed to delete update", error.message)
       return
     }
     setRows((prev) => prev.filter((r) => r.id !== id))
-    toast.success("Update removed")
+    pwToast.success("Update removed")
   }
 
   const openCreateModal = () => {
@@ -205,6 +224,7 @@ export function UpdatesClientView() {
       article_url: "https://",
       published_at: new Date().toISOString().slice(0, 10),
       expires_at: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+      verification_status: "pending",
       is_featured: false,
     })
     setModalOpen(true)
@@ -215,14 +235,15 @@ export function UpdatesClientView() {
     setFormErrors({})
     setDirty(false)
     setForm({
-      headline: row.headline,
-      description: row.description,
+      headline: normalizeCleanNewsText(row.headline),
+      description: normalizeCleanNewsText(row.description),
       category: row.category,
-      source_name: row.source_name,
+      source_name: normalizeCleanNewsText(row.source_name),
       source_type: row.source_type,
       article_url: row.article_url,
       published_at: row.published_at.slice(0, 10),
       expires_at: row.expires_at ? row.expires_at.slice(0, 10) : "",
+      verification_status: row.verification_status,
       is_featured: row.is_featured,
     })
     setModalOpen(true)
@@ -231,11 +252,16 @@ export function UpdatesClientView() {
   const handleSaveModal = async (e: React.FormEvent) => {
     e.preventDefault()
     const errs: Record<string, string> = {}
-    if (!form.headline.trim()) errs.headline = "Headline is required."
-    if (!form.description.trim()) errs.description = "Summary is required."
-    if (!form.source_name.trim()) errs.source_name = "Source name is required."
-    if (!/^https?:\/\/.+/.test(form.article_url.trim()))
-      errs.article_url = "Valid official or article URL starting with http(s):// is required."
+    const cleanHeadline = normalizeCleanNewsText(form.headline)
+    const cleanDescription = normalizeCleanNewsText(form.description)
+    const cleanSource = normalizeCleanNewsText(form.source_name)
+
+    if (!cleanHeadline) errs.headline = "Title / headline is required."
+    if (!cleanDescription) errs.description = "Summary is required."
+    if (!cleanSource) errs.source_name = "Source name is required."
+    if (!/^https?:\/\/.+/.test(form.article_url.trim())) {
+      errs.article_url = "Valid URL starting with http(s):// is required."
+    }
 
     if (Object.keys(errs).length > 0) {
       setFormErrors(errs)
@@ -246,23 +272,24 @@ export function UpdatesClientView() {
     try {
       const supabase = createClient()
       const payload = {
-        headline: form.headline.trim(),
-        description: form.description.trim(),
+        headline: cleanHeadline,
+        description: cleanDescription,
         category: form.category,
-        source_name: form.source_name.trim(),
+        source_name: cleanSource,
         source_type: form.source_type,
         article_url: form.article_url.trim(),
         published_at: new Date(`${form.published_at}T09:00:00+05:30`).toISOString(),
         expires_at: form.expires_at
           ? new Date(`${form.expires_at}T23:59:59+05:30`).toISOString()
           : null,
-        is_featured: form.is_featured,
+        verification_status: form.verification_status,
+        is_featured: form.verification_status === "rejected" ? false : form.is_featured,
       }
 
       if (editingId) {
         const { error } = await supabase.from("news_updates").update(payload).eq("id", editingId)
         if (error) throw error
-        toast.success("Announcement updated")
+        pwToast.success("Update saved")
       } else {
         const hashBuffer = await crypto.subtle.digest(
           "SHA-256",
@@ -276,28 +303,37 @@ export function UpdatesClientView() {
           {
             ...payload,
             url_hash,
-            verification_status: "approved",
           },
         ])
         if (error) throw error
-        toast.success("Manual announcement published")
+        pwToast.success(
+          form.verification_status === "approved"
+            ? "Announcement published"
+            : "Announcement saved as Draft"
+        )
       }
 
       setModalOpen(false)
       setDirty(false)
       await loadData()
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to save update")
+      pwToast.error(err instanceof Error ? err.message : "Failed to save update")
     } finally {
       setSaving(false)
     }
   }
 
   const nowMs = Date.now()
+  const flaggedRows = React.useMemo(
+    () => rows.filter((r) => Boolean(getRowQualityIssue(r))),
+    [rows]
+  )
+
   const counts = {
     pending: rows.filter((r) => r.verification_status === "pending").length,
     approved: rows.filter((r) => r.verification_status === "approved").length,
     featured: rows.filter((r) => r.is_featured).length,
+    flagged: flaggedRows.length,
     rejected: rows.filter((r) => r.verification_status === "rejected").length,
     expired: rows.filter((r) => r.expires_at && new Date(r.expires_at).getTime() < nowMs).length,
   }
@@ -306,9 +342,11 @@ export function UpdatesClientView() {
     if (statusTab === "pending" && r.verification_status !== "pending") return false
     if (statusTab === "approved" && r.verification_status !== "approved") return false
     if (statusTab === "featured" && !r.is_featured) return false
+    if (statusTab === "flagged" && !getRowQualityIssue(r)) return false
     if (statusTab === "rejected" && r.verification_status !== "rejected") return false
-    if (statusTab === "expired" && !(r.expires_at && new Date(r.expires_at).getTime() < nowMs))
+    if (statusTab === "expired" && !(r.expires_at && new Date(r.expires_at).getTime() < nowMs)) {
       return false
+    }
     if (categoryFilter !== "All" && r.category !== categoryFilter) return false
     if (search.trim()) {
       const q = search.trim().toLowerCase()
@@ -321,117 +359,144 @@ export function UpdatesClientView() {
     return true
   })
 
+  const tabItems = [
+    { value: "pending", label: "Draft", count: counts.pending },
+    { value: "approved", label: "Approved", count: counts.approved },
+    { value: "featured", label: "Featured", count: counts.featured },
+    { value: "flagged", label: "Flagged", count: counts.flagged },
+    { value: "rejected", label: "Hidden / Rejected", count: counts.rejected },
+    { value: "expired", label: "Expired", count: counts.expired },
+    { value: "all", label: "All", count: rows.length },
+  ]
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="flex flex-col gap-6 max-w-7xl mx-auto pb-16 min-w-0">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[24px] font-semibold tracking-tight text-[var(--ds-text)]">
+          <h1 className="text-[28px] font-bold tracking-tight text-[var(--pw-ink)]">
             Education Updates
           </h1>
-          <p className="text-[14px] text-[var(--ds-text-secondary)]">
-            Review collected announcements, feature important notices, and manage the public news archive.
+          <p className="text-[14px] text-[var(--pw-ink-secondary)] mt-0.5">
+            Synced updates start as Draft and only appear on the public website once approved.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <PwButton
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={handleSyncNow}
-            disabled={syncing}
+            loading={syncing}
           >
-            <RefreshCw className={`h-4 w-4 mr-1.5 ${syncing ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
             {syncing ? "Syncing..." : "Sync Official Feeds"}
-          </Button>
-          <Button type="button" size="sm" onClick={openCreateModal}>
-            <Plus className="h-4 w-4 mr-1.5" />
+          </PwButton>
+          <PwButton type="button" variant="primary" size="sm" onClick={openCreateModal}>
+            <Plus className="h-4 w-4" />
             Add Announcement
-          </Button>
+          </PwButton>
         </div>
       </div>
 
-      {/* Genuine Sync Telemetry Strip */}
-      <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[var(--ds-text-secondary)] tabular-nums">
-        <div className="flex flex-wrap items-center gap-4">
-          <span>
-            Last sync:{" "}
-            <strong className="text-[var(--ds-text)] font-semibold">
-              {formatIstDateTime(syncStatus?.last_synced_at ?? null)}
-            </strong>
-          </span>
-          <span>
-            Status:{" "}
-            <strong className="text-[var(--ds-text)] font-semibold">
-              {syncStatus?.last_status ?? "idle"}
-            </strong>
-          </span>
-          <span>
-            Fetched: <strong className="text-[var(--ds-text)]">{syncStatus?.articles_fetched ?? 0}</strong>
-          </span>
-          <span>
-            New added: <strong className="text-[var(--ds-text)]">{syncStatus?.articles_inserted ?? 0}</strong>
-          </span>
+      {/* KPI Strip */}
+      {loading ? (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <PwStatCardSkeleton />
+          <PwStatCardSkeleton />
+          <PwStatCardSkeleton />
+          <PwStatCardSkeleton />
         </div>
-        {syncStatus?.error_message && (
-          <span className="text-[var(--ds-danger)] truncate max-w-md">
-            {syncStatus.error_message}
-          </span>
-        )}
-      </div>
+      ) : (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <PwStatCard
+            title="Draft Queue"
+            value={counts.pending}
+            subtitle="Awaiting approval"
+            icon={Newspaper}
+            variant={counts.pending > 0 ? "orange" : "default"}
+          />
+          <PwStatCard
+            title="Live Public"
+            value={counts.approved}
+            subtitle={`${counts.featured} featured`}
+            icon={ShieldCheck}
+          />
+          <PwStatCard
+            title="Flagged Items"
+            value={counts.flagged}
+            subtitle="Entities, untitled, or static pages"
+            icon={AlertTriangle}
+          />
+          <PwStatCard
+            title="Last Sync"
+            value={syncStatus?.last_status?.toUpperCase() || "IDLE"}
+            subtitle={formatIstDateTime(syncStatus?.last_synced_at ?? null)}
+            icon={RefreshCw}
+          />
+        </div>
+      )}
 
       {/* Tabs + Filters */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <Tabs value={statusTab} onValueChange={setStatusTab}>
-          <TabsList className="flex-wrap">
-            <TabsTrigger value="pending">Pending ({counts.pending})</TabsTrigger>
-            <TabsTrigger value="approved">Approved ({counts.approved})</TabsTrigger>
-            <TabsTrigger value="featured">Featured ({counts.featured})</TabsTrigger>
-            <TabsTrigger value="rejected">Rejected ({counts.rejected})</TabsTrigger>
-            <TabsTrigger value="expired">Expired ({counts.expired})</TabsTrigger>
-            <TabsTrigger value="all">All ({rows.length})</TabsTrigger>
-          </TabsList>
-        </Tabs>
+      <div className="flex flex-col gap-3">
+        <div className="overflow-x-auto pb-1">
+          <PwTabs
+            ariaLabel="Updates moderation views"
+            items={tabItems}
+            value={statusTab}
+            onValueChange={setStatusTab}
+          />
+        </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-          <div className="relative">
-            <Search className="h-4 w-4 text-[var(--ds-text-secondary)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search headline or source..."
-              className="pl-9 w-full sm:w-60"
-            />
+        <div className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] p-4">
+          <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+            <div className="flex-1 min-w-0">
+              <PwInput
+                aria-label="Search updates"
+                placeholder="Search headline or source..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                leftIcon={<Search className="h-4 w-4" />}
+              />
+            </div>
+            <div className="w-full sm:w-64">
+              <PwSelect
+                aria-label="Filter updates by category"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+              >
+                <option value="All">All categories</option>
+                {EDUCATION_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </PwSelect>
+            </div>
           </div>
-          <NativeSelect
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="sm:w-56"
-          >
-            <option value="All">All categories</option>
-            {EDUCATION_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </NativeSelect>
         </div>
       </div>
 
+      {/* Content */}
       {loading ? (
-        <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-8 text-center text-[14px] text-[var(--ds-text-secondary)]">
-          Loading education updates...
-        </div>
+        <PwTableSkeleton rows={7} columns={5} />
+      ) : fetchError ? (
+        <PwErrorState
+          title="Could not load education updates"
+          message={fetchError}
+          onRetry={loadData}
+        />
       ) : filtered.length === 0 ? (
-        <EmptyState
+        <PwEmptyState
           icon={Newspaper}
           title={rows.length === 0 ? "No education updates yet" : "No matching updates"}
           description={
             rows.length === 0
-              ? "Click Sync Official Feeds to fetch announcements, or add an announcement manually."
+              ? "Click Sync Official Feeds to fetch announcements into Draft, or add an announcement manually."
               : "Try switching tabs or clearing your category/search filters."
           }
-          actionLabel={rows.length === 0 ? "Sync Official Feeds" : "Reset Filters"}
+          actionLabel={rows.length === 0 ? "Sync Official Feeds" : "View All Updates"}
           onAction={
             rows.length === 0
               ? handleSyncNow
@@ -443,277 +508,330 @@ export function UpdatesClientView() {
           }
         />
       ) : (
-        <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Headline & Summary</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Source & Trust</TableHead>
-                <TableHead>Published</TableHead>
-                <TableHead>Expires</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="max-w-md align-top">
-                    <div className="flex items-start gap-2">
-                      {row.is_featured && (
-                        <Star
-                          className="h-4 w-4 text-[var(--ds-warning)] fill-[var(--ds-warning)] shrink-0 mt-0.5"
-                          aria-label="Featured"
-                        />
-                      )}
-                      <div className="min-w-0">
-                        <a
-                          href={row.article_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-semibold text-[14px] text-[var(--ds-text)] hover:text-[var(--ds-accent)] inline-flex items-center gap-1"
-                        >
-                          <span className="line-clamp-2">{row.headline}</span>
-                          <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-60" />
-                        </a>
-                        <p className="text-[12px] text-[var(--ds-text-secondary)] mt-1 line-clamp-2">
-                          {row.description}
-                        </p>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell className="align-top whitespace-nowrap">
-                    <Badge variant="outline">{row.category}</Badge>
-                  </TableCell>
-                  <TableCell className="align-top">
-                    <div className="text-[13px] font-medium text-[var(--ds-text)]">
-                      {row.source_name}
-                    </div>
-                    <div className="mt-1">
-                      {row.source_type === "official" ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--ds-success)]">
-                          <ShieldCheck className="h-3.5 w-3.5" /> Official source
-                        </span>
-                      ) : row.source_type === "manual" ? (
-                        <span className="text-[11px] font-medium text-[var(--ds-accent)]">
-                          Manual notice
-                        </span>
-                      ) : (
-                        <span className="text-[11px] text-[var(--ds-text-secondary)]">
-                          Third-party publisher
-                        </span>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="align-top whitespace-nowrap text-[13px] tabular-nums">
-                    {formatDateOnly(row.published_at)}
-                  </TableCell>
-                  <TableCell className="align-top whitespace-nowrap text-[13px] tabular-nums text-[var(--ds-text-secondary)]">
-                    {formatDateOnly(row.expires_at)}
-                  </TableCell>
-                  <TableCell className="align-top text-right whitespace-nowrap">
-                    <div className="inline-flex items-center gap-1">
-                      {row.verification_status !== "approved" && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => updateRowStatus(row.id, { verification_status: "approved" })}
-                          title="Approve for public site"
-                        >
-                          <Check className="h-3.5 w-3.5 text-[var(--ds-success)]" />
-                        </Button>
-                      )}
-                      {row.verification_status !== "rejected" && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
+        <div className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-[14px] tabular-nums">
+              <thead>
+                <tr className="border-b border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] text-[12px] font-semibold text-[var(--pw-ink-muted)]">
+                  <th className="py-3 px-5">Title &amp; Summary</th>
+                  <th className="py-3 px-3">Category</th>
+                  <th className="py-3 px-3">Source &amp; Status</th>
+                  <th className="py-3 px-3">Published</th>
+                  <th className="py-3 px-3">Expires</th>
+                  <th className="py-3 px-5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--pw-border)]">
+                {filtered.map((row) => {
+                  const cleanTitle = normalizeCleanNewsText(row.headline)
+                  const cleanDesc = normalizeCleanNewsText(row.description)
+                  const qualityIssue = getRowQualityIssue(row)
+                  const statusLabel =
+                    row.verification_status === "pending"
+                      ? "Draft"
+                      : row.verification_status === "approved"
+                      ? "Approved"
+                      : "Rejected"
+
+                  return (
+                    <tr
+                      key={row.id}
+                      className="hover:bg-[var(--pw-surface-subtle)] transition-colors"
+                    >
+                      <td className="py-3.5 px-5 max-w-md align-top">
+                        <div className="flex items-start gap-2">
+                          {row.is_featured && (
+                            <Star
+                              className="h-4 w-4 text-[var(--pw-orange)] fill-[var(--pw-orange)] shrink-0 mt-0.5"
+                              aria-label="Featured"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <a
+                              href={row.article_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-semibold text-[14px] text-[var(--pw-ink)] hover:text-[var(--pw-orange-hover)] inline-flex items-center gap-1"
+                            >
+                              <span className="line-clamp-2">{cleanTitle || row.headline}</span>
+                              <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-60" />
+                            </a>
+                            <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-1 line-clamp-2">
+                              {cleanDesc}
+                            </p>
+                            {qualityIssue && (
+                              <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[var(--pw-warning-soft)] border border-[var(--pw-border)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--pw-warning)]">
+                                <AlertTriangle className="h-3 w-3" /> {qualityIssue}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-3 align-top whitespace-nowrap">
+                        <select
+                          aria-label={`Category for ${cleanTitle}`}
+                          value={row.category}
+                          onChange={(e) =>
                             updateRowStatus(row.id, {
-                              verification_status: "rejected",
-                              is_featured: false,
+                              category: e.target.value as EducationCategory,
                             })
                           }
-                          title="Reject / unpublish"
+                          className="h-8 rounded-full border border-[var(--pw-border)] bg-[var(--pw-surface)] px-3 text-[12px] font-medium text-[var(--pw-ink)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]"
                         >
-                          <X className="h-3.5 w-3.5 text-[var(--ds-danger)]" />
-                        </Button>
-                      )}
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={row.is_featured ? "default" : "outline"}
-                        onClick={() => updateRowStatus(row.id, { is_featured: !row.is_featured })}
-                        title={row.is_featured ? "Unfeature" : "Feature on homepage"}
-                      >
-                        <Star className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => openEditModal(row)}
-                        title="Edit details"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => deleteRow(row.id)}
-                        title="Delete permanently"
-                      >
-                        <Trash2 className="h-3.5 w-3.5 text-[var(--ds-danger)]" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                          {EDUCATION_CATEGORIES.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+
+                      <td className="py-3.5 px-3 align-top">
+                        <div className="space-y-1">
+                          <div className="text-[13px] font-medium text-[var(--pw-ink)]">
+                            {row.source_name}
+                          </div>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <PwStatusBadge
+                              status={statusLabel}
+                              tone={
+                                row.verification_status === "approved"
+                                  ? "success"
+                                  : row.verification_status === "pending"
+                                  ? "warning"
+                                  : "danger"
+                              }
+                            />
+                            {row.source_type === "official" && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--pw-success)]">
+                                <ShieldCheck className="h-3 w-3" /> Official
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-3 align-top whitespace-nowrap text-[12px] text-[var(--pw-ink)]">
+                        {formatDateOnly(row.published_at)}
+                      </td>
+
+                      <td className="py-3.5 px-3 align-top whitespace-nowrap text-[12px] text-[var(--pw-ink-secondary)]">
+                        {formatDateOnly(row.expires_at)}
+                      </td>
+
+                      <td className="py-3.5 px-5 align-top text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          {row.verification_status !== "approved" && (
+                            <PwButton
+                              type="button"
+                              size="sm"
+                              variant="primary"
+                              onClick={() =>
+                                updateRowStatus(row.id, { verification_status: "approved" })
+                              }
+                              title="Approve for public site"
+                            >
+                              <Check className="h-3.5 w-3.5" /> Approve
+                            </PwButton>
+                          )}
+                          {row.verification_status !== "rejected" && (
+                            <PwButton
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              onClick={() =>
+                                updateRowStatus(row.id, {
+                                  verification_status: "rejected",
+                                  is_featured: false,
+                                })
+                              }
+                              title="Hide / reject from public website"
+                              aria-label={`Hide ${cleanTitle}`}
+                            >
+                              <X className="h-4 w-4 text-[var(--pw-danger)]" />
+                            </PwButton>
+                          )}
+                          <PwButton
+                            type="button"
+                            size="icon"
+                            variant={row.is_featured ? "dark" : "ghost"}
+                            onClick={() =>
+                              updateRowStatus(row.id, { is_featured: !row.is_featured })
+                            }
+                            title={row.is_featured ? "Unfeature" : "Feature on homepage"}
+                            aria-label={`Toggle feature for ${cleanTitle}`}
+                          >
+                            <Star className="h-3.5 w-3.5" />
+                          </PwButton>
+                          <PwButton
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => openEditModal(row)}
+                            title="Edit title & category"
+                            aria-label={`Edit ${cleanTitle}`}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </PwButton>
+                          <PwButton
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => deleteRow(row.id)}
+                            title="Delete permanently"
+                            aria-label={`Delete ${cleanTitle}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-[var(--pw-danger)]" />
+                          </PwButton>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
-      <Modal
+      {/* Create / Edit Announcement Modal */}
+      <PwModal
         open={modalOpen}
-        onOpenChange={setModalOpen}
-        title={editingId ? "Edit Education Update" : "Add Official Announcement"}
-        description="Published items with an active expiry date appear immediately on the public website."
-        dirty={dirty}
+        onOpenChange={(open) => {
+          if (!open && dirty && !window.confirm("You have unsaved changes. Discard them?")) return
+          setModalOpen(open)
+          if (!open) {
+            setFormErrors({})
+            setDirty(false)
+          }
+        }}
+        title={editingId ? "Edit Update Title, Category & Details" : "Add Official Announcement"}
+        description="Only items marked Approved with a future expiry appear on the public website."
+        size="lg"
       >
-        <form onSubmit={handleSaveModal} className="space-y-3">
-          <div>
-            <Label htmlFor="upd-headline">Headline</Label>
-            <Input
-              id="upd-headline"
-              value={form.headline}
+        <form noValidate onSubmit={handleSaveModal} className="space-y-4">
+          <PwInput
+            id="upd-headline"
+            label="Title / Headline *"
+            value={form.headline}
+            onChange={(e) => {
+              setDirty(true)
+              setForm({ ...form, headline: e.target.value })
+            }}
+            placeholder="NTA releases JEE Main 2027 Session 1 city intimation slip"
+            error={formErrors.headline}
+          />
+
+          <PwTextarea
+            id="upd-desc"
+            label="Short summary *"
+            rows={3}
+            value={form.description}
+            onChange={(e) => {
+              setDirty(true)
+              setForm({ ...form, description: e.target.value })
+            }}
+            error={formErrors.description}
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <PwSelect
+              id="upd-cat"
+              label="Category *"
+              value={form.category}
               onChange={(e) => {
                 setDirty(true)
-                setForm({ ...form, headline: e.target.value })
+                setForm({ ...form, category: e.target.value as EducationCategory })
               }}
-              placeholder="NTA releases JEE Main 2027 Session 1 city intimation slip"
-            />
-            {formErrors.headline && (
-              <p className="text-[12px] text-[var(--ds-danger)] mt-1">{formErrors.headline}</p>
-            )}
-          </div>
+            >
+              {EDUCATION_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </PwSelect>
 
-          <div>
-            <Label htmlFor="upd-desc">Short summary</Label>
-            <Textarea
-              id="upd-desc"
-              rows={3}
-              value={form.description}
+            <PwSelect
+              id="upd-status"
+              label="Publish Status"
+              value={form.verification_status}
               onChange={(e) => {
                 setDirty(true)
-                setForm({ ...form, description: e.target.value })
+                setForm({
+                  ...form,
+                  verification_status: e.target.value as VerificationStatus,
+                })
+              }}
+            >
+              <option value="pending">Draft (Hidden from website)</option>
+              <option value="approved">Approved (Publicly visible)</option>
+              <option value="rejected">Rejected / Hidden</option>
+            </PwSelect>
+
+            <PwSelect
+              id="upd-src-type"
+              label="Source classification"
+              value={form.source_type}
+              onChange={(e) => {
+                setDirty(true)
+                setForm({ ...form, source_type: e.target.value as SourceType })
+              }}
+            >
+              <option value="official">Official Authority</option>
+              <option value="manual">Manual Pathway Notice</option>
+              <option value="publisher">Education Publisher</option>
+            </PwSelect>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <PwInput
+              id="upd-src"
+              label="Source name *"
+              value={form.source_name}
+              onChange={(e) => {
+                setDirty(true)
+                setForm({ ...form, source_name: e.target.value })
+              }}
+              error={formErrors.source_name}
+            />
+
+            <PwInput
+              id="upd-url"
+              label="Original article / notice URL *"
+              value={form.article_url}
+              onChange={(e) => {
+                setDirty(true)
+                setForm({ ...form, article_url: e.target.value })
+              }}
+              placeholder="https://jeemain.nta.nic.in/..."
+              error={formErrors.article_url}
+            />
+
+            <PwInput
+              id="upd-pub"
+              label="Publication date"
+              type="date"
+              value={form.published_at}
+              onChange={(e) => {
+                setDirty(true)
+                setForm({ ...form, published_at: e.target.value })
               }}
             />
-            {formErrors.description && (
-              <p className="text-[12px] text-[var(--ds-danger)] mt-1">{formErrors.description}</p>
-            )}
+
+            <PwInput
+              id="upd-exp"
+              label="Expiry date"
+              type="date"
+              value={form.expires_at}
+              onChange={(e) => {
+                setDirty(true)
+                setForm({ ...form, expires_at: e.target.value })
+              }}
+            />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="upd-cat">Category</Label>
-              <NativeSelect
-                id="upd-cat"
-                value={form.category}
-                onChange={(e) => {
-                  setDirty(true)
-                  setForm({ ...form, category: e.target.value as EducationCategory })
-                }}
-              >
-                {EDUCATION_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
-
-            <div>
-              <Label htmlFor="upd-src-type">Source classification</Label>
-              <NativeSelect
-                id="upd-src-type"
-                value={form.source_type}
-                onChange={(e) => {
-                  setDirty(true)
-                  setForm({ ...form, source_type: e.target.value as SourceType })
-                }}
-              >
-                <option value="official">Official Authority</option>
-                <option value="manual">Manual Pathway Notice</option>
-                <option value="publisher">Education Publisher</option>
-              </NativeSelect>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="upd-src">Source name</Label>
-              <Input
-                id="upd-src"
-                value={form.source_name}
-                onChange={(e) => {
-                  setDirty(true)
-                  setForm({ ...form, source_name: e.target.value })
-                }}
-              />
-              {formErrors.source_name && (
-                <p className="text-[12px] text-[var(--ds-danger)] mt-1">{formErrors.source_name}</p>
-              )}
-            </div>
-
-            <div>
-              <Label htmlFor="upd-url">Original article / notice URL</Label>
-              <Input
-                id="upd-url"
-                value={form.article_url}
-                onChange={(e) => {
-                  setDirty(true)
-                  setForm({ ...form, article_url: e.target.value })
-                }}
-                placeholder="https://jeemain.nta.nic.in/..."
-              />
-              {formErrors.article_url && (
-                <p className="text-[12px] text-[var(--ds-danger)] mt-1">{formErrors.article_url}</p>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="upd-pub">Publication date</Label>
-              <Input
-                id="upd-pub"
-                type="date"
-                value={form.published_at}
-                onChange={(e) => {
-                  setDirty(true)
-                  setForm({ ...form, published_at: e.target.value })
-                }}
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="upd-exp">Expiry date</Label>
-              <Input
-                id="upd-exp"
-                type="date"
-                value={form.expires_at}
-                onChange={(e) => {
-                  setDirty(true)
-                  setForm({ ...form, expires_at: e.target.value })
-                }}
-              />
-            </div>
-          </div>
-
-          <label className="flex items-center gap-2 text-[14px] text-[var(--ds-text)] cursor-pointer pt-1">
+          <label className="flex items-center gap-2 text-[14px] text-[var(--pw-ink)] cursor-pointer pt-1">
             <input
               type="checkbox"
               checked={form.is_featured}
@@ -721,21 +839,29 @@ export function UpdatesClientView() {
                 setDirty(true)
                 setForm({ ...form, is_featured: e.target.checked })
               }}
-              className="h-4 w-4 rounded-[4px] border border-[var(--ds-border)]"
+              className="h-4 w-4 rounded-[4px] border border-[var(--pw-border)]"
             />
             Feature prominently on the homepage section
           </label>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-[var(--ds-border)]">
-            <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t border-[var(--pw-border)]">
+            <PwButton
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                if (dirty && !window.confirm("You have unsaved changes. Discard them?")) return
+                setDirty(false)
+                setModalOpen(false)
+              }}
+            >
               Cancel
-            </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? "Saving..." : editingId ? "Save Changes" : "Publish Announcement"}
-            </Button>
+            </PwButton>
+            <PwButton type="submit" variant="primary" loading={saving}>
+              {saving ? "Saving..." : editingId ? "Save Changes" : "Save Announcement"}
+            </PwButton>
           </div>
         </form>
-      </Modal>
+      </PwModal>
     </div>
   )
 }

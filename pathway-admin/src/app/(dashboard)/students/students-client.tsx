@@ -1,34 +1,50 @@
 "use client"
 
 import * as React from "react"
-import { NativeSelect } from "@/components/ui/select"
+import Link from "next/link"
 import {
   Search,
   Download,
   GraduationCap,
   MessageCircle,
+  Phone,
   ShieldCheck,
-  CheckCircle2,
   Trash2,
-  Globe,
+  Plus,
+  Mail,
+  MapPin,
+  Clock,
+  Pencil,
+  ExternalLink,
+  Send,
+  FileCheck2,
+  Calendar,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { EmptyState } from "@/components/ui/empty-state"
+import { createClient } from "@/lib/supabase/client"
+import type { Student } from "@/lib/crm-types"
+import { DocumentsClientView } from "../documents/documents-client"
 import {
-  ClearFiltersButton,
   ListPagination,
   SortableHead,
   SortState,
   toggleSort,
 } from "@/components/ui/data-table-controls"
-import { DocumentsClientView } from "../documents/documents-client"
-import { StatusBadge } from "@/components/ui/status-badge"
-import type { Student } from "@/lib/crm-types"
-import { createClient } from "@/lib/supabase/client"
-import Link from "next/link"
-import { toast } from "sonner"
+import {
+  PwButton,
+  PwDrawer,
+  PwEmptyState,
+  PwErrorState,
+  PwInput,
+  PwModal,
+  PwSelect,
+  PwStatCard,
+  PwStatCardSkeleton,
+  PwStatusBadge,
+  PwTableSkeleton,
+  PwTabs,
+  PwTextarea,
+  pwToast,
+} from "@/components/design-system"
 
 const DB_STATUS_TO_UI: Record<string, Student["status"]> = {
   active: "Application",
@@ -80,8 +96,46 @@ function mapDbStudent(row: any): Student {
   }
 }
 
-type StudentSortKey = "name" | "destination" | "counsellor" | "status" | "visaStatus" | "documentProgress" | "applicationsCount"
+type StudentSortKey =
+  | "name"
+  | "destination"
+  | "counsellor"
+  | "status"
+  | "visaStatus"
+  | "documentProgress"
+  | "applicationsCount"
+
 const PAGE_SIZE = 15
+
+interface StudentNoteItem {
+  id: string
+  author: string
+  content: string
+  timestamp: string
+}
+
+interface StudentTaskItem {
+  id: string
+  title: string
+  dueDate: string
+  status: string
+}
+
+interface EditStudentForm {
+  id: string
+  firstName: string
+  lastName: string
+  email: string
+  phone: string
+  city: string
+  targetCountry: string
+  targetIntake: string
+  careerGoals: string
+  statusDb: string
+  academicScore: string
+  englishTestScore: string
+  notes: string
+}
 
 export function StudentsClientView({
   initialTab = "students",
@@ -91,6 +145,7 @@ export function StudentsClientView({
   const [activeTab, setActiveTab] = React.useState<"students" | "pending-documents">(initialTab)
   const [students, setStudents] = React.useState<Student[]>([])
   const [loading, setLoading] = React.useState(true)
+  const [loadError, setLoadError] = React.useState<string | null>(null)
   const [search, setSearch] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState("ALL")
   const [destFilter, setDestFilter] = React.useState("ALL")
@@ -101,16 +156,46 @@ export function StudentsClientView({
   })
   const [page, setPage] = React.useState(1)
 
+  // Quick Detail Drawer
+  const [drawerStudent, setDrawerStudent] = React.useState<Student | null>(null)
+  const [drawerLoading, setDrawerLoading] = React.useState(false)
+  const [drawerNotes, setDrawerNotes] = React.useState<StudentNoteItem[]>([])
+  const [drawerTasks, setDrawerTasks] = React.useState<StudentTaskItem[]>([])
+  const [drawerAppsCount, setDrawerAppsCount] = React.useState(0)
+  const [newNote, setNewNote] = React.useState("")
+  const [savingNote, setSavingNote] = React.useState(false)
+  const [followupTitle, setFollowupTitle] = React.useState("")
+  const [followupDate, setFollowupDate] = React.useState("")
+  const [savingFollowup, setSavingFollowup] = React.useState(false)
+
+  // Edit Student Modal
+  const [editOpen, setEditOpen] = React.useState(false)
+  const [editForm, setEditForm] = React.useState<EditStudentForm | null>(null)
+  const [editErrors, setEditErrors] = React.useState<Record<string, string>>({})
+  const [savingEdit, setSavingEdit] = React.useState(false)
+
+  React.useEffect(() => {
+    setActiveTab(initialTab)
+  }, [initialTab])
+
   const fetchStudents = React.useCallback(async () => {
+    setLoading(true)
+    setLoadError(null)
     try {
       const supabase = createClient()
       const { data, error } = await supabase
         .from("students")
         .select("*, profiles(full_name), applications(id)")
         .order("created_at", { ascending: false })
-      if (!error && data) {
+      if (error) {
+        setLoadError(error.message)
+        return
+      }
+      if (data) {
         setStudents(data.map(mapDbStudent))
       }
+    } catch (err: unknown) {
+      setLoadError(err instanceof Error ? err.message : "Failed to load students")
     } finally {
       setLoading(false)
     }
@@ -121,8 +206,12 @@ export function StudentsClientView({
     const supabase = createClient()
     const channel = supabase
       .channel("students-live-sync")
-      .on("postgres_changes", { event: "*", schema: "public", table: "students" }, () => fetchStudents())
-      .on("postgres_changes", { event: "*", schema: "public", table: "documents" }, () => fetchStudents())
+      .on("postgres_changes", { event: "*", schema: "public", table: "students" }, () =>
+        fetchStudents()
+      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "documents" }, () =>
+        fetchStudents()
+      )
       .subscribe()
     return () => {
       supabase.removeChannel(channel)
@@ -132,6 +221,246 @@ export function StudentsClientView({
   React.useEffect(() => {
     setPage(1)
   }, [search, statusFilter, destFilter, counsellorFilter, sort])
+
+  const openStudentDrawer = React.useCallback(async (stu: Student) => {
+    setDrawerStudent(stu)
+    setDrawerLoading(true)
+    setNewNote("")
+    setFollowupTitle("")
+    setFollowupDate("")
+    try {
+      const supabase = createClient()
+      const [notesRes, tasksRes, appsRes] = await Promise.all([
+        supabase
+          .from("notes")
+          .select("id, content, created_at, profiles(full_name)")
+          .eq("student_id", stu.id)
+          .order("created_at", { ascending: false })
+          .limit(20),
+        supabase
+          .from("tasks")
+          .select("id, title, due_date, status")
+          .eq("student_id", stu.id)
+          .neq("status", "completed")
+          .order("due_date", { ascending: true })
+          .limit(10),
+        supabase
+          .from("applications")
+          .select("id", { count: "exact", head: true })
+          .eq("student_id", stu.id),
+      ])
+
+      if (notesRes.data) {
+        setDrawerNotes(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          notesRes.data.map((n: any) => ({
+            id: n.id,
+            author: n.profiles?.full_name || "Owner",
+            content: n.content,
+            timestamp: n.created_at ? new Date(n.created_at).toLocaleString("en-IN") : "",
+          }))
+        )
+      } else {
+        setDrawerNotes([])
+      }
+
+      if (tasksRes.data) {
+        setDrawerTasks(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          tasksRes.data.map((t: any) => ({
+            id: t.id,
+            title: t.title,
+            dueDate: t.due_date
+              ? new Date(t.due_date).toLocaleDateString("en-IN", {
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                })
+              : "—",
+            status: t.status || "pending",
+          }))
+        )
+      } else {
+        setDrawerTasks([])
+      }
+
+      setDrawerAppsCount(appsRes.count ?? stu.applicationsCount)
+    } finally {
+      setDrawerLoading(false)
+    }
+  }, [])
+
+  const openEditStudent = async (stu: Student) => {
+    const supabase = createClient()
+    const { data } = await supabase
+      .from("students")
+      .select(
+        "id, first_name, last_name, email, phone, city, target_country, target_intake, career_goals, status, academic_score, english_test_score, notes"
+      )
+      .eq("id", stu.id)
+      .maybeSingle()
+
+    const parts = stu.name.split(" ")
+    setEditForm({
+      id: stu.id,
+      firstName: data?.first_name || parts[0] || "",
+      lastName: data?.last_name || parts.slice(1).join(" ") || "",
+      email: data?.email || stu.email || "",
+      phone: data?.phone || stu.phone || "",
+      city: data?.city || stu.city || "",
+      targetCountry: data?.target_country || stu.destination || "United Kingdom",
+      targetIntake: data?.target_intake || stu.intake || "",
+      careerGoals: data?.career_goals || stu.course || "",
+      statusDb: data?.status || "active",
+      academicScore: data?.academic_score || stu.gpaOrPercentage || "",
+      englishTestScore: data?.english_test_score || stu.englishScore || "",
+      notes: data?.notes || "",
+    })
+    setEditErrors({})
+    setEditOpen(true)
+  }
+
+  const handleSaveStudentEdit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editForm) return
+    const errs: Record<string, string> = {}
+    if (editForm.firstName.trim().length < 2) errs.firstName = "First name is required."
+    if (editForm.lastName.trim().length < 1) errs.lastName = "Last name is required."
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editForm.email.trim())) {
+      errs.email = "Valid email address is required."
+    }
+    setEditErrors(errs)
+    if (Object.keys(errs).length > 0) return
+
+    setSavingEdit(true)
+    try {
+      const supabase = createClient()
+      const { error } = await supabase
+        .from("students")
+        .update({
+          first_name: editForm.firstName.trim(),
+          last_name: editForm.lastName.trim(),
+          email: editForm.email.trim(),
+          phone: editForm.phone.trim() || null,
+          city: editForm.city.trim() || null,
+          target_country: editForm.targetCountry,
+          target_intake: editForm.targetIntake.trim() || null,
+          career_goals: editForm.careerGoals.trim() || null,
+          status: editForm.statusDb,
+          academic_score: editForm.academicScore.trim() || null,
+          english_test_score: editForm.englishTestScore.trim() || null,
+          notes: editForm.notes.trim() || null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", editForm.id)
+
+      if (error) throw error
+      pwToast.success("Student profile updated")
+      setEditOpen(false)
+      await fetchStudents()
+      if (drawerStudent?.id === editForm.id) {
+        setDrawerStudent((prev) =>
+          prev
+            ? {
+                ...prev,
+                name: `${editForm.firstName.trim()} ${editForm.lastName.trim()}`,
+                email: editForm.email.trim(),
+                phone: editForm.phone.trim(),
+                destination: editForm.targetCountry,
+                course: editForm.careerGoals.trim() || prev.course,
+                intake: editForm.targetIntake.trim() || prev.intake,
+                status: DB_STATUS_TO_UI[editForm.statusDb] || prev.status,
+              }
+            : prev
+        )
+      }
+    } catch (err: unknown) {
+      pwToast.error("Failed to save student", err instanceof Error ? err.message : undefined)
+    } finally {
+      setSavingEdit(false)
+    }
+  }
+
+  const handleAddDrawerNote = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!drawerStudent || !newNote.trim()) return
+    setSavingNote(true)
+    try {
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from("notes")
+        .insert([{ student_id: drawerStudent.id, content: newNote.trim() }])
+        .select("id, content, created_at, profiles(full_name)")
+        .single()
+      if (error || !data) throw new Error(error?.message || "Failed to save note")
+
+      setDrawerNotes((prev) => [
+        {
+          id: data.id,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          author: (data as any).profiles?.full_name || "Owner",
+          content: data.content,
+          timestamp: data.created_at ? new Date(data.created_at).toLocaleString("en-IN") : "Just now",
+        },
+        ...prev,
+      ])
+      setNewNote("")
+      pwToast.success("Note saved")
+    } catch (err: unknown) {
+      pwToast.error("Failed to save note", err instanceof Error ? err.message : undefined)
+    } finally {
+      setSavingNote(false)
+    }
+  }
+
+  const handleAddDrawerFollowup = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!drawerStudent || !followupTitle.trim() || !followupDate) {
+      pwToast.error("Enter a follow-up title and date")
+      return
+    }
+    setSavingFollowup(true)
+    try {
+      const supabase = createClient()
+      const dueIso = new Date(`${followupDate}T11:30:00+05:30`).toISOString()
+      const { data, error } = await supabase
+        .from("tasks")
+        .insert([
+          {
+            title: followupTitle.trim(),
+            student_id: drawerStudent.id,
+            category: "follow_up",
+            priority: "medium",
+            due_date: dueIso,
+            status: "pending",
+          },
+        ])
+        .select("id, title, due_date, status")
+        .single()
+      if (error || !data) throw new Error(error?.message || "Failed to schedule follow-up")
+
+      setDrawerTasks((prev) => [
+        {
+          id: data.id,
+          title: data.title,
+          dueDate: new Date(data.due_date).toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          }),
+          status: data.status,
+        },
+        ...prev,
+      ])
+      setFollowupTitle("")
+      setFollowupDate("")
+      pwToast.success("Follow-up task scheduled")
+    } catch (err: unknown) {
+      pwToast.error("Failed to schedule follow-up", err instanceof Error ? err.message : undefined)
+    } finally {
+      setSavingFollowup(false)
+    }
+  }
 
   const destinations = React.useMemo(
     () => Array.from(new Set(students.map((s) => s.destination).filter(Boolean))).sort(),
@@ -197,10 +526,21 @@ export function StudentsClientView({
     return filteredStudents.slice(start, start + PAGE_SIZE)
   }, [filteredStudents, page])
 
-  // Quick CSV Export
   const handleExportCSV = () => {
-    const headers = ["Student ID", "Name", "Email", "Phone", "Destination", "Course", "Intake", "Counsellor", "Status", "Visa Status", "Docs %"]
-    const rows = filteredStudents.map(s => [
+    const headers = [
+      "Student ID",
+      "Name",
+      "Email",
+      "Phone",
+      "Destination",
+      "Course",
+      "Intake",
+      "Counsellor",
+      "Status",
+      "Visa Status",
+      "Docs %",
+    ]
+    const rows = filteredStudents.map((s) => [
       s.studentCode,
       `"${s.name}"`,
       s.email,
@@ -211,387 +551,745 @@ export function StudentsClientView({
       `"${s.counsellor}"`,
       s.status,
       s.visaStatus,
-      `${s.documentProgress}%`
+      `${s.documentProgress}%`,
     ])
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(r => r.join(","))].join("\n")
-    const encodedUri = encodeURI(csvContent)
+    const csvContent =
+      "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n")
     const link = document.createElement("a")
-    link.setAttribute("href", encodedUri)
+    link.setAttribute("href", encodeURI(csvContent))
     link.setAttribute("download", `pathway_students_${new Date().toISOString().slice(0, 10)}.csv`)
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
-    toast.success(`Exported ${filteredStudents.length} student records`)
+    pwToast.success(`Exported ${filteredStudents.length} student records`)
   }
 
-  // Delete student
   const handleDeleteStudent = async (id: string, name: string) => {
-    if (!window.confirm(`Are you sure you want to delete student "${name}"?`)) {
-      return;
-    }
+    if (!window.confirm(`Are you sure you want to delete student "${name}"?`)) return
     const supabase = createClient()
     const { error } = await supabase.from("students").delete().eq("id", id)
     if (error) {
-      toast.error("Failed to delete student: " + error.message)
+      pwToast.error("Failed to delete student", error.message)
       return
     }
-    setStudents((prev) => prev.filter((s) => s.id !== id));
-    toast.success(`Student "${name}" deleted`);
-  };
+    setStudents((prev) => prev.filter((s) => s.id !== id))
+    if (drawerStudent?.id === id) setDrawerStudent(null)
+    pwToast.success(`Student "${name}" deleted`)
+  }
 
-  const avgDocs = Math.round(students.reduce((acc, s) => acc + s.documentProgress, 0) / (students.length || 1))
+  const avgDocs = Math.round(
+    students.reduce((acc, s) => acc + s.documentProgress, 0) / (students.length || 1)
+  )
 
   return (
-    <div className="flex flex-col gap-6 max-w-7xl mx-auto pb-16 min-w-0">
+    <div className="max-w-7xl mx-auto space-y-6 pb-14 min-w-0">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--ds-text)]">
-              Student Directory
-            </h1>
-            <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] text-xs font-bold border border-[var(--ds-accent)]">
-              {students.length} Enrolled Profiles
-            </span>
-          </div>
-          <p className="text-xs md:text-sm text-[var(--ds-text-secondary)] mt-1">
-            Complete lifecycle tracking of enrolled students across admissions, documentation, visa filing, and deposits.
+          <h1 className="text-[28px] font-bold tracking-tight text-[var(--pw-ink)] leading-tight">
+            Students
+          </h1>
+          <p className="text-[14px] text-[var(--pw-ink-secondary)] mt-1">
+            Enrolled student profiles across admissions, local vault documents and visa stages.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={handleExportCSV}
-          >
-            <Download className="h-4 w-4 mr-1.5" /> Export CSV
-          </Button>
+          <PwButton type="button" variant="secondary" size="sm" onClick={handleExportCSV}>
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span>Export CSV</span>
+          </PwButton>
+          <PwButton asChild variant="primary" size="md">
+            <Link href="/students/new">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>Add Student</span>
+            </Link>
+          </PwButton>
         </div>
       </div>
 
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "students" | "pending-documents")}>
-        <TabsList>
-          <TabsTrigger value="students">All Students ({students.length})</TabsTrigger>
-          <TabsTrigger value="pending-documents">Pending Documents</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      {/* Tabs */}
+      <PwTabs
+        ariaLabel="Students directory views"
+        value={activeTab}
+        onValueChange={setActiveTab}
+        items={[
+          { value: "students", label: "All Students", count: students.length },
+          { value: "pending-documents", label: "Pending Documents" },
+        ]}
+      />
 
       {activeTab === "pending-documents" ? (
         <DocumentsClientView embedded defaultStatus="PENDING_DOCS" />
       ) : (
         <>
-
-      {/* Quick Metrics Ribbon */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-        <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4">
-          <p className="text-[11px] text-[var(--ds-text-secondary)] font-semibold">Active Roster</p>
-          <p className="text-2xl font-bold text-[var(--ds-text)] mt-1">{students.length}</p>
-          <p className="text-[11px] text-[var(--ds-success)] mt-1 flex items-center gap-1">
-            <CheckCircle2 className="h-3 w-3" /> 100% Verified records
-          </p>
-        </div>
-
-        <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4">
-          <p className="text-[11px] text-[var(--ds-text-secondary)] font-semibold">In Visa Processing</p>
-          <p className="text-2xl font-bold text-[var(--ds-accent)] mt-1">
-            {students.filter(s => s.status === "Visa Processing" || s.visaStatus === "Lodged").length}
-          </p>
-          <p className="text-[11px] text-[var(--ds-text-secondary)] mt-1">Lodged at embassies</p>
-        </div>
-
-        <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4">
-          <p className="text-[11px] text-[var(--ds-text-secondary)] font-semibold">Visa Approved</p>
-          <p className="text-2xl font-bold text-[var(--ds-success)] mt-1">
-            {students.filter(s => s.status === "Visa Approved" || s.visaStatus === "Approved").length}
-          </p>
-          <p className="text-[11px] text-[var(--ds-text-secondary)] mt-1">Ready for departure</p>
-        </div>
-
-        <div className="rounded-[8px] border border-[var(--ds-accent)] bg-[var(--ds-accent-subtle)] p-4">
-          <p className="text-[11px] text-[var(--ds-accent)] font-semibold">Avg Document Index</p>
-          <p className="text-2xl font-bold text-[var(--ds-accent)] mt-1">{avgDocs}%</p>
-          <p className="text-[11px] text-[var(--ds-accent)]/80 mt-1">Compliance index</p>
-        </div>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4">
-        <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
-          <div className="relative flex-1 min-w-0">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ds-text-secondary)]" />
-            <Input
-              placeholder="Search students by name, email, course or code..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
+          {loadError && (
+            <PwErrorState
+              title="Could not load students"
+              message={loadError}
+              onRetry={fetchStudents}
             />
+          )}
+
+          {/* Metrics Row */}
+          {loading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <PwStatCardSkeleton />
+              <PwStatCardSkeleton />
+              <PwStatCardSkeleton />
+              <PwStatCardSkeleton />
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <PwStatCard
+                variant="orange"
+                title="Enrolled Students"
+                value={students.length}
+                subtitle="Live Supabase records"
+                icon={GraduationCap}
+              />
+              <PwStatCard
+                title="Visa Processing"
+                value={
+                  students.filter(
+                    (s) => s.status === "Visa Processing" || s.visaStatus === "Lodged"
+                  ).length
+                }
+                subtitle="In visa workflow"
+                icon={ShieldCheck}
+              />
+              <PwStatCard
+                title="Visa Approved"
+                value={
+                  students.filter(
+                    (s) => s.status === "Visa Approved" || s.visaStatus === "Approved"
+                  ).length
+                }
+                subtitle="Ready for departure"
+                icon={ShieldCheck}
+              />
+              <PwStatCard
+                title="Avg Document Progress"
+                value={`${students.length ? avgDocs : 0}%`}
+                subtitle="Verified checklist ratio"
+                icon={FileCheck2}
+              />
+            </div>
+          )}
+
+          {/* Filters */}
+          <div className="rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-4">
+            <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+              <div className="flex-1 min-w-0">
+                <PwInput
+                  placeholder="Search students by name, email, course or code..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  leftIcon={<Search className="h-4 w-4" />}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+                <div className="sm:w-40">
+                  <PwSelect
+                    aria-label="Filter by status"
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                  >
+                    <option value="ALL">All Statuses</option>
+                    <option value="Prospect">Prospect</option>
+                    <option value="Counselling">Counselling</option>
+                    <option value="Application">Application</option>
+                    <option value="Offer Received">Offer Received</option>
+                    <option value="Deposit Paid">Deposit Paid</option>
+                    <option value="Visa Processing">Visa Processing</option>
+                    <option value="Visa Approved">Visa Approved</option>
+                    <option value="Enrolled">Enrolled</option>
+                  </PwSelect>
+                </div>
+
+                <div className="sm:w-40">
+                  <PwSelect
+                    aria-label="Filter by destination"
+                    value={destFilter}
+                    onChange={(e) => setDestFilter(e.target.value)}
+                  >
+                    <option value="ALL">All Destinations</option>
+                    {destinations.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </PwSelect>
+                </div>
+
+                <div className="sm:w-40">
+                  <PwSelect
+                    aria-label="Filter by counsellor"
+                    value={counsellorFilter}
+                    onChange={(e) => setCounsellorFilter(e.target.value)}
+                  >
+                    <option value="ALL">All Counsellors</option>
+                    {counsellors.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </PwSelect>
+                </div>
+
+                {hasActiveFilters && (
+                  <PwButton type="button" variant="ghost" size="sm" onClick={clearFilters}>
+                    Clear filters
+                  </PwButton>
+                )}
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
-            <NativeSelect
-              aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-9 sm:w-auto"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="Prospect">Prospect</option>
-              <option value="Counselling">Counselling</option>
-              <option value="Application">Application</option>
-              <option value="Offer Received">Offer Received</option>
-              <option value="Deposit Paid">Deposit Paid</option>
-              <option value="Visa Processing">Visa Processing</option>
-              <option value="Visa Approved">Visa Approved</option>
-              <option value="Enrolled">Enrolled</option>
-            </NativeSelect>
-
-            <NativeSelect
-              aria-label="Filter by destination"
-              value={destFilter}
-              onChange={(e) => setDestFilter(e.target.value)}
-              className="h-9 sm:w-auto"
-            >
-              <option value="ALL">All Destinations</option>
-              {destinations.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </NativeSelect>
-
-            <NativeSelect
-              aria-label="Filter by counsellor"
-              value={counsellorFilter}
-              onChange={(e) => setCounsellorFilter(e.target.value)}
-              className="h-9 sm:w-auto"
-            >
-              <option value="ALL">All Counsellors</option>
-              {counsellors.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </NativeSelect>
-
-            <ClearFiltersButton visible={hasActiveFilters} onClear={clearFilters} />
-          </div>
-        </div>
-      </div>
-
-      {/* Students Table */}
-      <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] overflow-hidden">
-        <div className="overflow-x-auto custom-scrollbar">
-          <table className="w-full text-left border-collapse text-[14px] tabular-nums">
-            <thead>
-              <tr className="border-b border-[var(--ds-border)] bg-[var(--ds-bg)]">
-                <SortableHead
-                  label="Student Profile"
-                  active={sort.key === "name"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "name"))}
-                  className="pl-4"
+          {/* Students Table */}
+          <div className="rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] overflow-hidden">
+            {loading ? (
+              <PwTableSkeleton rows={6} columns={7} />
+            ) : students.length === 0 ? (
+              <div className="p-6">
+                <PwEmptyState
+                  icon={GraduationCap}
+                  title="No students enrolled yet"
+                  description="Convert a qualified lead or add a student profile directly."
+                  actionLabel="Add Student"
+                  onAction={() => {
+                    window.location.href = "/students/new"
+                  }}
+                  className="border-0 shadow-none"
                 />
-                <SortableHead
-                  label="Destination & Program"
-                  active={sort.key === "destination"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "destination"))}
+              </div>
+            ) : filteredStudents.length === 0 ? (
+              <div className="p-6">
+                <PwEmptyState
+                  icon={Search}
+                  title="No students match your filters"
+                  description="Try clearing the search query or selected filters."
+                  actionLabel="Clear filters"
+                  onAction={clearFilters}
+                  className="border-0 shadow-none"
                 />
-                <SortableHead
-                  label="Counsellor"
-                  active={sort.key === "counsellor"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "counsellor"))}
-                />
-                <SortableHead
-                  label="Stage"
-                  active={sort.key === "status"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "status"))}
-                />
-                <SortableHead
-                  label="Visa Status"
-                  active={sort.key === "visaStatus"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "visaStatus"))}
-                />
-                <SortableHead
-                  label="Documents %"
-                  active={sort.key === "documentProgress"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "documentProgress"))}
-                />
-                <SortableHead
-                  label="Apps"
-                  active={sort.key === "applicationsCount"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "applicationsCount"))}
-                />
-                <th className="py-3 px-4 text-right text-[12px] font-semibold text-[var(--ds-text-secondary)]">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--ds-border)]">
-              {loading ? (
-                <tr>
-                  <td colSpan={8} className="py-12 text-center text-[var(--ds-text-secondary)]">
-                    Loading enrolled students...
-                  </td>
-                </tr>
-              ) : students.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="p-6">
-                    <EmptyState
-                      icon={GraduationCap}
-                      title="No students enrolled yet"
-                      description="Convert a qualified lead to a student to start tracking admissions and documents."
-                      className="border-0"
-                    />
-                  </td>
-                </tr>
-              ) : filteredStudents.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="p-6">
-                    <EmptyState
-                      icon={Search}
-                      title="No students match your filters"
-                      description="Try clearing the search query or selected filters."
-                      actionLabel="Clear filters"
-                      onAction={clearFilters}
-                      className="border-0"
-                    />
-                  </td>
-                </tr>
-              ) : (
-                pagedStudents.map((s) => (
-                  <tr key={s.id} className="hover:bg-[var(--ds-bg)] transition-colors group">
-                    <td className="py-3.5 px-4 min-w-[200px]">
-                      <div className="flex items-center gap-3">
-                        <div className="h-9 w-9 rounded-[8px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-accent)] flex items-center justify-center font-bold text-xs text-[var(--ds-accent)] shrink-0">
-                          {s.avatar || s.name.slice(0, 2).toUpperCase()}
-                        </div>
-                        <div>
-                          <Link
-                            href={`/students/${s.id}`}
-                            className="font-bold text-[var(--ds-text)] hover:text-[var(--ds-accent)] transition-colors block"
+              </div>
+            ) : (
+              <>
+                <div className="overflow-x-auto custom-scrollbar">
+                  <table className="w-full text-left border-collapse text-[14px] tabular-nums">
+                    <thead>
+                      <tr className="border-b border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] text-[var(--pw-ink-secondary)]">
+                        <SortableHead
+                          label="Student Profile"
+                          active={sort.key === "name"}
+                          direction={sort.direction}
+                          onSort={() => setSort((s) => toggleSort(s, "name"))}
+                          className="pl-4"
+                        />
+                        <SortableHead
+                          label="Destination & Program"
+                          active={sort.key === "destination"}
+                          direction={sort.direction}
+                          onSort={() => setSort((s) => toggleSort(s, "destination"))}
+                        />
+                        <SortableHead
+                          label="Counsellor"
+                          active={sort.key === "counsellor"}
+                          direction={sort.direction}
+                          onSort={() => setSort((s) => toggleSort(s, "counsellor"))}
+                        />
+                        <SortableHead
+                          label="Stage"
+                          active={sort.key === "status"}
+                          direction={sort.direction}
+                          onSort={() => setSort((s) => toggleSort(s, "status"))}
+                        />
+                        <SortableHead
+                          label="Documents %"
+                          active={sort.key === "documentProgress"}
+                          direction={sort.direction}
+                          onSort={() => setSort((s) => toggleSort(s, "documentProgress"))}
+                        />
+                        <SortableHead
+                          label="Apps"
+                          active={sort.key === "applicationsCount"}
+                          direction={sort.direction}
+                          onSort={() => setSort((s) => toggleSort(s, "applicationsCount"))}
+                        />
+                        <th className="py-3 px-4 text-right text-[12px] font-semibold text-[var(--pw-ink-secondary)]">
+                          Actions
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--pw-border)]">
+                      {pagedStudents.map((s) => {
+                        const cleanPhone = (s.phone || "").replace(/[^0-9]/g, "")
+                        return (
+                          <tr
+                            key={s.id}
+                            onClick={() => openStudentDrawer(s)}
+                            className="cursor-pointer hover:bg-[var(--pw-surface-subtle)] transition-colors"
                           >
-                            {s.name}
-                          </Link>
-                          <div className="text-[11px] text-[var(--ds-text-secondary)] flex items-center gap-2 mt-0.5">
-                            <span className="tabular-nums text-[var(--ds-accent)]/90">{s.studentCode}</span>
-                            <span>•</span>
-                            <span className="tabular-nums">{s.phone}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </td>
+                            <td className="py-3.5 px-4 min-w-[200px]">
+                              <div className="flex items-center gap-3">
+                                <div className="h-9 w-9 rounded-[9999px] bg-[var(--pw-ink)] text-white flex items-center justify-center font-semibold text-[12px] shrink-0">
+                                  {s.avatar || s.name.slice(0, 2).toUpperCase()}
+                                </div>
+                                <div className="min-w-0">
+                                  <Link
+                                    href={`/students/${s.id}`}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="font-semibold text-[var(--pw-ink)] hover:text-[var(--pw-orange)] transition-colors block truncate"
+                                  >
+                                    {s.name}
+                                  </Link>
+                                  <div className="text-[12px] text-[var(--pw-ink-secondary)] flex items-center gap-1.5 mt-0.5">
+                                    <span>{s.studentCode}</span>
+                                    <span>·</span>
+                                    <span>{s.phone || s.email || "—"}</span>
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
 
-                    <td className="py-3.5 px-3 min-w-[200px]">
-                      <p className="font-medium text-[var(--ds-text)]">{s.course}</p>
-                      <p className="text-[11px] text-[var(--ds-text-secondary)] mt-0.5 flex items-center gap-1">
-                        <Globe className="h-3 w-3 text-[var(--ds-accent)]" />
-                        <span>{s.destination}</span>
-                        <span>•</span>
-                        <span className="text-[var(--ds-accent)] font-semibold">{s.intake}</span>
-                      </p>
-                    </td>
+                            <td className="py-3.5 px-3 min-w-[190px]">
+                              <p className="font-medium text-[var(--pw-ink)]">{s.course}</p>
+                              <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-0.5">
+                                {s.destination} · {s.intake}
+                              </p>
+                            </td>
 
-                    <td className="py-3.5 px-3 whitespace-nowrap">
-                      <span className="text-xs text-[var(--ds-text)] font-medium">{s.counsellor}</span>
-                    </td>
+                            <td className="py-3.5 px-3 whitespace-nowrap text-[13px] font-medium text-[var(--pw-ink)]">
+                              {s.counsellor}
+                            </td>
 
-                    <td className="py-3.5 px-3 whitespace-nowrap">
-                      <StatusBadge status={s.status} />
-                    </td>
+                            <td className="py-3.5 px-3 whitespace-nowrap">
+                              <PwStatusBadge status={s.status} />
+                            </td>
 
-                    <td className="py-3.5 px-3 whitespace-nowrap">
-                      <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-[4px] border ${
-                        s.visaStatus === "Approved"
-                          ? "bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border-[var(--ds-border)]"
-                          : s.visaStatus === "Lodged"
-                          ? "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border-[var(--ds-border)]"
-                          : "bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] border-[var(--ds-border)]"
-                      }`}>
-                        <ShieldCheck className="h-3 w-3" /> {s.visaStatus}
-                      </span>
-                    </td>
+                            <td className="py-3.5 px-3 min-w-[130px]">
+                              <div className="flex items-center gap-2">
+                                <div className="flex-1 bg-[var(--pw-surface-muted)] h-2 rounded-[9999px] overflow-hidden">
+                                  <div
+                                    className={`h-full rounded-[9999px] ${
+                                      s.documentProgress === 100
+                                        ? "bg-[var(--pw-success)]"
+                                        : s.documentProgress >= 60
+                                        ? "bg-[var(--pw-ink)]"
+                                        : "bg-[var(--pw-orange)]"
+                                    }`}
+                                    style={{ width: `${s.documentProgress}%` }}
+                                  />
+                                </div>
+                                <span className="text-[12px] font-semibold text-[var(--pw-ink-secondary)] w-9 text-right tabular-nums">
+                                  {s.documentProgress}%
+                                </span>
+                              </div>
+                            </td>
 
-                    {/* Document Progress Bar */}
-                    <td className="py-3.5 px-3 min-w-[140px]">
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1 bg-[var(--ds-bg)] h-2 rounded-[4px] overflow-hidden border border-[var(--ds-border)]">
-                          <div
-                            className={`h-full rounded-[4px] transition-all duration-500 ${
-                              s.documentProgress === 100
-                                ? "bg-emerald-400"
-                                : s.documentProgress >= 60
-                                ? "bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white"
-                                : "bg-amber-400"
-                            }`}
-                            style={{ width: `${s.documentProgress}%` }}
-                          />
-                        </div>
-                        <span className="text-[11px] font-semibold text-[var(--ds-text-secondary)] w-8 text-right tabular-nums">
-                          {s.documentProgress}%
-                        </span>
-                      </div>
-                    </td>
+                            <td className="py-3.5 px-3 whitespace-nowrap">
+                              <span className="px-2.5 py-0.5 rounded-[9999px] bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)] text-[12px] font-semibold text-[var(--pw-ink)]">
+                                {s.applicationsCount}
+                              </span>
+                            </td>
 
-                    <td className="py-3.5 px-3 whitespace-nowrap">
-                      <span className="px-2 py-0.5 rounded-[4px] bg-[var(--ds-bg)] text-xs font-semibold text-[var(--ds-text)] border border-[var(--ds-border)]">
-                        {s.applicationsCount}
-                      </span>
-                    </td>
+                            <td
+                              className="py-3.5 px-4 text-right whitespace-nowrap"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <div className="flex items-center justify-end gap-1.5">
+                                {cleanPhone && (
+                                  <>
+                                    <a
+                                      href={`tel:${s.phone}`}
+                                      className="h-8 w-8 rounded-[9999px] border border-[var(--pw-border)] bg-[var(--pw-surface)] hover:bg-[var(--pw-surface-subtle)] text-[var(--pw-ink)] inline-flex items-center justify-center transition-colors"
+                                      title="Call Student"
+                                      aria-label={`Call ${s.name}`}
+                                    >
+                                      <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                                    </a>
+                                    <a
+                                      href={`https://wa.me/${cleanPhone}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="h-8 w-8 rounded-[9999px] border border-[var(--pw-border)] bg-[var(--pw-success-soft)] hover:opacity-90 text-[var(--pw-success)] inline-flex items-center justify-center transition-opacity"
+                                      title="WhatsApp Student"
+                                      aria-label={`WhatsApp ${s.name}`}
+                                    >
+                                      <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                                    </a>
+                                  </>
+                                )}
+                                <PwButton
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => openStudentDrawer(s)}
+                                >
+                                  Quick view
+                                </PwButton>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteStudent(s.id, s.name)}
+                                  className="h-8 w-8 rounded-[9999px] text-[var(--pw-ink-secondary)] hover:text-[var(--pw-danger)] hover:bg-[var(--pw-danger-soft)] inline-flex items-center justify-center transition-colors cursor-pointer"
+                                  title="Delete Student"
+                                  aria-label={`Delete ${s.name}`}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
 
-                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <a
-                          href={`https://wa.me/${s.phone.replace(/[^0-9]/g, "")}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="p-1.5 rounded-[4px] text-[var(--ds-success)] hover:bg-[var(--ds-success-subtle)] transition-colors"
-                          title="WhatsApp Student"
-                        >
-                          <MessageCircle className="h-4 w-4" />
-                        </a>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          asChild
-                          className="h-8 px-2.5 text-xs text-[var(--ds-text-secondary)] rounded-[4px] hover:text-[var(--ds-accent)] hover:bg-[var(--ds-bg)]"
-                        >
-                          <Link href={`/students/${s.id}`}>
-                            View Profile
-                          </Link>
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDeleteStudent(s.id, s.name)}
-                          className="h-8 w-8 p-0 text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] rounded-[4px] transition-colors"
-                          title="Delete Student"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <ListPagination
-          page={page}
-          pageSize={PAGE_SIZE}
-          totalItems={filteredStudents.length}
-          onPageChange={setPage}
-        />
-      </div>
+                <ListPagination
+                  page={page}
+                  pageSize={PAGE_SIZE}
+                  totalItems={filteredStudents.length}
+                  onPageChange={setPage}
+                />
+              </>
+            )}
+          </div>
         </>
       )}
+
+      {/* Quick Detail Drawer */}
+      <PwDrawer
+        open={Boolean(drawerStudent)}
+        onOpenChange={(open) => {
+          if (!open) setDrawerStudent(null)
+        }}
+        title={drawerStudent?.name || "Student Details"}
+        description={
+          drawerStudent
+            ? `${drawerStudent.studentCode} · ${drawerStudent.destination} · ${drawerStudent.course}`
+            : undefined
+        }
+        width="lg"
+        footer={
+          drawerStudent && (
+            <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+              <PwButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => openEditStudent(drawerStudent)}
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Edit Student</span>
+              </PwButton>
+              <PwButton asChild variant="dark" size="sm">
+                <Link href={`/students/${drawerStudent.id}`}>
+                  <span>Full Profile &amp; Local Vault</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </PwButton>
+            </div>
+          )
+        }
+      >
+        {drawerStudent && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              {drawerStudent.phone && (
+                <>
+                  <PwButton asChild variant="dark" size="sm">
+                    <a href={`tel:${drawerStudent.phone}`}>
+                      <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Call {drawerStudent.phone}</span>
+                    </a>
+                  </PwButton>
+                  <PwButton asChild variant="secondary" size="sm">
+                    <a
+                      href={`https://wa.me/${drawerStudent.phone.replace(/[^0-9]/g, "")}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <MessageCircle
+                        className="h-3.5 w-3.5 text-[var(--pw-success)]"
+                        aria-hidden="true"
+                      />
+                      <span>WhatsApp</span>
+                    </a>
+                  </PwButton>
+                </>
+              )}
+              {drawerStudent.email && (
+                <PwButton asChild variant="secondary" size="sm">
+                  <a href={`mailto:${drawerStudent.email}`}>
+                    <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Email</span>
+                  </a>
+                </PwButton>
+              )}
+            </div>
+
+            <div className="rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] p-4 grid grid-cols-2 gap-3.5 text-[13px]">
+              <div>
+                <p className="text-[11px] font-medium text-[var(--pw-ink-secondary)]">Email</p>
+                <p className="font-medium text-[var(--pw-ink)] truncate mt-0.5">
+                  {drawerStudent.email || "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-medium text-[var(--pw-ink-secondary)]">City</p>
+                <p className="font-medium text-[var(--pw-ink)] mt-0.5 inline-flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5 text-[var(--pw-ink-muted)]" aria-hidden="true" />
+                  {drawerStudent.city || drawerStudent.country}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-medium text-[var(--pw-ink-secondary)]">
+                  Applications / Docs
+                </p>
+                <p className="font-semibold text-[var(--pw-ink)] mt-0.5 tabular-nums">
+                  {drawerAppsCount} app(s) · {drawerStudent.documentProgress}% docs
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-medium text-[var(--pw-ink-secondary)]">Status</p>
+                <div className="mt-1">
+                  <PwStatusBadge status={drawerStudent.status} />
+                </div>
+              </div>
+            </div>
+
+            {/* Next Follow-up Tasks */}
+            <div className="rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface)] p-4 space-y-3">
+              <h3 className="text-[14px] font-semibold text-[var(--pw-ink)] flex items-center gap-1.5">
+                <Calendar className="h-4 w-4 text-[var(--pw-orange)]" aria-hidden="true" />
+                Next Follow-ups ({drawerTasks.length})
+              </h3>
+              <form onSubmit={handleAddDrawerFollowup} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="sm:col-span-2">
+                  <PwInput
+                    placeholder="Follow-up task title..."
+                    value={followupTitle}
+                    onChange={(e) => setFollowupTitle(e.target.value)}
+                  />
+                </div>
+                <PwInput
+                  type="date"
+                  value={followupDate}
+                  onChange={(e) => setFollowupDate(e.target.value)}
+                />
+                <div className="sm:col-span-3 flex justify-end">
+                  <PwButton type="submit" variant="dark" size="sm" loading={savingFollowup}>
+                    Schedule Follow-up
+                  </PwButton>
+                </div>
+              </form>
+              {drawerLoading ? (
+                <p className="text-[12px] text-[var(--pw-ink-secondary)]">Loading tasks...</p>
+              ) : drawerTasks.length === 0 ? (
+                <p className="text-[12px] text-[var(--pw-ink-secondary)] italic">
+                  No open follow-ups for this student.
+                </p>
+              ) : (
+                <ul className="space-y-2 max-h-40 overflow-y-auto custom-scrollbar">
+                  {drawerTasks.map((t) => (
+                    <li
+                      key={t.id}
+                      className="flex items-center justify-between gap-2 rounded-[12px] border border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] px-3 py-2 text-[12px]"
+                    >
+                      <span className="font-medium text-[var(--pw-ink)] truncate">{t.title}</span>
+                      <span className="text-[var(--pw-ink-secondary)] tabular-nums shrink-0 flex items-center gap-1">
+                        <Clock className="h-3 w-3" aria-hidden="true" />
+                        {t.dueDate}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {/* Notes */}
+            <div className="rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface)] p-4 space-y-3">
+              <h3 className="text-[14px] font-semibold text-[var(--pw-ink)]">
+                Notes ({drawerNotes.length})
+              </h3>
+              <form onSubmit={handleAddDrawerNote} className="space-y-2">
+                <PwTextarea
+                  rows={2}
+                  placeholder="Write a student progress note..."
+                  value={newNote}
+                  onChange={(e) => setNewNote(e.target.value)}
+                />
+                <div className="flex justify-end">
+                  <PwButton type="submit" variant="primary" size="sm" loading={savingNote}>
+                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Add Note</span>
+                  </PwButton>
+                </div>
+              </form>
+              {drawerLoading ? (
+                <p className="text-[12px] text-[var(--pw-ink-secondary)]">Loading notes...</p>
+              ) : drawerNotes.length === 0 ? (
+                <p className="text-[12px] text-[var(--pw-ink-secondary)] italic">
+                  No notes recorded yet.
+                </p>
+              ) : (
+                <ul className="space-y-2 max-h-48 overflow-y-auto custom-scrollbar">
+                  {drawerNotes.map((n) => (
+                    <li
+                      key={n.id}
+                      className="rounded-[12px] bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)] p-3 text-[12px]"
+                    >
+                      <div className="flex items-center justify-between text-[var(--pw-ink-secondary)] mb-1">
+                        <strong className="text-[var(--pw-ink)]">{n.author}</strong>
+                        <span className="tabular-nums">{n.timestamp}</span>
+                      </div>
+                      <p className="text-[var(--pw-ink)] whitespace-pre-wrap">{n.content}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+      </PwDrawer>
+
+      {/* Edit Student Modal */}
+      <PwModal
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        title="Edit Student Profile"
+        size="lg"
+        footer={
+          <>
+            <PwButton
+              type="button"
+              variant="secondary"
+              onClick={() => setEditOpen(false)}
+              disabled={savingEdit}
+            >
+              Cancel
+            </PwButton>
+            <PwButton type="submit" form="student-edit-form" variant="primary" loading={savingEdit}>
+              Save Changes
+            </PwButton>
+          </>
+        }
+      >
+        {editForm && (
+          <form
+            id="student-edit-form"
+            noValidate
+            onSubmit={handleSaveStudentEdit}
+            className="space-y-4"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <PwInput
+                label="First name *"
+                value={editForm.firstName}
+                error={editErrors.firstName}
+                onChange={(e) => {
+                  setEditForm((p) => (p ? { ...p, firstName: e.target.value } : p))
+                  if (editErrors.firstName) setEditErrors((er) => ({ ...er, firstName: "" }))
+                }}
+              />
+              <PwInput
+                label="Last name *"
+                value={editForm.lastName}
+                error={editErrors.lastName}
+                onChange={(e) => {
+                  setEditForm((p) => (p ? { ...p, lastName: e.target.value } : p))
+                  if (editErrors.lastName) setEditErrors((er) => ({ ...er, lastName: "" }))
+                }}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <PwInput
+                label="Email *"
+                type="email"
+                value={editForm.email}
+                error={editErrors.email}
+                onChange={(e) => {
+                  setEditForm((p) => (p ? { ...p, email: e.target.value } : p))
+                  if (editErrors.email) setEditErrors((er) => ({ ...er, email: "" }))
+                }}
+              />
+              <PwInput
+                label="Phone"
+                type="tel"
+                value={editForm.phone}
+                onChange={(e) => setEditForm((p) => (p ? { ...p, phone: e.target.value } : p))}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <PwSelect
+                label="Target country"
+                value={editForm.targetCountry}
+                onChange={(e) =>
+                  setEditForm((p) => (p ? { ...p, targetCountry: e.target.value } : p))
+                }
+              >
+                <option value="United Kingdom">United Kingdom</option>
+                <option value="Canada">Canada</option>
+                <option value="United States">United States</option>
+                <option value="Australia">Australia</option>
+                <option value="Germany">Germany</option>
+                <option value="Ireland">Ireland</option>
+              </PwSelect>
+              <PwInput
+                label="Course goals"
+                value={editForm.careerGoals}
+                onChange={(e) =>
+                  setEditForm((p) => (p ? { ...p, careerGoals: e.target.value } : p))
+                }
+              />
+              <PwSelect
+                label="Lifecycle status"
+                value={editForm.statusDb}
+                onChange={(e) => setEditForm((p) => (p ? { ...p, statusDb: e.target.value } : p))}
+              >
+                <option value="active">Active</option>
+                <option value="enrolled">Enrolled</option>
+                <option value="visa_approved">Visa Approved</option>
+                <option value="pre_departure">Pre-departure</option>
+                <option value="alumni">Alumni</option>
+                <option value="inactive">Inactive</option>
+              </PwSelect>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <PwInput
+                label="Target intake"
+                value={editForm.targetIntake}
+                onChange={(e) =>
+                  setEditForm((p) => (p ? { ...p, targetIntake: e.target.value } : p))
+                }
+              />
+              <PwInput
+                label="Academic score"
+                value={editForm.academicScore}
+                onChange={(e) =>
+                  setEditForm((p) => (p ? { ...p, academicScore: e.target.value } : p))
+                }
+              />
+              <PwInput
+                label="English test score"
+                value={editForm.englishTestScore}
+                onChange={(e) =>
+                  setEditForm((p) => (p ? { ...p, englishTestScore: e.target.value } : p))
+                }
+              />
+            </div>
+            <PwTextarea
+              label="Notes"
+              rows={3}
+              value={editForm.notes}
+              onChange={(e) => setEditForm((p) => (p ? { ...p, notes: e.target.value } : p))}
+            />
+          </form>
+        )}
+      </PwModal>
     </div>
   )
 }

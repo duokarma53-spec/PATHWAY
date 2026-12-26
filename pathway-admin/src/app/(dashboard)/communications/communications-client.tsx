@@ -2,55 +2,37 @@
 
 import * as React from "react"
 import {
-  MessageSquare,
-  Phone,
-  Mail,
-  Copy,
-  Send,
-  Check,
-  Search,
-  User,
-  Sparkles,
-  ExternalLink,
-  Clock,
-  MessageCircle,
-  Globe,
-  FileText,
   AlertCircle,
-  CheckCircle2
+  Check,
+  Copy,
+  Mail,
+  MessageCircle,
+  Phone,
+  Search,
+  Sparkles,
+  Users,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { COMM_TEMPLATES, type Lead } from "@/lib/crm-types"
-import { toast } from "sonner"
 import { createClient } from "@/lib/supabase/client"
-
-const DEFAULT_RECIPIENT: Lead = {
-  id: "",
-  name: "Prospective Student",
-  firstName: "Prospective",
-  lastName: "Student",
-  avatar: "PS",
-  leadCode: "LD-0000",
-  course: "Higher Education",
-  preferredDestination: "Target Country",
-  intake: "Upcoming Intake",
-  qualification: "Graduate",
-  leadSource: "Website",
-  assignedCounsellor: "Owner",
-  status: "New",
-  priority: "High",
-  createdDate: new Date().toISOString().split("T")[0],
-  lastContacted: "Not yet",
-  nextFollowUp: "To be scheduled",
-  notesCount: 0,
-  phone: "+91",
-  email: "student@example.com"
-};
+import { mapDbLeadToLead } from "@/lib/leads/lead-mapper"
+import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error"
+import {
+  PwButton,
+  PwEmptyState,
+  PwErrorState,
+  PwInput,
+  PwSkeleton,
+  PwStatusBadge,
+  PwTextarea,
+  pwToast,
+} from "@/components/design-system"
 
 export function CommunicationsClientView() {
   const [leadsList, setLeadsList] = React.useState<Lead[]>([])
-  const [selectedLead, setSelectedLead] = React.useState<Lead>(DEFAULT_RECIPIENT)
+  const [selectedLead, setSelectedLead] = React.useState<Lead | null>(null)
+  const [loading, setLoading] = React.useState(true)
+  const [fetchError, setFetchError] = React.useState<string | null>(null)
+
   const [searchQuery, setSearchQuery] = React.useState("")
   const [channelFilter, setChannelFilter] = React.useState<"all" | "phone" | "email">("all")
   const [copiedId, setCopiedId] = React.useState<string | null>(null)
@@ -58,111 +40,124 @@ export function CommunicationsClientView() {
   const [selectedChannel, setSelectedChannel] = React.useState<"whatsapp" | "email">("whatsapp")
   const [activeTemplateId, setActiveTemplateId] = React.useState<string | null>(null)
 
-  React.useEffect(() => {
-    const supabase = createClient()
-    async function loadRealLeads() {
-      try {
-        const { data } = await supabase.from("leads").select("*").order("created_at", { ascending: false })
-        if (data && data.length > 0) {
-          const mapped: Lead[] = data.map((r) => {
-            const codeNum = r.id ? r.id.replace(/-/g, "").substring(0, 4).toUpperCase() : "1001";
-            const nameParts = (r.full_name || "Prospective Student").trim().split(" ");
-            return {
-              id: r.id,
-              leadCode: `LD-${codeNum}`,
-              firstName: nameParts[0] || "Prospective",
-              lastName: nameParts.slice(1).join(" ") || "Student",
-              name: r.full_name || "Prospective Student",
-              email: r.email || "",
-              phone: r.phone || "",
-              preferredDestination: r.destination || "United Kingdom",
-              course: r.course || r.qualification || "Higher Education",
-              intake: r.intake || "Upcoming",
-              qualification: r.qualification || "Graduate",
-              status: "New",
-              priority: "High",
-              leadSource: "Website",
-              assignedCounsellor: "Owner",
-              createdDate: r.created_at ? new Date(r.created_at).toISOString().split("T")[0] : "",
-              lastContacted: "Pending",
-              nextFollowUp: "Pending",
-              notesCount: 0,
-            }
-          })
-          setLeadsList(mapped)
-          setSelectedLead(mapped[0])
-        }
-      } catch (err) {
-        console.debug("Failed to load real leads for comms:", err)
+  const loadRealLeads = React.useCallback(async () => {
+    setFetchError(null)
+    try {
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from("leads")
+        .select("*, profiles(full_name)")
+        .order("created_at", { ascending: false })
+
+      if (error) {
+        setFetchError(toFriendlyErrorMessage(error, "Unable to load leads for outreach."))
+        return
       }
+
+      if (data) {
+        const mapped = data.map((row) => mapDbLeadToLead(row, "WEB"))
+        setLeadsList(mapped)
+        setSelectedLead((curr) =>
+          curr ? mapped.find((m) => m.id === curr.id) || mapped[0] || null : mapped[0] || null
+        )
+      }
+    } catch (err) {
+      setFetchError(toFriendlyErrorMessage(err, "Unable to load leads for outreach."))
+    } finally {
+      setLoading(false)
     }
-    loadRealLeads()
   }, [])
 
-  const handleApplyTemplate = (tpl: typeof COMM_TEMPLATES[0]) => {
-    setActiveTemplateId(tpl.id)
-    const replaced = tpl.body
-      .replace(/{{name}}/g, selectedLead.name || "Student")
-      .replace(/{{destination}}/g, selectedLead.preferredDestination || "Abroad")
-      .replace(/{{course}}/g, selectedLead.course || "your target program")
-      .replace(/{{intake}}/g, selectedLead.intake || "Upcoming intake")
-      .replace(/{{counsellor}}/g, selectedLead.assignedCounsellor || "Admissions Team")
-      .replace(/{{university}}/g, "Target University")
+  React.useEffect(() => {
+    loadRealLeads()
+  }, [loadRealLeads])
 
-    setComposedMessage(replaced)
-    if (tpl.channel.toLowerCase().includes("whatsapp") && !tpl.channel.toLowerCase().includes("email")) {
-      setSelectedChannel("whatsapp")
-    } else if (tpl.channel.toLowerCase().includes("email") && !tpl.channel.toLowerCase().includes("whatsapp")) {
-      setSelectedChannel("email")
+  const applyTemplateForLead = React.useCallback(
+    (tpl: (typeof COMM_TEMPLATES)[0], lead: Lead) => {
+      setActiveTemplateId(tpl.id)
+      const replaced = tpl.body
+        .replace(/{{name}}/g, lead.name || "Student")
+        .replace(/{{destination}}/g, lead.preferredDestination || "your preferred destination")
+        .replace(/{{course}}/g, lead.course || "your target program")
+        .replace(/{{intake}}/g, lead.intake || "the upcoming intake")
+        .replace(/{{counsellor}}/g, lead.assignedCounsellor || "Pathway Advisory Team")
+        .replace(/{{university}}/g, "your shortlisted university")
+
+      setComposedMessage(replaced)
+      const ch = tpl.channel.toLowerCase()
+      if (ch.includes("whatsapp") && !ch.includes("email")) {
+        setSelectedChannel("whatsapp")
+      } else if (ch.includes("email") && !ch.includes("whatsapp")) {
+        setSelectedChannel("email")
+      }
+    },
+    []
+  )
+
+  const handleApplyTemplate = (tpl: (typeof COMM_TEMPLATES)[0]) => {
+    if (!selectedLead) {
+      pwToast.warning("Select a recipient lead first")
+      return
     }
-    toast.success(`Loaded template: ${tpl.name}`)
+    applyTemplateForLead(tpl, selectedLead)
+    pwToast.success(`Loaded template: ${tpl.name}`)
   }
 
   const handleCopy = (text: string, id: string) => {
     navigator.clipboard.writeText(text)
     setCopiedId(id)
     setTimeout(() => setCopiedId(null), 2000)
-    toast.success("Copied to clipboard")
+    pwToast.success("Copied to clipboard")
   }
 
   const handleInsertTag = (tag: string) => {
-    let value = tag;
-    if (tag === "{{name}}") value = selectedLead.name;
-    if (tag === "{{course}}") value = selectedLead.course;
-    if (tag === "{{destination}}") value = selectedLead.preferredDestination;
-    if (tag === "{{intake}}") value = selectedLead.intake;
-    if (tag === "{{counsellor}}") value = selectedLead.assignedCounsellor;
-    setComposedMessage((prev) => prev + (prev.length && !prev.endsWith(" ") ? " " : "") + value);
+    if (!selectedLead) return
+    let value = tag
+    if (tag === "{{name}}") value = selectedLead.name
+    if (tag === "{{course}}") value = selectedLead.course
+    if (tag === "{{destination}}") value = selectedLead.preferredDestination
+    if (tag === "{{intake}}") value = selectedLead.intake
+    if (tag === "{{counsellor}}") value = selectedLead.assignedCounsellor
+    setComposedMessage((prev) => prev + (prev.length && !prev.endsWith(" ") ? " " : "") + value)
   }
 
   const handleSend = () => {
+    if (!selectedLead) {
+      pwToast.error("Please select a recipient first")
+      return
+    }
     if (!composedMessage.trim()) {
-      toast.error("Please enter or select a message before dispatching");
-      return;
+      pwToast.error("Please enter or select a message before dispatching")
+      return
     }
 
     if (selectedChannel === "whatsapp") {
       const cleanPhone = (selectedLead.phone || "").replace(/[^0-9]/g, "")
       if (!cleanPhone) {
-        toast.error("Selected student does not have a valid phone number for WhatsApp dispatch")
+        pwToast.error("Selected contact does not have a valid phone number for WhatsApp")
         return
       }
       const encodedMsg = encodeURIComponent(composedMessage)
-      window.open(`https://wa.me/${cleanPhone}?text=${encodedMsg}`, "_blank")
-      toast.success("Opened WhatsApp with prefilled message")
+      window.open(`https://wa.me/${cleanPhone}?text=${encodedMsg}`, "_blank", "noopener,noreferrer")
+      pwToast.success("Opened WhatsApp with prefilled message")
     } else {
       if (!selectedLead.email || !selectedLead.email.includes("@")) {
-        toast.error("Selected student does not have a valid email address on file")
+        pwToast.error("Selected contact does not have a valid email address")
         return
       }
-      const subject = encodeURIComponent(`Pathway Advisory: ${selectedLead.course || "Education Consultation"}`)
+      const subject = encodeURIComponent(
+        `Pathway Advisory: ${selectedLead.course || "Education Consultation"}`
+      )
       const body = encodeURIComponent(composedMessage)
-      window.open(`mailto:${selectedLead.email}?subject=${subject}&body=${body}`, "_blank")
-      toast.success("Opened default mail client")
+      window.open(
+        `mailto:${selectedLead.email}?subject=${subject}&body=${body}`,
+        "_blank",
+        "noopener,noreferrer"
+      )
+      pwToast.success("Opened default mail client")
     }
   }
 
-  // Filter recipients
   const filteredLeads = leadsList.filter((lead) => {
     const q = searchQuery.toLowerCase().trim()
     const matchesSearch =
@@ -181,351 +176,352 @@ export function CommunicationsClientView() {
     return matchesSearch && matchesChannel
   })
 
-  const hasPhone = Boolean(selectedLead.phone && selectedLead.phone !== "Not specified" && selectedLead.phone !== "+91");
-  const hasEmail = Boolean(selectedLead.email && selectedLead.email.includes("@"));
+  const hasPhone = Boolean(selectedLead?.phone && selectedLead.phone !== "Not specified")
+  const hasEmail = Boolean(selectedLead?.email && selectedLead.email.includes("@"))
 
   return (
     <div className="flex flex-col gap-6 max-w-7xl mx-auto pb-16 min-w-0">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--ds-text)]">
-              Communications Hub
-            </h1>
-            <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] text-xs font-bold border border-[var(--ds-accent)] flex items-center gap-1">
-              <Sparkles className="h-3 w-3" /> Live Dispatch
-            </span>
-          </div>
-          <p className="text-xs md:text-sm text-[var(--ds-text-secondary)] mt-1">
-            WhatsApp click-to-chat, one-click email outreach, and pre-approved consultancy response templates.
+          <h1 className="text-[28px] font-bold tracking-tight text-[var(--pw-ink)]">
+            Communications
+          </h1>
+          <p className="text-[14px] text-[var(--pw-ink-secondary)] mt-0.5">
+            Personalized WhatsApp and email outreach using live lead records and approved templates.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
-          <span className="px-3 py-1.5 rounded-[8px] bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)] flex items-center gap-1.5 font-semibold">
-            <MessageCircle className="h-3.5 w-3.5" /> WhatsApp API Ready
-          </span>
-          <span className="px-3 py-1.5 rounded-[8px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-border)] flex items-center gap-1.5 font-semibold">
-            <Mail className="h-3.5 w-3.5" /> Mailto Ready
-          </span>
+        <div className="flex items-center gap-2">
+          <PwStatusBadge status="WhatsApp Link" tone="success" />
+          <PwStatusBadge status="Email Link" tone="info" />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column (5 of 12 cols): Recipient Selector */}
-        <div className="lg:col-span-5 rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] flex flex-col overflow-hidden">
-          {/* Panel Header */}
-          <div className="p-4 border-b border-[var(--ds-border)] space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-bold text-[var(--ds-text)]">Select Recipient Student</h3>
-                <p className="text-[11px] text-[var(--ds-text-secondary)]">Pick a candidate to personalize messaging</p>
+      {fetchError ? (
+        <PwErrorState
+          title="Could not load lead recipients"
+          message={fetchError}
+          onRetry={loadRealLeads}
+        />
+      ) : loading ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <PwSkeleton className="lg:col-span-5 h-[520px] rounded-[18px]" />
+          <PwSkeleton className="lg:col-span-7 h-[520px] rounded-[18px]" />
+        </div>
+      ) : leadsList.length === 0 ? (
+        <PwEmptyState
+          icon={Users}
+          title="No leads available yet"
+          description="Leads will appear here automatically once prospects are added or submit an enquiry."
+        />
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Column: Recipient Selector */}
+          <div className="lg:col-span-5 rounded-[18px] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] flex flex-col overflow-hidden">
+            <div className="p-4 border-b border-[var(--pw-border)] space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-[15px] font-semibold text-[var(--pw-ink)]">
+                    Select Recipient
+                  </h2>
+                  <p className="text-[12px] text-[var(--pw-ink-muted)]">
+                    Pick a lead to personalize messaging
+                  </p>
+                </div>
+                <span className="rounded-full bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)] px-2.5 py-0.5 text-[12px] font-semibold text-[var(--pw-ink)] tabular-nums">
+                  {filteredLeads.length}
+                </span>
               </div>
-              <span className="text-xs px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-accent)] font-bold text-[var(--ds-accent)]">
-                {filteredLeads.length} Available
-              </span>
-            </div>
 
-            {/* Recipient Search */}
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--ds-text-secondary)]" />
-              <input
-                type="text"
+              <PwInput
+                aria-label="Search recipients"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by name, phone, or course..."
-                className="w-full h-8 pl-8 pr-3 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] text-xs text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] outline-none focus:border-[var(--ds-accent)]"
+                leftIcon={<Search className="h-4 w-4" />}
               />
-            </div>
 
-            {/* Quick Channel Filters */}
-            <div className="flex items-center gap-1.5 text-[11px]">
-              <button
-                onClick={() => setChannelFilter("all")}
-                className={`px-2.5 py-1 rounded-[4px] font-medium transition-colors ${
-                  channelFilter === "all"
-                    ? "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-accent)]"
-                    : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)]"
-                }`}
-              >
-                All
-              </button>
-              <button
-                onClick={() => setChannelFilter("phone")}
-                className={`px-2.5 py-1 rounded-[4px] font-medium flex items-center gap-1 transition-colors ${
-                  channelFilter === "phone"
-                    ? "bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)]"
-                    : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)]"
-                }`}
-              >
-                <Phone className="h-3 w-3" /> Has Phone
-              </button>
-              <button
-                onClick={() => setChannelFilter("email")}
-                className={`px-2.5 py-1 rounded-[4px] font-medium flex items-center gap-1 transition-colors ${
-                  channelFilter === "email"
-                    ? "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-border)]"
-                    : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)]"
-                }`}
-              >
-                <Mail className="h-3 w-3" /> Has Email
-              </button>
-            </div>
-          </div>
-
-          {/* Recipient List with Fixed Scroll Area */}
-          <div className="p-3 space-y-2 max-h-[580px] overflow-y-auto custom-scrollbar flex-1">
-            {filteredLeads.length === 0 ? (
-              <div className="text-center py-8 px-4 text-xs text-[var(--ds-text-secondary)]">
-                No students match your filter.
+              <div className="flex flex-wrap items-center gap-1.5">
+                <PwButton
+                  type="button"
+                  size="sm"
+                  variant={channelFilter === "all" ? "dark" : "secondary"}
+                  onClick={() => setChannelFilter("all")}
+                >
+                  All
+                </PwButton>
+                <PwButton
+                  type="button"
+                  size="sm"
+                  variant={channelFilter === "phone" ? "dark" : "secondary"}
+                  onClick={() => setChannelFilter("phone")}
+                >
+                  <Phone className="h-3.5 w-3.5" /> Has Phone
+                </PwButton>
+                <PwButton
+                  type="button"
+                  size="sm"
+                  variant={channelFilter === "email" ? "dark" : "secondary"}
+                  onClick={() => setChannelFilter("email")}
+                >
+                  <Mail className="h-3.5 w-3.5" /> Has Email
+                </PwButton>
               </div>
-            ) : (
-              filteredLeads.map((lead) => {
-                const isSelected = selectedLead.id === lead.id
-                return (
-                  <button
-                    key={lead.id}
-                    onClick={() => {
-                      setSelectedLead(lead)
-                      // If active template, refresh it with new lead
-                      if (activeTemplateId) {
-                        const tpl = COMM_TEMPLATES.find((t) => t.id === activeTemplateId)
-                        if (tpl) handleApplyTemplate(tpl)
-                      }
-                    }}
-                    className={`w-full text-left p-3 rounded-[8px] border transition-all duration-150 ${
-                      isSelected
-                        ? "bg-[var(--ds-accent-subtle)] border-[var(--ds-accent)]"
-                        : "bg-[var(--ds-bg)] border-[var(--ds-border)] hover:bg-[var(--ds-bg)] hover:border-[var(--ds-border)]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className={`h-7 w-7 rounded-[4px] flex items-center justify-center font-bold text-[11px] shrink-0 ${
-                            isSelected
-                              ? "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-accent)]"
-                              : "bg-[var(--ds-accent-subtle)] text-[var(--ds-text-secondary)]"
-                          }`}
-                        >
-                          {lead.avatar || lead.name.slice(0, 2).toUpperCase()}
+            </div>
+
+            <div className="p-3 space-y-2 max-h-[580px] overflow-y-auto">
+              {filteredLeads.length === 0 ? (
+                <p className="text-center py-8 px-4 text-[13px] text-[var(--pw-ink-muted)]">
+                  No contacts match your filter.
+                </p>
+              ) : (
+                filteredLeads.map((lead) => {
+                  const isSelected = selectedLead?.id === lead.id
+                  return (
+                    <button
+                      key={lead.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedLead(lead)
+                        if (activeTemplateId) {
+                          const tpl = COMM_TEMPLATES.find((t) => t.id === activeTemplateId)
+                          if (tpl) applyTemplateForLead(tpl, lead)
+                        }
+                      }}
+                      className={`w-full text-left p-3.5 rounded-[14px] border transition-colors cursor-pointer ${
+                        isSelected
+                          ? "bg-[var(--pw-orange-soft)] border-[var(--pw-orange)]"
+                          : "bg-[var(--pw-surface)] border-[var(--pw-border)] hover:bg-[var(--pw-surface-subtle)]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="h-8 w-8 rounded-full bg-[var(--pw-surface-muted)] flex items-center justify-center font-bold text-[11px] text-[var(--pw-ink)] shrink-0">
+                            {lead.avatar || lead.name.slice(0, 2).toUpperCase()}
+                          </div>
+                          <span className="font-semibold text-[13px] text-[var(--pw-ink)] truncate">
+                            {lead.name}
+                          </span>
                         </div>
-                        <span className="font-bold text-xs text-[var(--ds-text)] truncate">{lead.name}</span>
+                        <span className="text-[11px] tabular-nums font-medium text-[var(--pw-ink-muted)] shrink-0">
+                          {lead.leadCode}
+                        </span>
                       </div>
-                      <span className="text-[10px] tabular-nums font-semibold px-1.5 py-0.5 rounded bg-[var(--ds-bg)] text-[var(--ds-accent)] shrink-0">
-                        {lead.leadCode}
-                      </span>
-                    </div>
 
-                    <p className="text-[11px] text-[var(--ds-text-secondary)] mt-1.5 truncate flex items-center gap-1.5">
-                      <span className="truncate">{lead.course}</span>
-                      <span className="text-[var(--ds-text-secondary)]">•</span>
-                      <span className="text-[var(--ds-text-secondary)] shrink-0">{lead.preferredDestination}</span>
-                    </p>
+                      <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-1.5 truncate">
+                        {lead.course} • {lead.preferredDestination}
+                      </p>
 
-                    <div className="flex items-center justify-between text-[10px] text-[var(--ds-text-secondary)] mt-1">
-                      <span className="tabular-nums">{lead.phone || "No phone"}</span>
-                      <div className="flex items-center gap-1.5">
-                        {lead.phone && lead.phone !== "Not specified" && (
-                          <MessageCircle className="h-3 w-3 text-[var(--ds-success)]" />
-                        )}
-                        {lead.email && lead.email.includes("@") && (
-                          <Mail className="h-3 w-3 text-[var(--ds-accent)]" />
-                        )}
+                      <div className="flex items-center justify-between text-[11px] text-[var(--pw-ink-muted)] mt-1">
+                        <span className="tabular-nums">{lead.phone || "No phone"}</span>
+                        <div className="flex items-center gap-1.5">
+                          {lead.phone && lead.phone !== "Not specified" && (
+                            <MessageCircle className="h-3.5 w-3.5 text-[var(--pw-success)]" />
+                          )}
+                          {lead.email && lead.email.includes("@") && (
+                            <Mail className="h-3.5 w-3.5 text-[var(--pw-info)]" />
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </button>
-                )
-              })
-            )}
-          </div>
-        </div>
-
-        {/* Right Column (7 of 12 cols): Active Communication Workspace */}
-        <div className="lg:col-span-7 space-y-5">
-          {/* Target Student Header Bar */}
-          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] p-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5">
-                <div className="h-12 w-12 rounded-[8px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-accent)] flex items-center justify-center font-extrabold text-[var(--ds-accent)] text-base shrink-0">
-                  {selectedLead.avatar || selectedLead.name.slice(0, 2).toUpperCase()}
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base font-extrabold text-[var(--ds-text)]">{selectedLead.name}</h3>
-                    <span className="text-[10px] tabular-nums font-semibold px-2 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-accent)]">
-                      {selectedLead.leadCode}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[var(--ds-text-secondary)] mt-0.5 flex flex-wrap items-center gap-2">
-                    <span>{selectedLead.course}</span>
-                    <span className="text-[var(--ds-text-secondary)]">•</span>
-                    <span className="text-[var(--ds-accent)] font-medium">{selectedLead.preferredDestination}</span>
-                    <span className="text-[var(--ds-text-secondary)]">•</span>
-                    <span className="tabular-nums">{selectedLead.phone}</span>
-                  </p>
-                </div>
-              </div>
-
-              {/* Channel Selector Pills */}
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedChannel("whatsapp")}
-                  className={`px-3.5 py-2 rounded-[8px] text-xs font-semibold flex items-center gap-1.5 transition-all ${
-                    selectedChannel === "whatsapp"
-                      ? "bg-emerald-500 text-white border border-emerald-400/40"
-                      : "bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] border border-[var(--ds-border)]"
-                  }`}
-                >
-                  <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedChannel("email")}
-                  className={`px-3.5 py-2 rounded-[8px] text-xs font-semibold flex items-center gap-1.5 transition-all ${
-                    selectedChannel === "email"
-                      ? "bg-sky-500 text-white border border-sky-400/40"
-                      : "bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] border border-[var(--ds-border)]"
-                  }`}
-                >
-                  <Mail className="h-3.5 w-3.5" /> Email
-                </button>
-              </div>
-            </div>
-
-            {/* Validation warnings */}
-            {selectedChannel === "whatsapp" && !hasPhone && (
-              <div className="mt-4 p-3 rounded-[8px] bg-[var(--ds-warning-subtle)] border border-[var(--ds-border)] flex items-center gap-2 text-xs text-[var(--ds-warning)]">
-                <AlertCircle className="h-4 w-4 shrink-0 text-[var(--ds-warning)]" />
-                <span>Notice: This lead does not have a confirmed phone number for direct WhatsApp dispatch.</span>
-              </div>
-            )}
-            {selectedChannel === "email" && !hasEmail && (
-              <div className="mt-4 p-3 rounded-[8px] bg-[var(--ds-warning-subtle)] border border-[var(--ds-border)] flex items-center gap-2 text-xs text-[var(--ds-warning)]">
-                <AlertCircle className="h-4 w-4 shrink-0 text-[var(--ds-warning)]" />
-                <span>Notice: This lead does not have a verified email address for mailto dispatch.</span>
-              </div>
-            )}
-          </div>
-
-          {/* Templates Carousel / Selector */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[var(--ds-text)] flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-[var(--ds-accent)]" /> Pre-Approved Consultancy Templates
-              </span>
-              <span className="text-[11px] text-[var(--ds-text-secondary)]">Click any template to auto-fill</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {COMM_TEMPLATES.map((tpl) => {
-                const isActive = activeTemplateId === tpl.id
-                return (
-                  <button
-                    key={tpl.id}
-                    onClick={() => handleApplyTemplate(tpl)}
-                    className={`p-3.5 text-left rounded-[8px] border transition-all space-y-1.5 group ${
-                      isActive
-                        ? "bg-[var(--ds-accent-subtle)] border-[var(--ds-accent)]"
-                        : "bg-[var(--ds-surface)] border-[var(--ds-border)] hover:border-[var(--ds-accent)] hover:bg-[var(--ds-bg)]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[var(--ds-text)] group-hover:text-[var(--ds-accent)] transition-colors">
-                        {tpl.name}
-                      </span>
-                      <span className="text-[10px] text-[var(--ds-text-secondary)] tabular-nums px-1.5 py-0.5 rounded bg-[var(--ds-bg)]">
-                        {tpl.channel}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-[var(--ds-text-secondary)] line-clamp-1">{tpl.subject}</p>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Message Composer Area */}
-          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="text-xs font-bold text-[var(--ds-text)]">Message Editor & Preview</span>
-                <p className="text-[11px] text-[var(--ds-text-secondary)]">Customise greeting, documents list, or meeting notes</p>
-              </div>
-
-              {composedMessage && (
-                <button
-                  onClick={() => handleCopy(composedMessage, "preview")}
-                  className="text-xs text-[var(--ds-accent)] hover:text-[var(--ds-accent)] flex items-center gap-1 transition-colors px-2.5 py-1 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-accent)] font-medium"
-                >
-                  {copiedId === "preview" ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-[var(--ds-success)]" /> Copied!
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" /> Copy Text
-                    </>
-                  )}
-                </button>
+                    </button>
+                  )
+                })
               )}
             </div>
+          </div>
 
-            {/* Quick Tag Insert Chips */}
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="text-[var(--ds-text-secondary)] text-[10px] font-semibold mr-1">Insert:</span>
-              {["{{name}}", "{{course}}", "{{destination}}", "{{intake}}", "{{counsellor}}"].map((tag) => (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => handleInsertTag(tag)}
-                  className="px-2 py-0.5 rounded-[4px] bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text-secondary)] hover:text-[var(--ds-accent)] border border-[var(--ds-border)] tabular-nums transition-colors"
-                >
-                  +{tag.replace(/[{}]/g, "")}
-                </button>
-              ))}
-            </div>
+          {/* Right Column: Workspace */}
+          <div className="lg:col-span-7 space-y-5">
+            {selectedLead && (
+              <>
+                <div className="rounded-[18px] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="h-12 w-12 rounded-[14px] bg-[var(--pw-orange-soft)] border border-[var(--pw-border)] flex items-center justify-center font-bold text-[var(--pw-orange-ink)] text-[15px] shrink-0">
+                        {selectedLead.avatar || selectedLead.name.slice(0, 2).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h2 className="text-[16px] font-bold text-[var(--pw-ink)] truncate">
+                            {selectedLead.name}
+                          </h2>
+                          <span className="text-[11px] tabular-nums font-medium px-2 py-0.5 rounded-full bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)] text-[var(--pw-ink-secondary)]">
+                            {selectedLead.leadCode}
+                          </span>
+                        </div>
+                        <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-0.5 truncate">
+                          {selectedLead.course} • {selectedLead.preferredDestination} •{" "}
+                          <span className="tabular-nums">{selectedLead.phone || "No phone"}</span>
+                        </p>
+                      </div>
+                    </div>
 
-            <textarea
-              value={composedMessage}
-              onChange={(e) => setComposedMessage(e.target.value)}
-              placeholder="Click any template above or type your personalized message here to dispatch to the student..."
-              rows={8}
-              className="w-full rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] p-4 text-xs text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] outline-none font-sans leading-relaxed focus:border-[var(--ds-accent)] focus:ring-1 focus:ring-[var(--ds-accent)]/25 custom-scrollbar"
-            />
+                    <div className="flex items-center gap-2 shrink-0">
+                      <PwButton
+                        type="button"
+                        size="sm"
+                        variant={selectedChannel === "whatsapp" ? "primary" : "secondary"}
+                        onClick={() => setSelectedChannel("whatsapp")}
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
+                      </PwButton>
+                      <PwButton
+                        type="button"
+                        size="sm"
+                        variant={selectedChannel === "email" ? "dark" : "secondary"}
+                        onClick={() => setSelectedChannel("email")}
+                      >
+                        <Mail className="h-3.5 w-3.5" /> Email
+                      </PwButton>
+                    </div>
+                  </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[var(--ds-border)]">
-              <div className="text-[11px] text-[var(--ds-text-secondary)]">
-                {composedMessage.length} characters • {composedMessage.split(/\s+/).filter(Boolean).length} words
-              </div>
+                  {selectedChannel === "whatsapp" && !hasPhone && (
+                    <div className="mt-4 p-3 rounded-[12px] bg-[var(--pw-warning-soft)] border border-[var(--pw-border)] flex items-center gap-2 text-[12px] text-[var(--pw-warning)]">
+                      <AlertCircle className="h-4 w-4 shrink-0" />
+                      <span>
+                        This contact does not have a phone number on file for WhatsApp dispatch.
+                      </span>
+                    </div>
+                  )}
+                  {selectedChannel === "email" && !hasEmail && (
+                    <div className="mt-4 p-3 rounded-[12px] bg-[var(--pw-warning-soft)] border border-[var(--pw-border)] flex items-center gap-2 text-[12px] text-[var(--pw-warning)]">
+                      <AlertCircle className="h-4 w-4 shrink-0" />
+                      <span>
+                        This contact does not have an email address on file for email dispatch.
+                      </span>
+                    </div>
+                  )}
+                </div>
 
-              <Button
-                onClick={handleSend}
-                disabled={!composedMessage.trim()}
-                className={`text-xs font-bold rounded-[8px] flex items-center gap-2 h-10 px-5 transition-all ${
-                  selectedChannel === "whatsapp"
-                    ? "bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white shadow-emerald-950/40"
-                    : "bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-sky-950/40"
-                }`}
-              >
-                {selectedChannel === "whatsapp" ? (
-                  <>
-                    <MessageCircle className="h-4 w-4" />
-                    Dispatch via WhatsApp
-                  </>
-                ) : (
-                  <>
-                    <Mail className="h-4 w-4" />
-                    Dispatch via Email Client
-                  </>
-                )}
-              </Button>
-            </div>
+                {/* Templates */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[13px] font-semibold text-[var(--pw-ink)] flex items-center gap-1.5">
+                      <Sparkles className="h-4 w-4 text-[var(--pw-orange)]" /> Consultancy Templates
+                    </span>
+                    <span className="text-[12px] text-[var(--pw-ink-muted)]">
+                      Click a template to populate
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {COMM_TEMPLATES.map((tpl) => {
+                      const isActive = activeTemplateId === tpl.id
+                      return (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          onClick={() => handleApplyTemplate(tpl)}
+                          className={`p-3.5 text-left rounded-[14px] border transition-colors cursor-pointer space-y-1 ${
+                            isActive
+                              ? "bg-[var(--pw-orange-soft)] border-[var(--pw-orange)]"
+                              : "bg-[var(--pw-surface)] border-[var(--pw-border)] hover:bg-[var(--pw-surface-subtle)]"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[13px] font-semibold text-[var(--pw-ink)]">
+                              {tpl.name}
+                            </span>
+                            <span className="text-[11px] text-[var(--pw-ink-muted)] shrink-0">
+                              {tpl.channel}
+                            </span>
+                          </div>
+                          <p className="text-[12px] text-[var(--pw-ink-secondary)] line-clamp-1">
+                            {tpl.subject}
+                          </p>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {/* Composer */}
+                <div className="rounded-[18px] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-[14px] font-semibold text-[var(--pw-ink)]">
+                        Message Editor
+                      </h3>
+                      <p className="text-[12px] text-[var(--pw-ink-muted)]">
+                        Customise greeting, document list, or meeting notes
+                      </p>
+                    </div>
+
+                    {composedMessage && (
+                      <PwButton
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => handleCopy(composedMessage, "preview")}
+                      >
+                        {copiedId === "preview" ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-[var(--pw-success)]" /> Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" /> Copy Text
+                          </>
+                        )}
+                      </PwButton>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="text-[var(--pw-ink-muted)] font-medium mr-1">Insert field:</span>
+                    {["{{name}}", "{{course}}", "{{destination}}", "{{intake}}", "{{counsellor}}"].map(
+                      (tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => handleInsertTag(tag)}
+                          className="px-2.5 py-1 rounded-full bg-[var(--pw-surface-subtle)] hover:bg-[var(--pw-orange-soft)] text-[var(--pw-ink-secondary)] hover:text-[var(--pw-ink)] border border-[var(--pw-border)] cursor-pointer transition-colors"
+                        >
+                          +{tag.replace(/[{}]/g, "")}
+                        </button>
+                      )
+                    )}
+                  </div>
+
+                  <PwTextarea
+                    aria-label="Message body"
+                    value={composedMessage}
+                    onChange={(e) => setComposedMessage(e.target.value)}
+                    placeholder="Select a template above or write a personalized message..."
+                    rows={8}
+                  />
+
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[var(--pw-border)]">
+                    <div className="text-[12px] text-[var(--pw-ink-muted)] tabular-nums">
+                      {composedMessage.length} characters •{" "}
+                      {composedMessage.split(/\s+/).filter(Boolean).length} words
+                    </div>
+
+                    <PwButton
+                      type="button"
+                      variant={selectedChannel === "whatsapp" ? "primary" : "dark"}
+                      onClick={handleSend}
+                      disabled={!composedMessage.trim()}
+                    >
+                      {selectedChannel === "whatsapp" ? (
+                        <>
+                          <MessageCircle className="h-4 w-4" /> Open WhatsApp
+                        </>
+                      ) : (
+                        <>
+                          <Mail className="h-4 w-4" /> Open Email Client
+                        </>
+                      )}
+                    </PwButton>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

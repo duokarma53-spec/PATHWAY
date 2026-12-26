@@ -15,20 +15,33 @@ import {
   BarChart3,
   Newspaper,
   Settings,
-  X,
-  PanelLeftClose,
-  PanelLeftOpen,
+  LogOut,
   ShieldAlert,
 } from "lucide-react"
 import { useState, useEffect, useRef } from "react"
-import { Button } from "../ui/button"
 import { createClient } from "@/lib/supabase/client"
 import { useSidebar } from "@/contexts/sidebar-context"
-import { BrandLogo } from "../ui/brand-logo"
+import { PwButton, PwDrawer } from "@/components/design-system"
 
 const SESSION_DURATION_MS = 5 * 60 * 60 * 1000 // 5 hours
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000 // 30 minutes inactivity timeout
 export const SESSION_START_KEY = "pathway_session_start"
+
+export const TOP_NAV_ITEMS = [
+  { name: "Today", href: "/", icon: LayoutDashboard },
+  { name: "Leads", href: "/leads", icon: Users },
+  { name: "Students", href: "/students", icon: GraduationCap },
+  { name: "Applications", href: "/applications", icon: FileText },
+  { name: "Payments", href: "/payments", icon: CreditCard },
+  { name: "Reports", href: "/reports", icon: BarChart3 },
+] as const
+
+export const RAIL_TOP_ITEMS = [
+  { name: "Tasks", href: "/tasks", icon: CheckSquare },
+  { name: "Appointments", href: "/appointments", icon: Calendar },
+  { name: "Universities", href: "/universities", icon: Landmark },
+  { name: "Updates", href: "/updates", icon: Newspaper },
+] as const
 
 function SecurityReminderBanner({ onLogout }: { onLogout: () => void }) {
   const [visible, setVisible] = useState(false)
@@ -80,30 +93,28 @@ function SecurityReminderBanner({ onLogout }: { onLogout: () => void }) {
   return (
     <div
       className={cn(
-        "fixed bottom-20 left-1/2 -translate-x-1/2 z-[200]",
-        "w-[calc(100vw-32px)] max-w-sm",
-        "md:bottom-6 md:left-auto md:right-6 md:-translate-x-0",
-        "rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] shadow-[var(--ds-shadow-overlay)]",
-        "p-4"
+        "fixed bottom-4 right-4 z-[200] w-[calc(100vw-32px)] max-w-sm",
+        "rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-overlay)] p-4"
       )}
     >
       <div className="flex items-start gap-3 mb-3">
-        <div className="h-8 w-8 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] flex items-center justify-center shrink-0">
-          <ShieldAlert className="h-4 w-4 text-[var(--ds-accent)]" />
+        <div className="h-9 w-9 rounded-[9999px] bg-[var(--pw-orange-soft)] border border-[var(--pw-border)] flex items-center justify-center shrink-0">
+          <ShieldAlert className="h-4 w-4 text-[var(--pw-orange)]" aria-hidden="true" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-[14px] font-semibold text-[var(--ds-text)] leading-tight">
+          <p className="text-[14px] font-semibold text-[var(--pw-ink)] leading-tight">
             Security Reminder
           </p>
-          <p className="text-[12px] text-[var(--ds-text-secondary)] mt-1 leading-snug">
-            You&apos;ve been logged in for <strong className="text-[var(--ds-text)] font-semibold">5 hours</strong>. Please log out and sign back in.
+          <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-1 leading-snug">
+            You&apos;ve been logged in for <strong className="text-[var(--pw-ink)] font-semibold">5 hours</strong>. Please log out and sign back in.
           </p>
         </div>
       </div>
       <div className="flex gap-2">
-        <Button
+        <PwButton
           type="button"
           size="sm"
+          variant="primary"
           onClick={() => {
             localStorage.removeItem(SESSION_START_KEY)
             onLogout()
@@ -111,268 +122,229 @@ function SecurityReminderBanner({ onLogout }: { onLogout: () => void }) {
           className="flex-1"
         >
           Logout Now
-        </Button>
-        <Button
+        </PwButton>
+        <PwButton
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() => setDismissed(true)}
         >
           Later
-        </Button>
-      </div>
-    </div>
-  )
-}
-
-type NavItem = { name: string; href: string; icon: React.ElementType }
-
-const navItems: NavItem[] = [
-  { name: "Today", href: "/", icon: LayoutDashboard },
-  { name: "Leads", href: "/leads", icon: Users },
-  { name: "Students", href: "/students", icon: GraduationCap },
-  { name: "Applications", href: "/applications", icon: FileText },
-  { name: "Tasks", href: "/tasks", icon: CheckSquare },
-  { name: "Appointments", href: "/appointments", icon: Calendar },
-  { name: "Payments", href: "/payments", icon: CreditCard },
-  { name: "Universities", href: "/universities", icon: Landmark },
-  { name: "Reports", href: "/reports", icon: BarChart3 },
-  { name: "Updates", href: "/updates", icon: Newspaper },
-]
-
-function NavContent({
-  collapsed,
-  onNavClick,
-  onTooltip,
-}: {
-  collapsed: boolean
-  onNavClick?: () => void
-  onTooltip?: (tip: { label: string; top: number } | null) => void
-}) {
-  const pathname = usePathname()
-
-  const showTip = (label: string, el: HTMLElement) => {
-    if (!collapsed || !onTooltip) return
-    const rect = el.getBoundingClientRect()
-    onTooltip({ label, top: rect.top + rect.height / 2 })
-  }
-
-  const hideTip = () => {
-    if (onTooltip) onTooltip(null)
-  }
-
-  const isSettingsActive =
-    pathname === "/settings" || pathname.startsWith("/settings/")
-
-  return (
-    <div className="flex flex-col flex-1 min-h-0">
-      <nav
-        aria-label="Main navigation"
-        className="flex-1 overflow-y-auto px-2 py-2 flex flex-col gap-0.5 custom-scrollbar"
-      >
-        {navItems.map((item) => {
-          const isActive =
-            pathname === item.href ||
-            (pathname.startsWith(`${item.href}/`) && item.href !== "/")
-          const Icon = item.icon
-
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => {
-                hideTip()
-                if (onNavClick) onNavClick()
-              }}
-              onMouseEnter={(e) => showTip(item.name, e.currentTarget)}
-              onMouseLeave={hideTip}
-              onFocus={(e) => showTip(item.name, e.currentTarget)}
-              onBlur={hideTip}
-              title={collapsed ? item.name : undefined}
-              aria-label={collapsed ? item.name : undefined}
-              className={cn(
-                "flex items-center rounded-[4px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)] focus-visible:ring-offset-1",
-                collapsed
-                  ? "h-9 w-9 mx-auto justify-center"
-                  : "h-9 px-3 gap-2.5 text-[14px]",
-                isActive
-                  ? "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] font-semibold"
-                  : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)] font-medium"
-              )}
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              {!collapsed && <span className="truncate">{item.name}</span>}
-            </Link>
-          )
-        })}
-      </nav>
-
-      {/* Pinned bottom Settings link */}
-      <div className="shrink-0 border-t border-[var(--ds-border)] p-2">
-        <Link
-          href="/settings"
-          onClick={() => {
-            hideTip()
-            if (onNavClick) onNavClick()
-          }}
-          onMouseEnter={(e) => showTip("Settings", e.currentTarget)}
-          onMouseLeave={hideTip}
-          onFocus={(e) => showTip("Settings", e.currentTarget)}
-          onBlur={hideTip}
-          title={collapsed ? "Settings" : undefined}
-          aria-label={collapsed ? "Settings" : undefined}
-          className={cn(
-            "flex items-center rounded-[4px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)] focus-visible:ring-offset-1",
-            collapsed
-              ? "h-9 w-9 mx-auto justify-center"
-              : "h-9 px-3 gap-2.5 text-[14px]",
-            isSettingsActive
-              ? "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] font-semibold"
-              : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)] font-medium"
-          )}
-        >
-          <Settings className="h-4 w-4 shrink-0" />
-          {!collapsed && <span className="truncate">Settings</span>}
-        </Link>
+        </PwButton>
       </div>
     </div>
   )
 }
 
 export function Sidebar() {
-  const [collapsed, setCollapsed] = useState(false)
-  const [hoveredTooltip, setHoveredTooltip] = useState<{ label: string; top: number } | null>(null)
-  const { isOpen, setIsOpen } = useSidebar()
+  const pathname = usePathname()
   const router = useRouter()
-  const supabase = createClient()
+  const { isOpen, setIsOpen } = useSidebar()
+  const [tooltip, setTooltip] = useState<{ label: string; top: number; left: number } | null>(null)
 
   const handleLogout = async () => {
+    setTooltip(null)
+    setIsOpen(false)
     if (typeof window !== "undefined") {
       localStorage.removeItem(SESSION_START_KEY)
     }
+    const supabase = createClient()
     await supabase.auth.signOut()
     router.push("/login")
   }
 
-  const handleNavClick = () => setIsOpen(false)
+  const showTip = (label: string, el: HTMLElement) => {
+    const rect = el.getBoundingClientRect()
+    setTooltip({
+      label,
+      top: rect.top + rect.height / 2,
+      left: rect.right + 12,
+    })
+  }
+
+  const hideTip = () => setTooltip(null)
+
+  const isRouteActive = (href: string) =>
+    pathname === href || (href !== "/" && pathname.startsWith(`${href}/`))
 
   return (
     <>
       <SecurityReminderBanner onLogout={handleLogout} />
 
-      {/* Desktop Sidebar */}
+      {/* Desktop Left Icon Rail (>= 1024px) */}
       <aside
-        className={cn(
-          "relative hidden md:flex flex-col shrink-0 bg-[var(--ds-surface)] border-r border-[var(--ds-border)] transition-all duration-200 z-20",
-          collapsed ? "w-[64px]" : "w-[224px]"
-        )}
+        aria-label="Operations icon navigation"
+        className="hidden lg:flex flex-col items-center justify-between w-[72px] shrink-0 pl-4 py-4 select-none z-20"
       >
-        {/* Header with collapse button fully inside the sidebar */}
-        <div
-          className={cn(
-            "flex h-[56px] shrink-0 items-center border-b border-[var(--ds-border)]",
-            collapsed ? "justify-center px-2" : "justify-between px-3"
-          )}
-        >
-          {!collapsed && (
-            <Link
-              href="/"
-              className="flex items-center gap-2.5 min-w-0 rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)]"
-            >
-              <BrandLogo size="xs" />
-              <span className="text-[14px] font-bold text-[var(--ds-text)] truncate">
-                Pathway CRM
-              </span>
-            </Link>
-          )}
+        <div className="w-[52px] rounded-[20px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] py-2 flex flex-col items-center gap-1.5">
+          {RAIL_TOP_ITEMS.map((item) => {
+            const Icon = item.icon
+            const active = isRouteActive(item.href)
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                title={item.name}
+                aria-label={item.name}
+                aria-current={active ? "page" : undefined}
+                onMouseEnter={(e) => showTip(item.name, e.currentTarget)}
+                onMouseLeave={hideTip}
+                onFocus={(e) => showTip(item.name, e.currentTarget)}
+                onBlur={hideTip}
+                className={cn(
+                  "h-10 w-10 rounded-[9999px] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]",
+                  active
+                    ? "bg-[var(--pw-ink)] text-white"
+                    : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-surface-muted)] hover:text-[var(--pw-ink)]"
+                )}
+              >
+                <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+              </Link>
+            )
+          })}
+        </div>
+
+        <div className="w-[52px] rounded-[20px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] py-2 flex flex-col items-center gap-1.5">
+          <Link
+            href="/settings"
+            title="Settings"
+            aria-label="Settings"
+            aria-current={isRouteActive("/settings") ? "page" : undefined}
+            onMouseEnter={(e) => showTip("Settings", e.currentTarget)}
+            onMouseLeave={hideTip}
+            onFocus={(e) => showTip("Settings", e.currentTarget)}
+            onBlur={hideTip}
+            className={cn(
+              "h-10 w-10 rounded-[9999px] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]",
+              isRouteActive("/settings")
+                ? "bg-[var(--pw-ink)] text-white"
+                : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-surface-muted)] hover:text-[var(--pw-ink)]"
+            )}
+          >
+            <Settings className="h-[18px] w-[18px]" aria-hidden="true" />
+          </Link>
 
           <button
             type="button"
-            onClick={() => {
-              setHoveredTooltip(null)
-              setCollapsed(!collapsed)
-            }}
-            onMouseEnter={(e) => {
-              if (!collapsed) return
-              const rect = e.currentTarget.getBoundingClientRect()
-              setHoveredTooltip({ label: "Expand sidebar", top: rect.top + rect.height / 2 })
-            }}
-            onMouseLeave={() => setHoveredTooltip(null)}
-            onFocus={(e) => {
-              if (!collapsed) return
-              const rect = e.currentTarget.getBoundingClientRect()
-              setHoveredTooltip({ label: "Expand sidebar", top: rect.top + rect.height / 2 })
-            }}
-            onBlur={() => setHoveredTooltip(null)}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="h-8 w-8 shrink-0 rounded-[4px] text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)] transition-colors flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)]"
+            title="Logout"
+            aria-label="Logout"
+            onClick={handleLogout}
+            onMouseEnter={(e) => showTip("Logout", e.currentTarget)}
+            onMouseLeave={hideTip}
+            onFocus={(e) => showTip("Logout", e.currentTarget)}
+            onBlur={hideTip}
+            className="h-10 w-10 rounded-[9999px] flex items-center justify-center text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-danger-soft)] hover:text-[var(--pw-danger)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]"
           >
-            {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" />
-            ) : (
-              <PanelLeftClose className="h-4 w-4" />
-            )}
+            <LogOut className="h-[18px] w-[18px]" aria-hidden="true" />
           </button>
         </div>
 
-        <NavContent
-          collapsed={collapsed}
-          onTooltip={setHoveredTooltip}
-        />
-
-        {/* Unclipped fixed tooltip for collapsed rail icons */}
-        {collapsed && hoveredTooltip && (
+        {tooltip && (
           <div
             role="tooltip"
-            style={{ top: hoveredTooltip.top }}
-            className="fixed left-[72px] -translate-y-1/2 px-2.5 py-1 rounded-[4px] bg-[var(--ds-text)] text-[var(--ds-surface)] text-[12px] font-medium whitespace-nowrap pointer-events-none z-[120] shadow-[var(--ds-shadow-overlay)]"
+            style={{ top: tooltip.top, left: tooltip.left }}
+            className="fixed -translate-y-1/2 px-3 py-1.5 rounded-[9999px] bg-[var(--pw-ink)] text-white text-[12px] font-medium whitespace-nowrap pointer-events-none z-[120] shadow-[var(--pw-shadow-overlay)]"
           >
-            {hoveredTooltip.label}
+            {tooltip.label}
           </div>
         )}
       </aside>
 
-      {/* Mobile Overlay */}
-      {isOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/40 md:hidden"
-          onClick={() => setIsOpen(false)}
-        />
-      )}
-
-      {/* Mobile Drawer */}
-      <div
-        className={cn(
-          "fixed top-0 bottom-16 left-0 z-50 w-[260px] flex flex-col bg-[var(--ds-surface)] border-r border-[var(--ds-border)]",
-          "transition-transform duration-200 ease-out md:hidden",
-          isOpen ? "translate-x-0" : "-translate-x-full"
-        )}
-      >
-        <div className="flex h-[56px] shrink-0 items-center justify-between px-3 border-b border-[var(--ds-border)]">
-          <div className="flex items-center gap-2.5">
-            <BrandLogo size="xs" />
-            <span className="text-[14px] font-bold text-[var(--ds-text)]">
-              Pathway CRM
-            </span>
-          </div>
-          <Button
+      {/* Mobile & Tablet Drawer (< 1024px) holding ALL navigation */}
+      <PwDrawer
+        open={isOpen}
+        onOpenChange={setIsOpen}
+        title="Navigation"
+        description="Switch workspaces, tools, or account settings."
+        width="sm"
+        className="lg:hidden"
+        footer={
+          <PwButton
             type="button"
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            onClick={() => setIsOpen(false)}
-            aria-label="Close menu"
+            variant="danger"
+            onClick={handleLogout}
+            className="w-full"
           >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            <span>Logout</span>
+          </PwButton>
+        }
+      >
+        <div className="space-y-6">
+          <div className="space-y-1.5">
+            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--pw-ink-muted)]">
+              Workspace
+            </p>
+            <nav aria-label="Workspace navigation" className="space-y-1">
+              {TOP_NAV_ITEMS.map((item) => {
+                const Icon = item.icon
+                const active = isRouteActive(item.href)
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setIsOpen(false)}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex items-center gap-3 px-3.5 py-2.5 rounded-[14px] text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]",
+                      active
+                        ? "bg-[var(--pw-ink)] text-white font-semibold"
+                        : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-surface-subtle)] hover:text-[var(--pw-ink)]"
+                    )}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{item.name}</span>
+                  </Link>
+                )
+              })}
+            </nav>
+          </div>
 
-        <NavContent
-          collapsed={false}
-          onNavClick={handleNavClick}
-        />
-      </div>
+          <div className="space-y-1.5 pt-4 border-t border-[var(--pw-border)]">
+            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--pw-ink-muted)]">
+              Operations &amp; Account
+            </p>
+            <nav aria-label="Operations navigation" className="space-y-1">
+              {RAIL_TOP_ITEMS.map((item) => {
+                const Icon = item.icon
+                const active = isRouteActive(item.href)
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setIsOpen(false)}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex items-center gap-3 px-3.5 py-2.5 rounded-[14px] text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]",
+                      active
+                        ? "bg-[var(--pw-ink)] text-white font-semibold"
+                        : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-surface-subtle)] hover:text-[var(--pw-ink)]"
+                    )}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{item.name}</span>
+                  </Link>
+                )
+              })}
+
+              <Link
+                href="/settings"
+                onClick={() => setIsOpen(false)}
+                aria-current={isRouteActive("/settings") ? "page" : undefined}
+                className={cn(
+                  "flex items-center gap-3 px-3.5 py-2.5 rounded-[14px] text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]",
+                  isRouteActive("/settings")
+                    ? "bg-[var(--pw-ink)] text-white font-semibold"
+                    : "text-[var(--pw-ink-secondary)] hover:bg-[var(--pw-surface-subtle)] hover:text-[var(--pw-ink)]"
+                )}
+              >
+                <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Settings</span>
+              </Link>
+            </nav>
+          </div>
+        </div>
+      </PwDrawer>
     </>
   )
 }

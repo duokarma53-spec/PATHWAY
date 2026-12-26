@@ -2,16 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { subscriptionsStore } from "@/lib/notifications/subscriptions-store";
 import { requireCrmOwner } from "@/lib/auth/verify-owner";
+import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error";
 
 const subscriptionSchema = z.object({
   endpoint: z.string().url(),
   expirationTime: z.number().nullable().optional(),
-  keys: z
-    .object({
-      p256dh: z.string().min(1),
-      auth: z.string().min(1),
-    })
-    .optional(),
+  keys: z.object({
+    p256dh: z.string().min(1),
+    auth: z.string().min(1),
+  }),
 });
 
 export async function POST(req: NextRequest) {
@@ -28,8 +27,10 @@ export async function POST(req: NextRequest) {
     subscriptionsStore.set(parsed.data.endpoint, parsed.data);
     return NextResponse.json({ success: true, total: subscriptionsStore.size });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to save subscription";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: toFriendlyErrorMessage(err, "Failed to save notification subscription.") },
+      { status: 500 }
+    );
   }
 }
 

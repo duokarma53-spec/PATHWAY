@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error";
 
 export interface AdminProfile {
   name: string;
@@ -104,7 +105,9 @@ export function useAdminProfile() {
     });
 
     if (error) {
-      throw new Error(error.message || "Failed to save profile changes to Supabase");
+      throw new Error(
+        toFriendlyErrorMessage(error, "Failed to save profile changes. Please try again.")
+      );
     }
 
     setProfile(updated);

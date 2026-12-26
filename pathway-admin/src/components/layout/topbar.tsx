@@ -2,19 +2,21 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { Search, Menu, Settings, LogOut, ChevronDown } from "lucide-react"
-import { Button } from "../ui/button"
+import { cn } from "@/lib/utils"
 import { useSidebar } from "@/contexts/sidebar-context"
 import { GlobalSearchDialog } from "./global-search-dialog"
 import { NotificationDropdown } from "./notification-dropdown"
 import { CRMQuickActions } from "../actions/crm-quick-actions"
 import { BrandLogo } from "../ui/brand-logo"
+import { PwButton } from "@/components/design-system"
 import { useAdminProfile } from "@/lib/profile/use-admin-profile"
 import { createClient } from "@/lib/supabase/client"
-import { SESSION_START_KEY } from "./sidebar"
+import { SESSION_START_KEY, TOP_NAV_ITEMS } from "./sidebar"
 
 export function Topbar() {
+  const pathname = usePathname()
   const { setIsOpen } = useSidebar()
   const [searchOpen, setSearchOpen] = React.useState(false)
   const [userMenuOpen, setUserMenuOpen] = React.useState(false)
@@ -58,118 +60,151 @@ export function Topbar() {
     .slice(0, 2)
     .toUpperCase()
 
+  const isNavActive = (href: string) =>
+    pathname === href || (href !== "/" && pathname.startsWith(`${href}/`))
+
   return (
     <>
-      <header className="flex h-[56px] items-center justify-between bg-[var(--ds-surface)] border-b border-[var(--ds-border)] px-4 md:px-6 z-20 shrink-0 select-none gap-3">
-        {/* Left: Mobile menu + Global Search */}
-        <div className="flex items-center gap-3 flex-1 min-w-0">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="md:hidden h-9 w-9 shrink-0"
-            onClick={() => setIsOpen(true)}
-            aria-label="Open sidebar menu"
-          >
-            <Menu className="h-5 w-5" />
-          </Button>
+      <header className="w-full shrink-0 z-20 px-4 pt-3 pb-1 select-none">
+        <div className="flex h-[56px] items-center justify-between gap-3 rounded-[9999px] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] px-3 md:px-4">
+          {/* Left: Hamburger (<1024px) + Logo */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <PwButton
+              type="button"
+              variant="secondary"
+              size="icon"
+              className="lg:hidden h-9 w-9 shrink-0"
+              onClick={() => setIsOpen(true)}
+              aria-label="Open navigation menu"
+            >
+              <Menu className="h-4 w-4" aria-hidden="true" />
+            </PwButton>
 
-          <div className="flex md:hidden items-center gap-2 shrink-0">
-            <BrandLogo size="xs" />
-            <span className="text-[14px] font-bold text-[var(--ds-text)]">
-              Pathway
-            </span>
+            <Link
+              href="/"
+              className="flex items-center gap-2.5 rounded-[9999px] pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]"
+            >
+              <BrandLogo size="xs" />
+              <span className="text-[14px] font-bold text-[var(--pw-ink)] whitespace-nowrap hidden sm:inline lg:hidden xl:inline">
+                Pathway CRM
+              </span>
+            </Link>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setSearchOpen(true)}
-            className="hidden md:flex w-full max-w-[300px] h-9 items-center gap-2.5 bg-[var(--ds-bg)] hover:bg-[var(--ds-surface)] border border-[var(--ds-border)] px-3 rounded-[4px] text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)]"
-            aria-label="Global search (Ctrl+K)"
+          {/* Center: Pill Menu (>= 1024px) */}
+          <nav
+            aria-label="Primary workspace navigation"
+            className="hidden lg:flex items-center gap-1 rounded-[9999px] bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)] p-1 shrink-0"
           >
-            <Search className="h-4 w-4 text-[var(--ds-text-secondary)] shrink-0" />
-            <span className="text-[14px] text-[var(--ds-text-secondary)] flex-1 truncate">
-              Search...
-            </span>
-            <kbd className="inline-flex h-5 items-center rounded-[4px] border border-[var(--ds-border)] bg-[var(--ds-surface)] px-1.5 text-[12px] font-medium text-[var(--ds-text-secondary)] tabular-nums shrink-0">
-              Ctrl K
-            </kbd>
-          </button>
+            {TOP_NAV_ITEMS.map((item) => {
+              const active = isNavActive(item.href)
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "rounded-[9999px] px-3 xl:px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]",
+                    active
+                      ? "bg-[var(--pw-ink)] text-white font-semibold"
+                      : "text-[var(--pw-ink-secondary)] hover:text-[var(--pw-ink)] hover:bg-[var(--pw-surface)]"
+                  )}
+                >
+                  {item.name}
+                </Link>
+              )
+            })}
+          </nav>
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="md:hidden h-9 w-9 shrink-0 ml-auto"
-            onClick={() => setSearchOpen(true)}
-            aria-label="Search"
-          >
-            <Search className="h-4 w-4" />
-          </Button>
-        </div>
-
-        {/* Right: Single "New" button, Notifications, User menu */}
-        <div className="flex items-center gap-2 shrink-0">
-          <CRMQuickActions />
-
-          <NotificationDropdown />
-
-          {/* User Menu Dropdown */}
-          <div className="relative" ref={userMenuRef}>
+          {/* Right: Search (Ctrl+K), New, Notifications, Profile */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setUserMenuOpen((prev) => !prev)}
-              aria-expanded={userMenuOpen}
-              aria-haspopup="menu"
-              aria-label="User menu"
-              className="flex items-center gap-2 h-9 px-2 rounded-[4px] border border-[var(--ds-border)] bg-[var(--ds-surface)] hover:bg-[var(--ds-bg)] text-[var(--ds-text)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-accent)]"
+              onClick={() => setSearchOpen(true)}
+              className="hidden md:flex h-9 items-center gap-2 rounded-[9999px] border border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] hover:bg-[var(--pw-surface)] px-3 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]"
+              aria-label="Search (Ctrl+K)"
             >
-              <span className="h-6 w-6 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] text-[12px] font-semibold flex items-center justify-center shrink-0">
-                {initials}
+              <Search className="h-4 w-4 text-[var(--pw-ink-secondary)] shrink-0" aria-hidden="true" />
+              <span className="hidden xl:inline text-[13px] text-[var(--pw-ink-secondary)]">
+                Search...
               </span>
-              <span className="hidden sm:inline text-[14px] font-medium max-w-[140px] truncate">
-                {profile.name}
-              </span>
-              <ChevronDown className="h-3.5 w-3.5 text-[var(--ds-text-secondary)] shrink-0" />
+              <kbd className="inline-flex h-5 items-center rounded-[9999px] border border-[var(--pw-border)] bg-[var(--pw-surface)] px-1.5 text-[11px] font-medium text-[var(--pw-ink-secondary)] tabular-nums shrink-0">
+                Ctrl K
+              </kbd>
             </button>
 
-            {userMenuOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 mt-1.5 w-52 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] shadow-[var(--ds-shadow-overlay)] py-1 z-50"
+            <PwButton
+              type="button"
+              variant="secondary"
+              size="icon"
+              className="md:hidden h-9 w-9 shrink-0"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search"
+            >
+              <Search className="h-4 w-4" aria-hidden="true" />
+            </PwButton>
+
+            <CRMQuickActions />
+
+            <NotificationDropdown />
+
+            {/* Profile Dropdown */}
+            <div className="relative" ref={userMenuRef}>
+              <button
+                type="button"
+                onClick={() => setUserMenuOpen((prev) => !prev)}
+                aria-expanded={userMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Profile menu"
+                className="flex items-center gap-2 h-9 pl-1.5 pr-2.5 rounded-[9999px] border border-[var(--pw-border)] bg-[var(--pw-surface)] hover:bg-[var(--pw-surface-subtle)] text-[var(--pw-ink)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]"
               >
-                <div className="px-3 py-2 border-b border-[var(--ds-border)]">
-                  <p className="text-[14px] font-semibold text-[var(--ds-text)] truncate">
-                    {profile.name}
-                  </p>
-                  <p className="text-[12px] text-[var(--ds-text-secondary)] truncate">
-                    {profile.email || profile.role}
-                  </p>
-                </div>
+                <span className="h-6 w-6 rounded-[9999px] bg-[var(--pw-ink)] text-white text-[11px] font-semibold flex items-center justify-center shrink-0">
+                  {initials}
+                </span>
+                <span className="hidden xl:inline text-[13px] font-medium max-w-[120px] truncate">
+                  {profile.name}
+                </span>
+                <ChevronDown className="h-3.5 w-3.5 text-[var(--pw-ink-secondary)] shrink-0" aria-hidden="true" />
+              </button>
 
-                <div className="p-1">
-                  <Link
-                    href="/settings"
-                    role="menuitem"
-                    onClick={() => setUserMenuOpen(false)}
-                    className="flex items-center gap-2.5 w-full px-2.5 py-2 text-[14px] text-[var(--ds-text)] hover:bg-[var(--ds-bg)] rounded-[4px] transition-colors"
-                  >
-                    <Settings className="h-4 w-4 text-[var(--ds-text-secondary)] shrink-0" />
-                    <span>Settings</span>
-                  </Link>
+              {userMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-56 rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-overlay)] py-1.5 z-50"
+                >
+                  <div className="px-4 py-2.5 border-b border-[var(--pw-border)]">
+                    <p className="text-[13px] font-semibold text-[var(--pw-ink)] truncate">
+                      {profile.name}
+                    </p>
+                    <p className="text-[12px] text-[var(--pw-ink-secondary)] truncate">
+                      {profile.email || profile.role}
+                    </p>
+                  </div>
 
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={handleLogout}
-                    className="flex items-center gap-2.5 w-full px-2.5 py-2 text-[14px] text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] rounded-[4px] transition-colors text-left"
-                  >
-                    <LogOut className="h-4 w-4 shrink-0" />
-                    <span>Logout</span>
-                  </button>
+                  <div className="p-1.5 space-y-0.5">
+                    <Link
+                      href="/settings"
+                      role="menuitem"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="flex items-center gap-2.5 w-full px-3 py-2 text-[13px] font-medium text-[var(--pw-ink)] hover:bg-[var(--pw-surface-subtle)] rounded-[12px] transition-colors"
+                    >
+                      <Settings className="h-4 w-4 text-[var(--pw-ink-secondary)] shrink-0" aria-hidden="true" />
+                      <span>Settings</span>
+                    </Link>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleLogout}
+                      className="flex items-center gap-2.5 w-full px-3 py-2 text-[13px] font-medium text-[var(--pw-danger)] hover:bg-[var(--pw-danger-soft)] rounded-[12px] transition-colors text-left cursor-pointer"
+                    >
+                      <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Logout</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
       </header>

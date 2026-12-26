@@ -1,31 +1,22 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import {
-  ShieldCheck,
   Check,
-  X,
-  Lock,
-  Users,
-  ShieldAlert,
-  Shield,
+  Info,
   KeyRound,
-  FileCheck2,
-  DollarSign,
-  UserCog,
-  Download,
-  Globe,
-  BarChart3,
-  Sparkles,
-  Info
+  Lock,
+  Shield,
+  ShieldCheck,
+  Users,
+  X,
 } from "lucide-react"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { toast } from "sonner"
+import { PwButton, PwStatusBadge } from "@/components/design-system"
 
 interface PermissionRow {
   module: string
-  category: "Analytics" | "Core CRM" | "Applications" | "Finance" | "Administration"
+  category: string
   description: string
   superAdmin: boolean
   admin: boolean
@@ -33,197 +24,161 @@ interface PermissionRow {
   staff: boolean
 }
 
-const PERMISSION_MATRIX: PermissionRow[] = [
+/**
+ * Mirrors actual enforcement in:
+ * - middleware.ts & verify-owner.ts (ALLOWED_OWNER_ROLES = ['Super Admin', 'Admin'])
+ * - PostgreSQL RLS public.is_crm_owner() (profiles.role IN ('Super Admin', 'Admin'))
+ * - PostgreSQL trigger trg_prevent_profile_role_escalation (no client-side role edits)
+ */
+const ACTUAL_PERMISSION_MATRIX: PermissionRow[] = [
   {
-    module: "Dashboard KPI & Financials",
+    module: "Today Dashboard & Reports",
     category: "Analytics",
-    description: "Revenue charts, counsellor pipeline health, and top-level conversion rates.",
+    description: "Operational metrics, pipeline breakdowns, financial totals, and CSV exports.",
     superAdmin: true,
     admin: true,
     counsellor: false,
-    staff: false
+    staff: false,
   },
   {
-    module: "View All Leads & Inquiries",
+    module: "Leads, Students & Applications",
     category: "Core CRM",
-    description: "Central inquiries intake, lead status pipelines, and contact archives.",
-    superAdmin: true,
-    admin: true,
-    counsellor: true,
-    staff: true
-  },
-  {
-    module: "Reassign Leads & Students",
-    category: "Core CRM",
-    description: "Reallocate caseloads and student files between counsellors.",
+    description: "View, create, edit, convert leads, manage 11 application stages, and local document vault.",
     superAdmin: true,
     admin: true,
     counsellor: false,
-    staff: false
+    staff: false,
   },
   {
-    module: "Convert Lead to Student",
-    category: "Core CRM",
-    description: "Promote qualified prospects into active enrolled student profiles.",
+    module: "Tasks & Counselling Appointments",
+    category: "Workflow",
+    description: "Schedule IST sessions, complete tasks, and manage follow-up reminders.",
     superAdmin: true,
     admin: true,
-    counsellor: true,
-    staff: false
+    counsellor: false,
+    staff: false,
   },
   {
-    module: "Create & Edit Applications",
-    category: "Applications",
-    description: "Manage 11-stage university application files and intake requirements.",
-    superAdmin: true,
-    admin: true,
-    counsellor: true,
-    staff: false
-  },
-  {
-    module: "Verify & Approve Documents",
-    category: "Applications",
-    description: "Audit academic transcripts, passports, SOPs, and financial affidavits.",
-    superAdmin: true,
-    admin: true,
-    counsellor: true,
-    staff: false
-  },
-  {
-    module: "Record & Modify Payments",
+    module: "Payments & Invoices",
     category: "Finance",
-    description: "Create fee invoices, process consultancy receipts, and mark overdue bills.",
+    description: "Issue invoices, record payments, link legacy rows, and review overdue balances.",
     superAdmin: true,
     admin: true,
     counsellor: false,
-    staff: false
+    staff: false,
   },
   {
-    module: "Staff Management & Audits",
-    category: "Administration",
-    description: "Create staff credentials, inspect tamper-evident audit logs, and clear logs.",
-    superAdmin: true,
-    admin: false,
-    counsellor: false,
-    staff: false
-  },
-  {
-    module: "Export CSV / Data Exports",
-    category: "Administration",
-    description: "Download client directories, lead reports, and financial ledgers.",
+    module: "Education Updates & CMS",
+    category: "Publishing",
+    description: "Trigger official feed sync (/api/news/sync), edit titles/categories, and approve public items.",
     superAdmin: true,
     admin: true,
     counsellor: false,
-    staff: false
+    staff: false,
   },
   {
-    module: "Website CMS Publishing",
-    category: "Administration",
-    description: "Publish course updates, university affiliations, and news to public site.",
+    module: "Settings, TOTP MFA & Data Retention",
+    category: "Security",
+    description: "Password-gated account settings, MFA enrollment, retention purge RPC, and privacy requests.",
     superAdmin: true,
     admin: true,
     counsellor: false,
-    staff: false
+    staff: false,
+  },
+  {
+    module: "Audit Logs (Read & Append-Only)",
+    category: "Governance",
+    description: "Read and append operational logs. Update and delete are blocked by RLS for all roles.",
+    superAdmin: true,
+    admin: true,
+    counsellor: false,
+    staff: false,
   },
 ]
 
-const ROLE_INFO = [
+const ROLE_CARDS = [
   {
     role: "Super Admin",
-    badge: "Full Access",
-    color: "primary",
-    badgeClass: "bg-primary/15 text-primary border-primary/30",
-    borderClass: "border-primary/40",
+    badge: "Owner Access",
+    tone: "success" as const,
     icon: ShieldCheck,
-    description: "Complete system governance, fee ledgers, staff account generation, and audit compliance.",
-    canEdit: false,
+    description:
+      "Authorized owner role. Passes middleware ALLOWED_OWNER_ROLES and PostgreSQL is_crm_owner() RLS checks across all modules.",
   },
   {
     role: "Admin",
-    badge: "Operational",
-    color: "amber",
-    badgeClass: "bg-[var(--ds-warning-subtle)] text-[var(--ds-warning)] border-[var(--ds-border)]",
-    borderClass: "border-[var(--ds-border)]",
+    badge: "Owner Access",
+    tone: "success" as const,
     icon: Shield,
-    description: "Operations director. Oversees applications, assigns counsellors, and verifies offer letters.",
-    canEdit: true,
+    description:
+      "Authorized co-owner role. Shares identical CRM API, dashboard, and PostgreSQL is_crm_owner() RLS privileges with Super Admin.",
   },
   {
     role: "Counsellor",
-    badge: "Student Facing",
-    color: "sky",
-    badgeClass: "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border-[var(--ds-border)]",
-    borderClass: "border-[var(--ds-border)]",
+    badge: "Blocked by Backend",
+    tone: "danger" as const,
     icon: Users,
-    description: "Front-line advisor. Manages assigned leads, applications, communications, and document checklists.",
-    canEdit: true,
+    description:
+      "Not permitted in this owners-only deployment. Blocked at middleware login gate (/api returns 403) and by is_crm_owner() RLS.",
   },
   {
-    role: "Staff / Intake",
-    badge: "Restricted",
-    color: "purple",
-    badgeClass: "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border-[var(--ds-border)]",
-    borderClass: "border-[var(--ds-border)]",
+    role: "Staff",
+    badge: "Blocked by Backend",
+    tone: "danger" as const,
     icon: KeyRound,
-    description: "Front-desk intake. Records walk-ins, captures website phone inquiries, and schedules discovery meetings.",
-    canEdit: true,
+    description:
+      "Not permitted in this owners-only deployment. Blocked at middleware login gate (/api returns 403) and by is_crm_owner() RLS.",
   },
 ]
 
 export default function RolesPermissionsPage() {
-  const [matrix, setMatrix] = React.useState<PermissionRow[]>(PERMISSION_MATRIX)
-
-  const handleToggle = (rowIndex: number, roleKey: "admin" | "counsellor" | "staff") => {
-    setMatrix((prev) =>
-      prev.map((row, i) =>
-        i === rowIndex ? { ...row, [roleKey]: !row[roleKey] } : row
-      )
-    )
-    toast.success(`Permission policy updated for ${matrix[rowIndex].module}`)
-  }
-
-  const handleResetDefaults = () => {
-    setMatrix(PERMISSION_MATRIX)
-    toast.success("Permissions restored to standard security policies")
-  }
-
-  // Count active permissions per role
-  const superAdminCount = matrix.filter((r) => r.superAdmin).length
-  const adminCount = matrix.filter((r) => r.admin).length
-  const counsellorCount = matrix.filter((r) => r.counsellor).length
-  const staffCount = matrix.filter((r) => r.staff).length
+  const total = ACTUAL_PERMISSION_MATRIX.length
+  const superAdminCount = ACTUAL_PERMISSION_MATRIX.filter((r) => r.superAdmin).length
+  const adminCount = ACTUAL_PERMISSION_MATRIX.filter((r) => r.admin).length
+  const counsellorCount = ACTUAL_PERMISSION_MATRIX.filter((r) => r.counsellor).length
+  const staffCount = ACTUAL_PERMISSION_MATRIX.filter((r) => r.staff).length
 
   return (
     <div className="flex flex-col gap-6 max-w-7xl mx-auto pb-16 min-w-0">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">
-              Roles & Permissions Governance
+          <div className="flex items-center gap-3 flex-wrap">
+            <h1 className="text-[28px] font-bold tracking-tight text-[var(--pw-ink)]">
+              Roles &amp; Permissions
             </h1>
-            <span className="px-3 py-1 rounded-[4px] bg-primary/15 text-primary text-xs font-semibold border border-primary/25 inline-flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              RBAC v2.4 Enabled
-            </span>
+            <PwStatusBadge status="Owners-Only Enforcement" tone="success" />
           </div>
-          <p className="text-xs md:text-sm text-muted-foreground mt-1">
-            Role-based access control protecting sensitive student records, fee ledgers, and staff authorization boundaries.
+          <p className="text-[14px] text-[var(--pw-ink-secondary)] mt-0.5">
+            Read-only reflection of server middleware, API checks, and PostgreSQL Row Level Security.
           </p>
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleResetDefaults}
-          className="border-[var(--ds-border)] hover:border-[var(--ds-border)] text-xs text-muted-foreground hover:text-foreground rounded-[8px] self-start md:self-auto"
-        >
-          Reset to Factory Security Defaults
-        </Button>
+        <PwButton variant="secondary" size="sm" asChild>
+          <Link href="/settings">Security Settings</Link>
+        </PwButton>
       </div>
 
-      {/* Role Overview Cards */}
+      {/* Policy Notice */}
+      <div className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] p-4 flex items-start gap-3">
+        <Info className="h-4 w-4 text-[var(--pw-orange)] shrink-0 mt-0.5" />
+        <div className="text-[13px] text-[var(--pw-ink-secondary)] leading-relaxed">
+          Access is enforced strictly on the backend for{" "}
+          <strong className="text-[var(--pw-ink)]">Super Admin</strong> and{" "}
+          <strong className="text-[var(--pw-ink)]">Admin</strong> accounts. Non-owner roles (
+          <strong className="text-[var(--pw-ink)]">Counsellor</strong> and{" "}
+          <strong className="text-[var(--pw-ink)]">Staff</strong>) have zero CRM or database
+          privileges, and profile role changes are blocked by database trigger{" "}
+          <code className="text-[12px] bg-[var(--pw-surface-subtle)] px-1.5 py-0.5 rounded border border-[var(--pw-border)]">
+            trg_prevent_profile_role_escalation
+          </code>
+          .
+        </div>
+      </div>
+
+      {/* Role Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {ROLE_INFO.map((info) => {
+        {ROLE_CARDS.map((info) => {
           const Icon = info.icon
           const count =
             info.role === "Super Admin"
@@ -235,177 +190,118 @@ export default function RolesPermissionsPage() {
               : staffCount
 
           return (
-            <Card
+            <div
               key={info.role}
-              className={`border bg-[var(--ds-surface)] p-5 space-y-3 relative overflow-hidden transition-all hover:border-primary/40 ${info.borderClass}`}
+              className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] p-5 space-y-3"
             >
-              <div className="flex items-center justify-between">
-                <div className="h-9 w-9 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] flex items-center justify-center text-primary">
+              <div className="flex items-center justify-between gap-2">
+                <div className="h-9 w-9 rounded-[12px] bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)] flex items-center justify-center text-[var(--pw-ink)]">
                   <Icon className="h-4 w-4" />
                 </div>
-                <span className={`px-2 py-0.5 rounded-[4px] text-[10px] font-semibold border ${info.badgeClass}`}>
-                  {info.badge}
-                </span>
+                <PwStatusBadge status={info.badge} tone={info.tone} />
               </div>
 
               <div>
-                <h3 className="text-base font-bold text-foreground leading-snug">{info.role}</h3>
-                <p className="text-xs text-muted-foreground mt-1 leading-relaxed line-clamp-2">
+                <h2 className="text-[16px] font-bold text-[var(--pw-ink)]">{info.role}</h2>
+                <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-1 leading-relaxed">
                   {info.description}
                 </p>
               </div>
 
-              <div className="pt-2 border-t border-[var(--ds-border)] flex items-center justify-between text-xs">
-                <span className="text-[11px] text-muted-foreground">Capabilities</span>
-                <span className="tabular-nums font-bold text-foreground">
-                  {count} / {matrix.length}
+              <div className="pt-2.5 border-t border-[var(--pw-border)] flex items-center justify-between text-[12px]">
+                <span className="text-[var(--pw-ink-muted)]">Backend Capabilities</span>
+                <span className="tabular-nums font-bold text-[var(--pw-ink)]">
+                  {count} / {total}
                 </span>
               </div>
-            </Card>
+            </div>
           )
         })}
       </div>
 
-      {/* Granular Module Authorization Matrix */}
-      <Card className="border-[var(--ds-border)] bg-[var(--ds-surface)] overflow-hidden">
-        <CardHeader className="pb-4 border-b border-[var(--ds-border)] bg-[var(--ds-bg)]">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
-                <Lock className="h-4 w-4 text-primary" />
-                Granular Module Authorization Matrix
-              </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground mt-0.5">
-                Toggle switches dynamically grant or revoke system authority across roles. Super Admin rights are permanently locked.
-              </CardDescription>
-            </div>
-            <div className="flex items-center gap-2 text-[11px] text-muted-foreground bg-[var(--ds-bg)] px-3 py-1.5 rounded-[8px] border border-[var(--ds-border)]">
-              <Info className="h-3.5 w-3.5 text-primary shrink-0" />
-              <span>Click any circle to toggle privilege</span>
-            </div>
+      {/* Accurate Read-Only Matrix */}
+      <div className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] overflow-hidden">
+        <div className="px-6 py-4 border-b border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-[15px] font-semibold text-[var(--pw-ink)] flex items-center gap-2">
+              <Lock className="h-4 w-4 text-[var(--pw-orange)]" />
+              Backend-Enforced Capability Matrix
+            </h2>
+            <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-0.5">
+              Reflects live server &amp; RLS behavior only. No client-side role overrides are permitted.
+            </p>
           </div>
-        </CardHeader>
+        </div>
 
-        <div className="overflow-x-auto custom-scrollbar">
-          <table className="w-full text-left border-collapse text-xs md:text-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-[13px]">
             <thead>
-              <tr className="border-b border-[var(--ds-border)] bg-[var(--ds-bg)] text-muted-foreground text-[11px] tracking-wider font-semibold">
-                <th className="py-3.5 px-5">System Capability & Scope</th>
-                <th className="py-3.5 px-4 text-center">
-                  <div className="flex flex-col items-center">
-                    <span className="text-primary font-bold">Super Admin</span>
-                    <span className="text-[10px] text-muted-foreground lowercase font-normal tabular-nums">
-                      {superAdminCount} granted
-                    </span>
-                  </div>
-                </th>
-                <th className="py-3.5 px-4 text-center">
-                  <div className="flex flex-col items-center">
-                    <span className="text-[var(--ds-warning)] font-bold">Admin</span>
-                    <span className="text-[10px] text-muted-foreground lowercase font-normal tabular-nums">
-                      {adminCount} granted
-                    </span>
-                  </div>
-                </th>
-                <th className="py-3.5 px-4 text-center">
-                  <div className="flex flex-col items-center">
-                    <span className="text-[var(--ds-accent)] font-bold">Counsellor</span>
-                    <span className="text-[10px] text-muted-foreground lowercase font-normal tabular-nums">
-                      {counsellorCount} granted
-                    </span>
-                  </div>
-                </th>
-                <th className="py-3.5 px-5 text-center">
-                  <div className="flex flex-col items-center">
-                    <span className="text-[var(--ds-accent)] font-bold">Staff / Intake</span>
-                    <span className="text-[10px] text-muted-foreground lowercase font-normal tabular-nums">
-                      {staffCount} granted
-                    </span>
-                  </div>
-                </th>
+              <tr className="border-b border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] text-[var(--pw-ink-muted)] text-[12px] font-semibold">
+                <th className="py-3 px-5">System Capability &amp; Scope</th>
+                <th className="py-3 px-4 text-center">Super Admin</th>
+                <th className="py-3 px-4 text-center">Admin</th>
+                <th className="py-3 px-4 text-center">Counsellor</th>
+                <th className="py-3 px-5 text-center">Staff</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--ds-border)]">
-              {matrix.map((row, i) => (
-                <tr key={row.module} className="hover:bg-[var(--ds-bg)] transition-colors group">
+            <tbody className="divide-y divide-[var(--pw-border)]">
+              {ACTUAL_PERMISSION_MATRIX.map((row) => (
+                <tr key={row.module} className="hover:bg-[var(--pw-surface-subtle)]">
                   <td className="py-3.5 px-5">
                     <div className="flex items-start gap-2.5">
-                      <div className="mt-0.5">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--ds-bg)] border border-[var(--ds-border)] text-muted-foreground">
-                          {row.category}
-                        </span>
-                      </div>
+                      <span className="mt-0.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)] text-[var(--pw-ink-secondary)] shrink-0">
+                        {row.category}
+                      </span>
                       <div>
-                        <span className="font-semibold text-foreground block group-hover:text-primary transition-colors">
-                          {row.module}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground mt-0.5 block leading-tight">
+                        <span className="font-semibold text-[var(--pw-ink)] block">{row.module}</span>
+                        <span className="text-[12px] text-[var(--pw-ink-secondary)] block mt-0.5">
                           {row.description}
                         </span>
                       </div>
                     </div>
                   </td>
 
-                  {/* Super Admin - Locked */}
                   <td className="py-3.5 px-4 text-center">
                     <span
-                      title="Super Admin access is system-enforced and cannot be revoked"
-                      className="inline-flex items-center justify-center h-7 w-7 rounded-[4px] bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)] cursor-not-allowed"
+                      aria-label="Allowed"
+                      className="inline-flex items-center justify-center h-7 w-7 rounded-full bg-[var(--pw-success-soft)] text-[var(--pw-success)] border border-[var(--pw-border)]"
                     >
                       <Check className="h-3.5 w-3.5" />
                     </span>
                   </td>
 
-                  {/* Admin - Toggle */}
                   <td className="py-3.5 px-4 text-center">
-                    <button
-                      onClick={() => handleToggle(i, "admin")}
-                      className={`inline-flex items-center justify-center h-7 w-7 rounded-[4px] transition-all duration-200 ${
-                        row.admin
-                          ? "bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)] hover:bg-[var(--ds-success-subtle)]"
-                          : "bg-[var(--ds-bg)] text-zinc-600 border border-[var(--ds-border)] hover:border-[var(--ds-border)] hover:text-zinc-400"
-                      }`}
-                      title={row.admin ? "Revoke Admin permission" : "Grant Admin permission"}
+                    <span
+                      aria-label="Allowed"
+                      className="inline-flex items-center justify-center h-7 w-7 rounded-full bg-[var(--pw-success-soft)] text-[var(--pw-success)] border border-[var(--pw-border)]"
                     >
-                      {row.admin ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
-                    </button>
+                      <Check className="h-3.5 w-3.5" />
+                    </span>
                   </td>
 
-                  {/* Counsellor - Toggle */}
                   <td className="py-3.5 px-4 text-center">
-                    <button
-                      onClick={() => handleToggle(i, "counsellor")}
-                      className={`inline-flex items-center justify-center h-7 w-7 rounded-[4px] transition-all duration-200 ${
-                        row.counsellor
-                          ? "bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)] hover:bg-[var(--ds-success-subtle)]"
-                          : "bg-[var(--ds-bg)] text-zinc-600 border border-[var(--ds-border)] hover:border-[var(--ds-border)] hover:text-zinc-400"
-                      }`}
-                      title={row.counsellor ? "Revoke Counsellor permission" : "Grant Counsellor permission"}
+                    <span
+                      aria-label="Blocked"
+                      className="inline-flex items-center justify-center h-7 w-7 rounded-full bg-[var(--pw-danger-soft)] text-[var(--pw-danger)] border border-[var(--pw-border)]"
                     >
-                      {row.counsellor ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
-                    </button>
+                      <X className="h-3.5 w-3.5" />
+                    </span>
                   </td>
 
-                  {/* Staff - Toggle */}
                   <td className="py-3.5 px-5 text-center">
-                    <button
-                      onClick={() => handleToggle(i, "staff")}
-                      className={`inline-flex items-center justify-center h-7 w-7 rounded-[4px] transition-all duration-200 ${
-                        row.staff
-                          ? "bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)] hover:bg-[var(--ds-success-subtle)]"
-                          : "bg-[var(--ds-bg)] text-zinc-600 border border-[var(--ds-border)] hover:border-[var(--ds-border)] hover:text-zinc-400"
-                      }`}
-                      title={row.staff ? "Grant Staff permission" : "Revoke Staff permission"}
+                    <span
+                      aria-label="Blocked"
+                      className="inline-flex items-center justify-center h-7 w-7 rounded-full bg-[var(--pw-danger-soft)] text-[var(--pw-danger)] border border-[var(--pw-border)]"
                     >
-                      {row.staff ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
-                    </button>
+                      <X className="h-3.5 w-3.5" />
+                    </span>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </Card>
+      </div>
     </div>
   )
 }

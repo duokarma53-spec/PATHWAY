@@ -1,33 +1,20 @@
 "use client"
 
 import * as React from "react"
-import { NativeSelect } from "@/components/ui/select"
 import {
-  FileText,
-  Search,
-  Upload,
   Download,
   Eye,
-  Trash2,
-  Lock,
-  Plus,
-  Loader2,
   FilePlus2,
+  FileText,
   HardDrive,
+  Lock,
+  Search,
+  Trash2,
+  Upload,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { StatusBadge } from "@/components/ui/status-badge"
-import { EmptyState } from "@/components/ui/empty-state"
-import {
-  ClearFiltersButton,
-  ListPagination,
-  SortableHead,
-  SortState,
-  toggleSort,
-} from "@/components/ui/data-table-controls"
 import type { StudentDocument } from "@/lib/crm-types"
 import { createClient } from "@/lib/supabase/client"
+import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error"
 import { useAdminProfile } from "@/lib/profile/use-admin-profile"
 import { useLocalVault } from "@/lib/local-vault/vault-context"
 import {
@@ -39,12 +26,27 @@ import {
 } from "@/lib/local-vault/documents-service"
 import { VaultBanner } from "@/components/documents/vault-banner"
 import { DocumentPreviewDialog } from "@/components/documents/document-preview-dialog"
-import { toast } from "sonner"
-import { Modal } from "@/components/ui/modal"
 import { DatePicker } from "@/components/ui/date-picker"
-import { Textarea } from "@/components/ui/input"
+import {
+  ListPagination,
+  SortableHead,
+  SortState,
+  toggleSort,
+} from "@/components/ui/data-table-controls"
 import { formatIstDate } from "@/lib/date-time"
-import { Label } from "@/components/ui/label"
+import {
+  PwButton,
+  PwEmptyState,
+  PwErrorState,
+  PwInput,
+  PwModal,
+  PwSelect,
+  PwSkeleton,
+  PwStatusBadge,
+  PwTableSkeleton,
+  PwTextarea,
+  pwToast,
+} from "@/components/design-system"
 
 interface StudentSummary {
   id: string
@@ -77,6 +79,7 @@ export function DocumentsClientView({
   const [documents, setDocuments] = React.useState<StudentDocument[]>([])
   const [students, setStudents] = React.useState<StudentSummary[]>([])
   const [loading, setLoading] = React.useState(true)
+  const [fetchError, setFetchError] = React.useState<string | null>(null)
   const [search, setSearch] = React.useState("")
   const [categoryFilter, setCategoryFilter] = React.useState("ALL")
   const [statusFilter, setStatusFilter] = React.useState(defaultStatus)
@@ -106,6 +109,7 @@ export function DocumentsClientView({
   const [verifying, setVerifying] = React.useState(false)
 
   const fetchAll = React.useCallback(async () => {
+    setFetchError(null)
     try {
       const supabase = createClient()
       const [docsRes, studentsRes] = await Promise.all([
@@ -120,6 +124,12 @@ export function DocumentsClientView({
           .order("created_at", { ascending: false }),
       ])
 
+      if (docsRes.error || studentsRes.error) {
+        const errObj = docsRes.error || studentsRes.error
+        setFetchError(toFriendlyErrorMessage(errObj, "Unable to load documents right now."))
+        return
+      }
+
       if (docsRes.data) {
         setDocuments(docsRes.data.map(mapDbDocumentToUi))
       }
@@ -128,20 +138,18 @@ export function DocumentsClientView({
         const mappedStudents: StudentSummary[] = studentsRes.data.map((s) => ({
           id: s.id,
           name: `${s.first_name || ""} ${s.last_name || ""}`.trim() || "Student",
-          destination: s.target_country || "Study Abroad",
+          destination: s.target_country || "Not set",
           documentProgress: Number(s.document_progress || 0),
         }))
         setStudents(mappedStudents)
-        if (mappedStudents.length > 0 && !selectedStudentId) {
-          setSelectedStudentId(mappedStudents[0].id)
-        }
+        setSelectedStudentId((curr) => curr || mappedStudents[0]?.id || "")
       }
     } catch (err) {
-      console.error("Failed to fetch documents:", err)
+      setFetchError(toFriendlyErrorMessage(err, "Unable to load documents right now."))
     } finally {
       setLoading(false)
     }
-  }, [selectedStudentId])
+  }, [])
 
   React.useEffect(() => {
     fetchAll()
@@ -225,13 +233,15 @@ export function DocumentsClientView({
     const link = document.createElement("a")
     link.setAttribute(
       "href",
-      encodeURI("data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n"))
+      encodeURI(
+        "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n")
+      )
     )
     link.setAttribute("download", `pathway_documents_${new Date().toISOString().slice(0, 10)}.csv`)
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
-    toast.success(`Exported ${filteredDocs.length} document records`)
+    pwToast.success(`Exported ${filteredDocs.length} document records`)
   }
 
   const canReadDocLocally = React.useCallback(
@@ -264,12 +274,12 @@ export function DocumentsClientView({
 
   const handleDownloadLocal = async (doc: StudentDocument, existingFile?: File | null) => {
     if (!canReadDocLocally(doc) || !doc.localRelativePath) {
-      toast.error(`Stored locally on ${doc.vaultLabel || "the office laptop"}. Cannot download here.`)
+      pwToast.error(`Stored locally on ${doc.vaultLabel || "the host laptop"}`)
       return
     }
     const file = existingFile || (await readDocumentFromVault(doc.localRelativePath))
     if (!file) {
-      toast.error("File not found in the linked laptop folder.")
+      pwToast.error("File not found in the linked laptop folder")
       return
     }
     const url = URL.createObjectURL(file)
@@ -303,7 +313,7 @@ export function DocumentsClientView({
       .eq("id", doc.id)
 
     if (error) {
-      toast.error("Failed to update verification status")
+      pwToast.error("Failed to update verification status", error.message)
       fetchAll()
       return
     }
@@ -313,7 +323,7 @@ export function DocumentsClientView({
       fileName: doc.fileName,
       studentName: doc.studentName,
     })
-    toast.success(`Document marked as ${nextStatus}`)
+    pwToast.success(`Document marked as ${nextStatus}`)
   }
 
   const handleDeleteDocument = async (doc: StudentDocument) => {
@@ -330,7 +340,7 @@ export function DocumentsClientView({
       fileName: doc.fileName,
       studentName: doc.studentName,
     })
-    toast.success(`Document "${doc.fileName}" removed`)
+    pwToast.success(`Document "${doc.fileName}" removed`)
   }
 
   const openUploadModal = (mode: "upload" | "request", targetDoc?: StudentDocument) => {
@@ -348,15 +358,21 @@ export function DocumentsClientView({
       setNotes("")
     }
     setSelectedFile(null)
+    setDocErrors({})
+    setDocDirty(false)
     setShowUploadModal(true)
   }
 
   const handleModalSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!selectedStudentId) {
-      toast.error("Please select or create a student first")
+    const nextErrors: Record<string, string> = {}
+    if (!selectedStudentId) nextErrors.student = "Please select a student."
+    if (modalMode === "upload" && !selectedFile) nextErrors.file = "Please choose a file."
+    if (Object.keys(nextErrors).length > 0) {
+      setDocErrors(nextErrors)
       return
     }
+    setDocErrors({})
 
     setSubmitting(true)
     try {
@@ -391,17 +407,14 @@ export function DocumentsClientView({
           category: docCategory,
           label,
         })
-        toast.success("Document request added to student checklist")
+        pwToast.success("Document request added to student checklist")
+        setDocDirty(false)
         setShowUploadModal(false)
         fetchAll()
         return
       }
 
-      // Upload mode -> save directly to laptop Local Vault
-      if (!selectedFile) {
-        toast.error("Please choose a file from your computer")
-        return
-      }
+      if (!selectedFile) return
 
       if (vaultStatus === "unlinked") {
         const linked = await linkVault("Office Laptop Vault")
@@ -410,7 +423,9 @@ export function DocumentsClientView({
         const unlocked = await unlockVault()
         if (!unlocked) return
       } else if (vaultStatus === "unsupported") {
-        toast.error("Raw files can only be uploaded from a desktop Chrome/Edge browser. Use 'Request Document' from mobile.")
+        pwToast.error(
+          "Raw files can only be uploaded from desktop Chrome or Edge. Use Request Document on mobile."
+        )
         return
       }
 
@@ -425,7 +440,7 @@ export function DocumentsClientView({
       })
 
       if (!result.success) {
-        toast.error(result.error || "Failed to save file locally")
+        pwToast.error(result.error || "Failed to save file locally")
         return
       }
 
@@ -437,17 +452,18 @@ export function DocumentsClientView({
       })
 
       if (result.queuedOffline) {
-        toast.warning("Saved locally to laptop SSD — metadata queued to sync once online")
+        pwToast.warning("Saved locally to laptop SSD — metadata queued to sync once online")
       } else {
-        toast.success("Saved to Laptop Local Vault & synced metadata to Supabase")
+        pwToast.success("Saved to Laptop Local Vault & synced metadata")
       }
 
+      setDocDirty(false)
       setShowUploadModal(false)
       setFulfillingDoc(null)
       setSelectedFile(null)
       fetchAll()
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Operation failed")
+      pwToast.error(toFriendlyErrorMessage(err, "Document operation failed. Please try again."))
     } finally {
       setSubmitting(false)
     }
@@ -458,7 +474,10 @@ export function DocumentsClientView({
     setVerifying(true)
     try {
       const myDocs = documents.filter(
-        (d) => d.storageMode === "local_vault" && d.vaultId === vaultMeta.vaultId && d.localRelativePath
+        (d) =>
+          d.storageMode === "local_vault" &&
+          d.vaultId === vaultMeta.vaultId &&
+          d.localRelativePath
       )
       let present = 0
       let missing = 0
@@ -468,9 +487,9 @@ export function DocumentsClientView({
         else missing += 1
       }
       if (missing === 0) {
-        toast.success(`Verified ${present} local documents — all files intact on disk`)
+        pwToast.success(`Verified ${present} local documents — all files intact on disk`)
       } else {
-        toast.warning(`Verified ${present} files intact, ${missing} missing from disk`)
+        pwToast.warning(`Verified ${present} files intact, ${missing} missing from disk`)
       }
     } finally {
       setVerifying(false)
@@ -481,64 +500,47 @@ export function DocumentsClientView({
   const pendingCount = documents.filter((d) => d.status === "Under Review").length
   const requestedCount = documents.filter((d) => d.status === "Requested").length
   const rejectedCount = documents.filter((d) => d.status === "Rejected").length
-
   const pendingActionCount = pendingCount + requestedCount + rejectedCount
 
   return (
-    <div className={embedded ? "flex flex-col gap-6 min-w-0" : "flex flex-col gap-6 max-w-7xl mx-auto pb-16 min-w-0"}>
+    <div
+      className={
+        embedded
+          ? "flex flex-col gap-5 min-w-0"
+          : "flex flex-col gap-6 max-w-7xl mx-auto pb-16 min-w-0"
+      }
+    >
       {/* Header */}
       {!embedded ? (
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--ds-text)]">
-                Document Vault &amp; Verification
-              </h1>
-              <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] text-xs font-bold border border-[var(--ds-accent)]">
-                {documents.length} Records Synced
-              </span>
-            </div>
-            <p className="text-xs md:text-sm text-[var(--ds-text-secondary)] mt-1">
-              Heavy student files live on your Laptop Local Vault; metadata &amp; verification sync across devices via Supabase.
+            <h1 className="text-[28px] font-bold tracking-tight text-[var(--pw-ink)]">
+              Document Vault &amp; Verification
+            </h1>
+            <p className="text-[14px] text-[var(--pw-ink-secondary)] mt-0.5">
+              Student files stay on your Laptop Local Vault while verification metadata syncs across devices.
             </p>
           </div>
-
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              onClick={() => openUploadModal("request")}
-              className="border-[var(--ds-border)] bg-[var(--ds-surface)] text-[var(--ds-text)] rounded-[4px] text-xs h-9 px-3.5"
-            >
-              <FilePlus2 className="h-4 w-4 mr-1.5 text-[var(--ds-warning)]" /> Request Document
-            </Button>
+            <PwButton variant="secondary" size="sm" onClick={() => openUploadModal("request")}>
+              <FilePlus2 className="h-4 w-4 text-[var(--pw-warning)]" /> Request Document
+            </PwButton>
             {vaultStatus !== "unsupported" && (
-              <Button
-                onClick={() => openUploadModal("upload")}
-                className="text-xs font-semibold rounded-[4px] flex items-center gap-1.5 h-9 px-4"
-              >
+              <PwButton variant="primary" size="sm" onClick={() => openUploadModal("upload")}>
                 <Upload className="h-4 w-4" /> Save to Local Vault
-              </Button>
+              </PwButton>
             )}
           </div>
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => openUploadModal("request")}
-            className="rounded-[4px]"
-          >
-            <FilePlus2 className="h-4 w-4 mr-1.5 text-[var(--ds-warning)]" /> Request Document
-          </Button>
+          <PwButton variant="secondary" size="sm" onClick={() => openUploadModal("request")}>
+            <FilePlus2 className="h-4 w-4 text-[var(--pw-warning)]" /> Request Document
+          </PwButton>
           {vaultStatus !== "unsupported" && (
-            <Button
-              size="sm"
-              onClick={() => openUploadModal("upload")}
-              className="rounded-[4px] flex items-center gap-1.5"
-            >
+            <PwButton variant="primary" size="sm" onClick={() => openUploadModal("upload")}>
               <Upload className="h-4 w-4" /> Save to Local Vault
-            </Button>
+            </PwButton>
           )}
         </div>
       )}
@@ -551,299 +553,314 @@ export function DocumentsClientView({
       />
 
       {/* Completion % Overview by Student */}
-      {students.length > 0 && (
+      {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {students.slice(0, 3).map((s) => (
-            <div
-              key={s.id}
-              className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4 space-y-2"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[var(--ds-text)] truncate">{s.name}</span>
-                <span className="text-xs font-bold text-[var(--ds-success)] tabular-nums">
-                  {s.documentProgress}%
-                </span>
-              </div>
-              <div className="h-2 rounded-[4px] bg-[var(--ds-bg)] overflow-hidden border border-[var(--ds-border)]">
-                <div
-                  className="h-full bg-emerald-400 rounded-[4px] transition-all duration-500"
-                  style={{ width: `${s.documentProgress}%` }}
-                />
-              </div>
-              <p className="text-[11px] text-[var(--ds-text-secondary)] truncate">
-                Target: <strong className="text-[var(--ds-text-secondary)]">{s.destination}</strong>
-              </p>
-            </div>
-          ))}
+          <PwSkeleton className="h-24 rounded-[18px]" />
+          <PwSkeleton className="h-24 rounded-[18px]" />
+          <PwSkeleton className="h-24 rounded-[18px]" />
         </div>
+      ) : (
+        students.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {students.slice(0, 3).map((s) => (
+              <div
+                key={s.id}
+                className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] p-4 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-semibold text-[var(--pw-ink)] truncate">
+                    {s.name}
+                  </span>
+                  <span className="text-[13px] font-bold text-[var(--pw-success)] tabular-nums">
+                    {s.documentProgress}%
+                  </span>
+                </div>
+                <div className="h-2 rounded-full bg-[var(--pw-surface-muted)] overflow-hidden">
+                  <div
+                    className="h-full bg-[var(--pw-success)] rounded-full transition-all duration-500"
+                    style={{ width: `${Math.min(100, Math.max(0, s.documentProgress))}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-[var(--pw-ink-muted)] truncate">
+                  Target: <strong className="text-[var(--pw-ink-secondary)]">{s.destination}</strong>
+                </p>
+              </div>
+            ))}
+          </div>
+        )
       )}
 
-      {/* Filter and Search Bar */}
-      <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-3.5 sm:p-4">
-        <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch sm:items-center justify-between">
-          <div className="relative flex-1 min-w-0">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ds-text-secondary)]" />
-            <input
+      {/* Filter Toolbar */}
+      <div className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] p-4">
+        <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+          <div className="flex-1 min-w-0">
+            <PwInput
+              aria-label="Search documents"
               placeholder="Search by student, file name, category, or host laptop..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 h-9 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] text-xs text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] outline-none focus:border-[var(--ds-accent)]"
+              leftIcon={<Search className="h-4 w-4" />}
             />
           </div>
 
-          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
-            <NativeSelect
-              aria-label="Filter documents by category"
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="h-9 sm:w-auto"
-            >
-              <option value="ALL">All Categories</option>
-              <option value="Passport">Passport</option>
-              <option value="Academic transcripts">Transcripts</option>
-              <option value="English test">English test</option>
-              <option value="Financial documents">Financials</option>
-              <option value="SOP">SOP / LOR</option>
-              <option value="Visa documents">Visa docs</option>
-              <option value="Other">Other</option>
-            </NativeSelect>
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+            <div className="w-full sm:w-44">
+              <PwSelect
+                aria-label="Filter documents by category"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+              >
+                <option value="ALL">All Categories</option>
+                <option value="Passport">Passport</option>
+                <option value="Academic transcripts">Transcripts</option>
+                <option value="English test">English test</option>
+                <option value="Financial documents">Financials</option>
+                <option value="SOP">SOP / LOR</option>
+                <option value="Visa documents">Visa docs</option>
+                <option value="Other">Other</option>
+              </PwSelect>
+            </div>
 
-            <NativeSelect
-              aria-label="Filter documents by status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-9 sm:w-auto"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="PENDING_DOCS">Pending Documents ({pendingActionCount})</option>
-              <option value="Approved">Approved ({approvedCount})</option>
-              <option value="Under Review">Review ({pendingCount})</option>
-              <option value="Requested">Requested ({requestedCount})</option>
-              <option value="Rejected">Rejected ({rejectedCount})</option>
-            </NativeSelect>
+            <div className="w-full sm:w-52">
+              <PwSelect
+                aria-label="Filter documents by status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="PENDING_DOCS">Pending Documents ({pendingActionCount})</option>
+                <option value="Approved">Approved ({approvedCount})</option>
+                <option value="Under Review">Review ({pendingCount})</option>
+                <option value="Requested">Requested ({requestedCount})</option>
+                <option value="Rejected">Rejected ({rejectedCount})</option>
+              </PwSelect>
+            </div>
 
-            <ClearFiltersButton visible={hasActiveFilters} onClear={clearFilters} />
+            {hasActiveFilters && (
+              <PwButton type="button" variant="ghost" size="sm" onClick={clearFilters}>
+                Clear filters
+              </PwButton>
+            )}
 
-            <Button type="button" variant="secondary" size="sm" onClick={handleExportCSV}>
-              <Download className="h-4 w-4 mr-1.5" /> Export CSV
-            </Button>
+            <PwButton type="button" variant="secondary" size="sm" onClick={handleExportCSV}>
+              <Download className="h-4 w-4" /> Export CSV
+            </PwButton>
           </div>
         </div>
       </div>
 
-      {/* Documents Table */}
-      <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] overflow-hidden">
-        <div className="overflow-x-auto custom-scrollbar">
-          <table className="w-full text-left border-collapse text-[14px] min-w-[780px] tabular-nums">
-            <thead>
-              <tr className="border-b border-[var(--ds-border)] bg-[var(--ds-bg)]">
-                <SortableHead
-                  label="Document File"
-                  active={sort.key === "fileName"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "fileName"))}
-                  className="pl-4"
-                />
-                <SortableHead
-                  label="Student Name"
-                  active={sort.key === "studentName"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "studentName"))}
-                />
-                <SortableHead
-                  label="Category"
-                  active={sort.key === "category"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "category"))}
-                />
-                <th className="py-3 px-3 text-[12px] font-semibold text-[var(--ds-text-secondary)]">Storage Location</th>
-                <SortableHead
-                  label="Expiry"
-                  active={sort.key === "expiryDate"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "expiryDate"))}
-                />
-                <SortableHead
-                  label="Status"
-                  active={sort.key === "status"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "status"))}
-                />
-                <th className="py-3 px-4 text-right text-[12px] font-semibold text-[var(--ds-text-secondary)]">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--ds-border)]">
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-[var(--ds-text-secondary)]">
-                    <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2 text-[var(--ds-accent)]" />
-                    Syncing document vault metadata from Supabase...
-                  </td>
+      {/* Table / States */}
+      {loading ? (
+        <PwTableSkeleton rows={6} columns={6} />
+      ) : fetchError ? (
+        <PwErrorState title="Could not load documents" message={fetchError} onRetry={fetchAll} />
+      ) : documents.length === 0 ? (
+        <PwEmptyState
+          icon={FileText}
+          title="No documents recorded yet"
+          description="Save a document locally or request a document from a student profile."
+          actionLabel="Request Document"
+          onAction={() => openUploadModal("request")}
+        />
+      ) : filteredDocs.length === 0 ? (
+        <PwEmptyState
+          icon={Search}
+          title="No documents match your filters"
+          description="Clear your active filters or search query to view documents."
+          actionLabel="Clear filters"
+          onAction={clearFilters}
+        />
+      ) : (
+        <div className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-[14px] min-w-[780px] tabular-nums">
+              <thead>
+                <tr className="border-b border-[var(--pw-border)] bg-[var(--pw-surface-subtle)]">
+                  <SortableHead
+                    label="Document File"
+                    active={sort.key === "fileName"}
+                    direction={sort.direction}
+                    onSort={() => setSort((s) => toggleSort(s, "fileName"))}
+                    className="pl-5"
+                  />
+                  <SortableHead
+                    label="Student Name"
+                    active={sort.key === "studentName"}
+                    direction={sort.direction}
+                    onSort={() => setSort((s) => toggleSort(s, "studentName"))}
+                  />
+                  <SortableHead
+                    label="Category"
+                    active={sort.key === "category"}
+                    direction={sort.direction}
+                    onSort={() => setSort((s) => toggleSort(s, "category"))}
+                  />
+                  <th className="py-3 px-3 text-[12px] font-semibold text-[var(--pw-ink-muted)]">
+                    Storage Location
+                  </th>
+                  <SortableHead
+                    label="Expiry"
+                    active={sort.key === "expiryDate"}
+                    direction={sort.direction}
+                    onSort={() => setSort((s) => toggleSort(s, "expiryDate"))}
+                  />
+                  <SortableHead
+                    label="Status"
+                    active={sort.key === "status"}
+                    direction={sort.direction}
+                    onSort={() => setSort((s) => toggleSort(s, "status"))}
+                  />
+                  <th className="py-3 px-5 text-right text-[12px] font-semibold text-[var(--pw-ink-muted)]">
+                    Actions
+                  </th>
                 </tr>
-              ) : documents.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="p-6">
-                    <EmptyState
-                      icon={FileText}
-                      title="No documents recorded yet"
-                      description="Save a document locally or request a document from a student profile."
-                      className="border-0"
-                    />
-                  </td>
-                </tr>
-              ) : filteredDocs.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="p-6">
-                    <EmptyState
-                      icon={Search}
-                      title="No documents match your filters"
-                      description="Clear your active filters or search query to view all documents."
-                      actionLabel="Clear filters"
-                      onAction={clearFilters}
-                      className="border-0"
-                    />
-                  </td>
-                </tr>
-              ) : (
-                pagedDocs.map((doc) => {
+              </thead>
+              <tbody className="divide-y divide-[var(--pw-border)]">
+                {pagedDocs.map((doc) => {
                   const localReadable = canReadDocLocally(doc)
                   return (
-                    <tr key={doc.id} className="hover:bg-[var(--ds-bg)] transition-colors">
-                      <td className="py-3.5 px-4 min-w-[210px]">
+                    <tr
+                      key={doc.id}
+                      className="hover:bg-[var(--pw-surface-subtle)] transition-colors"
+                    >
+                      <td className="py-3.5 px-5 min-w-[210px]">
                         <div className="flex items-center gap-3">
-                          <div className="h-8 w-8 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] flex items-center justify-center text-[var(--ds-accent)] shrink-0">
+                          <div className="h-9 w-9 rounded-[12px] bg-[var(--pw-orange-soft)] border border-[var(--pw-border)] flex items-center justify-center text-[var(--pw-orange-text)] shrink-0">
                             <FileText className="h-4 w-4" />
                           </div>
                           <div className="min-w-0">
-                            <p className="font-bold text-[var(--ds-text)] truncate max-w-[220px]">
+                            <p className="font-semibold text-[var(--pw-ink)] truncate max-w-[220px]">
                               {doc.fileName}
                             </p>
-                            <span className="text-[10px] text-[var(--ds-text-secondary)] tabular-nums">
+                            <span className="text-[11px] text-[var(--pw-ink-muted)] tabular-nums">
                               {doc.fileSize} • {doc.uploadDate}
                             </span>
                           </div>
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-3 font-semibold text-[var(--ds-text)] whitespace-nowrap">
+                      <td className="py-3.5 px-3 font-medium text-[var(--pw-ink)] whitespace-nowrap">
                         {doc.studentName}
                       </td>
 
                       <td className="py-3.5 px-3 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-[4px] bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] text-xs font-medium border border-[var(--ds-border)]">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[var(--pw-surface-subtle)] text-[var(--pw-ink-secondary)] text-[12px] font-medium border border-[var(--pw-border)]">
                           {doc.category}
                         </span>
                       </td>
 
                       <td className="py-3.5 px-3 whitespace-nowrap">
                         {doc.storageMode === "requested" ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[var(--ds-warning-subtle)] text-[var(--ds-warning)] border border-[var(--ds-border)] text-[11px]">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--pw-warning-soft)] text-[var(--pw-warning)] border border-[var(--pw-border)] text-[11px] font-medium">
                             Pending Upload
                           </span>
                         ) : localReadable ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)] text-[11px]">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--pw-success-soft)] text-[var(--pw-success)] border border-[var(--pw-border)] text-[11px] font-medium">
                             <HardDrive className="h-3 w-3" /> Ready Locally
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] border border-[var(--ds-border)] text-[11px]">
-                            <Lock className="h-3 w-3 text-[var(--ds-warning)]" />
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--pw-surface-subtle)] text-[var(--pw-ink-secondary)] border border-[var(--pw-border)] text-[11px] font-medium">
+                            <Lock className="h-3 w-3 text-[var(--pw-warning)]" />
                             {doc.vaultLabel || "Laptop Only"}
                           </span>
                         )}
                       </td>
 
-                      <td className="py-3.5 px-3 whitespace-nowrap text-[var(--ds-text-secondary)] tabular-nums">
+                      <td className="py-3.5 px-3 whitespace-nowrap text-[12px] text-[var(--pw-ink-secondary)]">
                         {doc.expiryDate ? formatIstDate(doc.expiryDate) : "—"}
                       </td>
 
                       <td className="py-3.5 px-3 whitespace-nowrap">
-                        <StatusBadge status={doc.status} />
+                        <PwStatusBadge status={doc.status} />
                       </td>
 
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
                           {doc.storageMode === "requested" && vaultStatus !== "unsupported" ? (
-                            <Button
+                            <PwButton
                               size="sm"
+                              variant="secondary"
                               onClick={() => openUploadModal("upload", doc)}
-                              className="h-7 text-xs bg-[var(--ds-accent-subtle)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-accent)] rounded-[4px] px-2.5"
                             >
-                              <Upload className="h-3 w-3 mr-1" /> Attach File
-                            </Button>
+                              <Upload className="h-3.5 w-3.5" /> Attach File
+                            </PwButton>
                           ) : (
-                            <Button
+                            <PwButton
                               size="sm"
                               variant="ghost"
                               onClick={() => handleOpenPreview(doc)}
-                              className="h-7 text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-white/5 rounded-[4px] px-2"
                               title={localReadable ? "Preview local file" : "View document details"}
                             >
-                              <Eye className="h-3.5 w-3.5 mr-1" />
+                              <Eye className="h-3.5 w-3.5" />
                               {localReadable ? "Open" : "Info"}
-                            </Button>
+                            </PwButton>
                           )}
 
                           {localReadable && (
-                            <Button
-                              size="sm"
+                            <PwButton
+                              size="icon"
                               variant="ghost"
                               onClick={() => handleDownloadLocal(doc)}
-                              className="h-7 w-7 p-0 text-[var(--ds-accent)] hover:bg-[var(--ds-accent-subtle)] rounded-[4px]"
                               title="Save / Download from Local Vault"
+                              aria-label={`Download ${doc.fileName}`}
                             >
-                              <Download className="h-3.5 w-3.5" />
-                            </Button>
+                              <Download className="h-4 w-4" />
+                            </PwButton>
                           )}
 
                           {doc.status !== "Approved" && doc.storageMode === "local_vault" && (
-                            <Button
+                            <PwButton
                               size="sm"
+                              variant="primary"
                               onClick={() => handleVerify(doc, "Approved")}
-                              className="h-7 text-xs bg-emerald-500 hover:bg-emerald-600 text-white rounded-[4px] px-2.5"
                             >
                               Approve
-                            </Button>
+                            </PwButton>
                           )}
                           {doc.status !== "Rejected" && doc.storageMode === "local_vault" && (
-                            <Button
+                            <PwButton
                               size="sm"
                               variant="ghost"
                               onClick={() => handleVerify(doc, "Rejected")}
-                              className="h-7 text-xs text-[var(--ds-danger)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] rounded-[4px] px-2"
+                              className="text-[var(--pw-danger)]"
                             >
                               Reject
-                            </Button>
+                            </PwButton>
                           )}
-                          <Button
-                            size="sm"
+                          <PwButton
+                            size="icon"
                             variant="ghost"
                             onClick={() => handleDeleteDocument(doc)}
-                            className="h-7 w-7 p-0 text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] rounded-[4px] transition-colors"
                             title="Delete Document"
+                            aria-label={`Delete ${doc.fileName}`}
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                            <Trash2 className="h-4 w-4 text-[var(--pw-danger)]" />
+                          </PwButton>
                         </div>
                       </td>
                     </tr>
                   )
-                })
-              )}
-            </tbody>
-          </table>
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <ListPagination
+            page={page}
+            pageSize={DOC_PAGE_SIZE}
+            totalItems={filteredDocs.length}
+            onPageChange={setPage}
+          />
         </div>
+      )}
 
-        <ListPagination
-          page={page}
-          pageSize={DOC_PAGE_SIZE}
-          totalItems={filteredDocs.length}
-          onPageChange={setPage}
-        />
-      </div>
-
-      <Modal
+      {/* Upload / Request Modal */}
+      <PwModal
         open={showUploadModal}
         onOpenChange={(open) => {
+          if (!open && docDirty && !window.confirm("You have unsaved changes. Discard them?")) {
+            return
+          }
           setShowUploadModal(open)
           if (!open) {
             setDocErrors({})
@@ -862,81 +879,59 @@ export function DocumentsClientView({
             ? "The file writes directly to your laptop folder. Metadata syncs to Supabase."
             : "Creates a checklist item synced across devices until the file is saved locally."
         }
-        dirty={docDirty}
-        className="sm:max-w-[500px]"
+        size="md"
       >
-        <form
-          noValidate
-          onSubmit={(e) => {
-            const nextErrors: Record<string, string> = {}
-            if (!selectedStudentId) nextErrors.student = "Please select a student."
-            if (modalMode === "upload" && !selectedFile) nextErrors.file = "Please choose a file."
-            if (Object.keys(nextErrors).length > 0) {
-              e.preventDefault()
-              setDocErrors(nextErrors)
-              return
-            }
-            setDocErrors({})
-            setDocDirty(false)
-            handleModalSubmit(e)
-          }}
-          className="space-y-4"
-        >
-          <div className="space-y-1.5">
-            <Label htmlFor="doc-student">Student *</Label>
-            <NativeSelect
-              id="doc-student"
-              value={selectedStudentId}
-              onChange={(e) => {
-                setSelectedStudentId(e.target.value)
-                setDocDirty(true)
-                setDocErrors((prev) => {
-                  const next = { ...prev }
-                  delete next.student
-                  return next
-                })
-              }}
-            >
-              {students.length === 0 ? (
-                <option value="">No enrolled students yet</option>
-              ) : (
-                students.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.destination})
-                  </option>
-                ))
-              )}
-            </NativeSelect>
-            {docErrors.student && (
-              <p role="alert" className="text-[12px] text-[var(--ds-danger)]">
-                {docErrors.student}
-              </p>
+        <form noValidate onSubmit={handleModalSubmit} className="space-y-4">
+          <PwSelect
+            label="Student *"
+            value={selectedStudentId}
+            error={docErrors.student}
+            onChange={(e) => {
+              setSelectedStudentId(e.target.value)
+              setDocDirty(true)
+              setDocErrors((prev) => {
+                const next = { ...prev }
+                delete next.student
+                return next
+              })
+            }}
+          >
+            {students.length === 0 ? (
+              <option value="">No enrolled students yet</option>
+            ) : (
+              students.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.destination})
+                </option>
+              ))
             )}
-          </div>
+          </PwSelect>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="doc-cat">Category</Label>
-              <NativeSelect
-                id="doc-cat"
-                value={docCategory}
-                onChange={(e) => {
-                  setDocCategory(e.target.value as StudentDocument["category"])
-                  setDocDirty(true)
-                }}
-              >
-                <option value="Passport">Passport</option>
-                <option value="Academic transcripts">Academic transcripts</option>
-                <option value="English test">English test</option>
-                <option value="Financial documents">Financial documents</option>
-                <option value="SOP">SOP / LOR</option>
-                <option value="Visa documents">Visa documents</option>
-                <option value="Other">Other</option>
-              </NativeSelect>
-            </div>
+            <PwSelect
+              label="Category"
+              value={docCategory}
+              onChange={(e) => {
+                setDocCategory(e.target.value as StudentDocument["category"])
+                setDocDirty(true)
+              }}
+            >
+              <option value="Passport">Passport</option>
+              <option value="Academic transcripts">Academic transcripts</option>
+              <option value="English test">English test</option>
+              <option value="Financial documents">Financial documents</option>
+              <option value="SOP">SOP / LOR</option>
+              <option value="Visa documents">Visa documents</option>
+              <option value="Other">Other</option>
+            </PwSelect>
 
             <div className="space-y-1.5">
-              <Label htmlFor="doc-expiry">Expiry date (Optional)</Label>
+              <label
+                htmlFor="doc-expiry"
+                className="block text-[13px] font-medium text-[var(--pw-ink)]"
+              >
+                Expiry date (Optional)
+              </label>
               <DatePicker
                 id="doc-expiry"
                 value={expiryDate}
@@ -948,25 +943,22 @@ export function DocumentsClientView({
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="doc-title">Document title / label</Label>
-            <Input
-              id="doc-title"
-              placeholder="e.g. HDFC Sponsor Bank Statement 6 Months"
-              value={docTitle}
-              onChange={(e) => {
-                setDocTitle(e.target.value)
-                setDocDirty(true)
-              }}
-            />
-          </div>
+          <PwInput
+            label="Document title / label"
+            placeholder="e.g. HDFC Sponsor Bank Statement 6 Months"
+            value={docTitle}
+            onChange={(e) => {
+              setDocTitle(e.target.value)
+              setDocDirty(true)
+            }}
+          />
 
           {modalMode === "upload" && (
-            <div className="space-y-1.5">
-              <Label htmlFor="doc-file">File (Saved locally on laptop) *</Label>
-              <Input
-                id="doc-file"
+            <div className="space-y-1">
+              <PwInput
+                label="File (Saved locally on laptop) *"
                 type="file"
+                error={docErrors.file}
                 onChange={(e) => {
                   setSelectedFile(e.target.files?.[0] || null)
                   setDocDirty(true)
@@ -976,39 +968,30 @@ export function DocumentsClientView({
                     return next
                   })
                 }}
-                className="h-10 pt-2 file:mr-3 file:rounded-[4px] file:border-0 file:bg-[var(--ds-accent-subtle)] file:px-2.5 file:py-1 file:text-[12px] file:font-medium file:text-[var(--ds-accent)]"
               />
               {selectedFile && (
-                <p className="text-[12px] text-[var(--ds-success)] tabular-nums">
+                <p className="text-[12px] text-[var(--pw-success)] tabular-nums">
                   Selected: {selectedFile.name} ({(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)
-                </p>
-              )}
-              {docErrors.file && (
-                <p role="alert" className="text-[12px] text-[var(--ds-danger)]">
-                  {docErrors.file}
                 </p>
               )}
             </div>
           )}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="doc-notes">Notes</Label>
-            <Textarea
-              id="doc-notes"
-              rows={3}
-              placeholder="Optional compliance notes or instructions"
-              value={notes}
-              onChange={(e) => {
-                setNotes(e.target.value)
-                setDocDirty(true)
-              }}
-            />
-          </div>
+          <PwTextarea
+            label="Notes"
+            rows={3}
+            placeholder="Optional compliance notes or instructions"
+            value={notes}
+            onChange={(e) => {
+              setNotes(e.target.value)
+              setDocDirty(true)
+            }}
+          />
 
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-            <Button
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t border-[var(--pw-border)]">
+            <PwButton
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => {
                 if (docDirty && !window.confirm("You have unsaved changes. Discard them?")) return
                 setDocDirty(false)
@@ -1016,19 +999,18 @@ export function DocumentsClientView({
               }}
             >
               Cancel
-            </Button>
-            <Button type="submit" disabled={submitting}>
+            </PwButton>
+            <PwButton type="submit" variant="primary" loading={submitting}>
               {submitting
                 ? "Saving..."
                 : modalMode === "upload"
                 ? "Save Locally & Sync"
                 : "Create Request"}
-            </Button>
+            </PwButton>
           </div>
         </form>
-      </Modal>
+      </PwModal>
 
-      {/* Preview / Local-Only Metadata Modal */}
       <DocumentPreviewDialog
         doc={previewDoc}
         previewFile={previewFile}

@@ -1,37 +1,50 @@
 "use client"
 
 import * as React from "react"
-import { NativeSelect } from "@/components/ui/select"
 import {
-  CheckSquare,
-  Search,
-  Plus,
-  Clock,
-  CheckCircle2,
   AlertTriangle,
-  Trash2,
+  Calendar,
+  CheckCircle2,
+  CheckSquare,
+  Clock,
   Download,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { PriorityBadge } from "@/components/ui/status-badge"
-import { EmptyState } from "@/components/ui/empty-state"
+import type { CRMTask } from "@/lib/crm-types"
+import { createClient } from "@/lib/supabase/client"
+import { DatePicker } from "@/components/ui/date-picker"
+import { TimePicker } from "@/components/ui/time-picker"
 import {
-  ClearFiltersButton,
   ListPagination,
   SortableHead,
   SortState,
   toggleSort,
 } from "@/components/ui/data-table-controls"
-import type { CRMTask } from "@/lib/crm-types"
-import { createClient } from "@/lib/supabase/client"
-import { toast } from "sonner"
-import { Modal } from "@/components/ui/modal"
-import { DatePicker } from "@/components/ui/date-picker"
-import { TimePicker } from "@/components/ui/time-picker"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/input"
-import { combineIstDateTimeToIso, formatIstDate, formatIstTime, toIstDateKey } from "@/lib/date-time"
+import {
+  combineIstDateTimeToIso,
+  formatIstDate,
+  formatIstTime,
+  toIstDateKey,
+  toIstTime24,
+} from "@/lib/date-time"
+import {
+  PwButton,
+  PwEmptyState,
+  PwErrorState,
+  PwInput,
+  PwModal,
+  PwSelect,
+  PwStatCard,
+  PwStatCardSkeleton,
+  PwStatusBadge,
+  PwTableSkeleton,
+  PwTabs,
+  PwTextarea,
+  pwToast,
+} from "@/components/design-system"
 
 const TASK_CATEGORIES = [
   "Call follow-up",
@@ -77,25 +90,37 @@ const CATEGORY_DB_TO_UI: Record<string, string> = {
   custom: "Custom task",
 }
 
+interface TaskRow extends CRMTask {
+  assignedToId?: string
+  linkedPersonValue?: string
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function mapDbTask(row: any): CRMTask {
+function mapDbTask(row: any): TaskRow {
   const due = row.due_date ? new Date(row.due_date) : new Date()
   const isOverdue = row.status !== "completed" && due.getTime() < Date.now()
   const studentName = row.students
     ? `${row.students.first_name || ""} ${row.students.last_name || ""}`.trim()
     : ""
   const entityName = studentName || row.leads?.full_name || "General"
+  const linkedPersonValue = row.student_id
+    ? `student:${row.student_id}`
+    : row.lead_id
+    ? `lead:${row.lead_id}`
+    : ""
 
   return {
     id: row.id,
     title: row.title,
     description: row.description || "",
     assignedStaff: row.profiles?.full_name || "Owner",
+    assignedToId: row.assigned_to || undefined,
     entityType: row.student_id ? "Student" : "Lead",
     entityId: row.student_id || row.lead_id || "",
     entityName,
+    linkedPersonValue,
     dueDate: row.due_date || new Date().toISOString(),
-    dueTime: due.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    dueTime: toIstTime24(due),
     priority:
       row.priority === "urgent"
         ? "Urgent"
@@ -130,15 +155,42 @@ interface OwnerOption {
   name: string
 }
 
-type TaskSortKey = "title" | "entityName" | "category" | "assignedStaff" | "priority" | "dueDate" | "status"
+type TimeView = "overdue" | "today" | "upcoming" | "all" | "completed"
+type TaskSortKey = "title" | "entityName" | "category" | "assignedStaff" | "priority" | "dueDate"
+
 const TASK_PRIORITY_RANK: Record<string, number> = { Urgent: 4, High: 3, Medium: 2, Low: 1 }
 const PAGE_SIZE = 15
 
+interface TaskFormState {
+  id?: string
+  title: string
+  dueDate: string
+  dueTimeVal: string
+  category: string
+  assignedToId: string
+  linkedPerson: string
+  priority: CRMTask["priority"]
+  description: string
+}
+
+const getEmptyForm = (defaultOwnerId = ""): TaskFormState => ({
+  title: "",
+  dueDate: toIstDateKey(new Date()),
+  dueTimeVal: "11:30",
+  category: "Call follow-up",
+  assignedToId: defaultOwnerId,
+  linkedPerson: "",
+  priority: "Medium",
+  description: "",
+})
+
 export function TasksClientView({ defaultCategory }: { defaultCategory?: string }) {
-  const [tasks, setTasks] = React.useState<CRMTask[]>([])
+  const [tasks, setTasks] = React.useState<TaskRow[]>([])
   const [loading, setLoading] = React.useState(true)
+  const [fetchError, setFetchError] = React.useState<string | null>(null)
+
+  const [viewTab, setViewTab] = React.useState<TimeView>(defaultCategory ? "all" : "today")
   const [search, setSearch] = React.useState("")
-  const [statusFilter, setStatusFilter] = React.useState("ALL")
   const [priorityFilter, setPriorityFilter] = React.useState("ALL")
   const [staffFilter, setStaffFilter] = React.useState("ALL")
   const [categoryFilter, setCategoryFilter] = React.useState(defaultCategory || "ALL")
@@ -147,17 +199,18 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
     direction: "asc",
   })
   const [page, setPage] = React.useState(1)
-  const [showAddModal, setShowAddModal] = React.useState(false)
-  const [newTask, setNewTask] = React.useState<
-    Partial<CRMTask> & { assignedToId?: string; linkedPerson?: string; dueTimeVal?: string }
-  >({ dueDate: toIstDateKey(new Date()), dueTimeVal: "11:30" })
+
+  const [modalOpen, setModalOpen] = React.useState(false)
+  const [formState, setFormState] = React.useState<TaskFormState>(() => getEmptyForm())
   const [taskErrors, setTaskErrors] = React.useState<Record<string, string>>({})
   const [taskDirty, setTaskDirty] = React.useState(false)
   const [savingTask, setSavingTask] = React.useState(false)
+
   const [people, setPeople] = React.useState<PersonOption[]>([])
   const [owners, setOwners] = React.useState<OwnerOption[]>([])
 
   const fetchTasks = React.useCallback(async () => {
+    setFetchError(null)
     try {
       const supabase = createClient()
       const { data, error } = await supabase
@@ -165,12 +218,14 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
         .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
         .order("due_date", { ascending: true })
       if (error) {
-        toast.error("Failed to load tasks: " + error.message)
+        setFetchError(error.message)
         return
       }
       if (data) {
         setTasks(data.map(mapDbTask))
       }
+    } catch (err) {
+      setFetchError(err instanceof Error ? err.message : "Failed to load tasks")
     } finally {
       setLoading(false)
     }
@@ -179,9 +234,16 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
   const fetchLinkOptions = React.useCallback(async () => {
     const supabase = createClient()
     const [studentsRes, leadsRes, profilesRes] = await Promise.all([
-      supabase.from("students").select("id, first_name, last_name").order("created_at", { ascending: false }),
+      supabase
+        .from("students")
+        .select("id, first_name, last_name")
+        .order("created_at", { ascending: false }),
       supabase.from("leads").select("id, full_name").order("created_at", { ascending: false }),
-      supabase.from("profiles").select("id, full_name, role").in("role", ["Super Admin", "Admin"]).order("full_name", { ascending: true }),
+      supabase
+        .from("profiles")
+        .select("id, full_name, role")
+        .in("role", ["Super Admin", "Admin"])
+        .order("full_name", { ascending: true }),
     ])
 
     const opts: PersonOption[] = []
@@ -219,18 +281,38 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
 
   React.useEffect(() => {
     setPage(1)
-  }, [search, statusFilter, priorityFilter, staffFilter, categoryFilter, sort])
+  }, [viewTab, search, priorityFilter, staffFilter, categoryFilter, sort])
+
+  const todayKey = toIstDateKey(new Date())
+  const nowMs = Date.now()
+
+  const counts = React.useMemo(() => {
+    let overdue = 0
+    let today = 0
+    let upcoming = 0
+    let completed = 0
+    for (const t of tasks) {
+      if (t.status === "Completed") {
+        completed += 1
+        continue
+      }
+      const dueMs = new Date(t.dueDate).getTime()
+      const dKey = toIstDateKey(t.dueDate)
+      if (dueMs < nowMs) overdue += 1
+      if (dKey === todayKey) today += 1
+      if (dKey > todayKey) upcoming += 1
+    }
+    return { overdue, today, upcoming, completed, all: tasks.length }
+  }, [tasks, todayKey, nowMs])
 
   const hasActiveFilters =
     search !== "" ||
-    statusFilter !== "ALL" ||
     priorityFilter !== "ALL" ||
     staffFilter !== "ALL" ||
     categoryFilter !== "ALL"
 
   const clearFilters = () => {
     setSearch("")
-    setStatusFilter("ALL")
     setPriorityFilter("ALL")
     setStaffFilter("ALL")
     setCategoryFilter("ALL")
@@ -239,12 +321,17 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
   const filteredTasks = React.useMemo(() => {
     const q = search.toLowerCase().trim()
     const list = tasks.filter((t) => {
-      const matchSearch =
-        !q ||
-        t.title.toLowerCase().includes(q) ||
-        t.entityName.toLowerCase().includes(q)
+      const isCompleted = t.status === "Completed"
+      const dueMs = new Date(t.dueDate).getTime()
+      const dKey = toIstDateKey(t.dueDate)
 
-      const matchStatus = statusFilter === "ALL" || t.status === statusFilter
+      if (viewTab === "overdue" && (isCompleted || dueMs >= nowMs)) return false
+      if (viewTab === "today" && (isCompleted || dKey !== todayKey)) return false
+      if (viewTab === "upcoming" && (isCompleted || dKey <= todayKey)) return false
+      if (viewTab === "completed" && !isCompleted) return false
+
+      const matchSearch =
+        !q || t.title.toLowerCase().includes(q) || t.entityName.toLowerCase().includes(q)
       const matchPriority = priorityFilter === "ALL" || t.priority === priorityFilter
       const matchStaff = staffFilter === "ALL" || t.assignedStaff === staffFilter
       const matchCategory =
@@ -253,7 +340,7 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
           ? FOLLOWUP_CATEGORIES.has(t.category)
           : t.category === categoryFilter)
 
-      return matchSearch && matchStatus && matchPriority && matchStaff && matchCategory
+      return matchSearch && matchPriority && matchStaff && matchCategory
     })
 
     const mult = sort.direction === "asc" ? 1 : -1
@@ -269,89 +356,106 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
           return a.assignedStaff.localeCompare(b.assignedStaff) * mult
         case "priority":
           return ((TASK_PRIORITY_RANK[a.priority] || 0) - (TASK_PRIORITY_RANK[b.priority] || 0)) * mult
-        case "status":
-          return a.status.localeCompare(b.status) * mult
         case "dueDate":
         default:
           return (new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()) * mult
       }
     })
-  }, [tasks, search, statusFilter, priorityFilter, staffFilter, categoryFilter, sort])
+  }, [tasks, viewTab, search, priorityFilter, staffFilter, categoryFilter, sort, todayKey, nowMs])
 
   const pagedTasks = React.useMemo(() => {
     const start = (page - 1) * PAGE_SIZE
     return filteredTasks.slice(start, start + PAGE_SIZE)
   }, [filteredTasks, page])
 
-  const handleExportCSV = () => {
-    const headers = ["Title", "Target", "Category", "Assigned To", "Priority", "Due Date", "Status"]
-    const rows = filteredTasks.map((t) => [
-      `"${t.title}"`,
-      `"${t.entityName}"`,
-      `"${t.category}"`,
-      `"${t.assignedStaff}"`,
-      t.priority,
-      t.dueDate,
-      t.status,
-    ])
-    const csvContent =
-      "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n")
-    const link = document.createElement("a")
-    link.setAttribute("href", encodeURI(csvContent))
-    link.setAttribute("download", `pathway_tasks_${new Date().toISOString().slice(0, 10)}.csv`)
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    toast.success(`Exported ${filteredTasks.length} tasks`)
-  }
-
-  const overdueCount = tasks.filter((t) => t.status === "Overdue").length
-  const pendingCount = tasks.filter((t) => t.status === "Pending" || t.status === "In Progress").length
-  const completedCount = tasks.filter((t) => t.status === "Completed").length
-
   const handleToggleTask = async (taskId: string) => {
     const target = tasks.find((t) => t.id === taskId)
     if (!target) return
-    const nextStatus = target.status === "Completed" ? "Pending" : "Completed"
+    const nextCompleted = target.status !== "Completed"
+    const previousStatus = target.status
+    const nextUiStatus: CRMTask["status"] = nextCompleted
+      ? "Completed"
+      : new Date(target.dueDate).getTime() < Date.now()
+      ? "Overdue"
+      : "Pending"
+
+    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: nextUiStatus } : t)))
+
     const supabase = createClient()
     const { error } = await supabase
       .from("tasks")
-      .update({ status: nextStatus === "Completed" ? "completed" : "pending" })
+      .update({
+        status: nextCompleted ? "completed" : "pending",
+        completed_at: nextCompleted ? new Date().toISOString() : null,
+        updated_at: new Date().toISOString(),
+      })
       .eq("id", taskId)
+
     if (error) {
-      toast.error("Failed to update task")
+      setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: previousStatus } : t)))
+      pwToast.error("Failed to update task", error.message)
       return
     }
-    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: nextStatus } : t)))
-    toast.success(`Task marked as ${nextStatus}`)
+    pwToast.success(nextCompleted ? "Task completed" : "Task reopened")
   }
 
   const handleDeleteTask = async (id: string, title: string) => {
-    if (!window.confirm(`Are you sure you want to delete task "${title}"?`)) {
-      return
-    }
+    if (!window.confirm(`Delete task "${title}"?`)) return
     const supabase = createClient()
     const { error } = await supabase.from("tasks").delete().eq("id", id)
     if (error) {
-      toast.error("Failed to delete task")
+      pwToast.error("Failed to delete task", error.message)
       return
     }
     setTasks((prev) => prev.filter((t) => t.id !== id))
-    toast.success(`Task "${title}" deleted`)
+    pwToast.success(`Task "${title}" deleted`)
   }
 
-  const handleAddTaskSubmit = async (e: React.FormEvent) => {
+  const openCreateModal = () => {
+    setFormState(getEmptyForm(owners[0]?.id || ""))
+    setTaskErrors({})
+    setTaskDirty(false)
+    setModalOpen(true)
+  }
+
+  const openEditModal = (t: TaskRow) => {
+    setFormState({
+      id: t.id,
+      title: t.title,
+      dueDate: toIstDateKey(t.dueDate) || toIstDateKey(new Date()),
+      dueTimeVal: toIstTime24(t.dueDate) || "11:30",
+      category: t.category,
+      assignedToId: t.assignedToId || owners[0]?.id || "",
+      linkedPerson: t.linkedPersonValue || "",
+      priority: t.priority,
+      description: t.description || "",
+    })
+    setTaskErrors({})
+    setTaskDirty(false)
+    setModalOpen(true)
+  }
+
+  const updateField = <K extends keyof TaskFormState>(key: K, value: TaskFormState[K]) => {
+    setFormState((prev) => ({ ...prev, [key]: value }))
+    setTaskDirty(true)
+    if (taskErrors[key]) {
+      setTaskErrors((prev) => {
+        const next = { ...prev }
+        delete next[key]
+        return next
+      })
+    }
+  }
+
+  const handleSaveTask = async (e: React.FormEvent) => {
     e.preventDefault()
     const nextErrors: Record<string, string> = {}
-    if (!newTask.title?.trim()) nextErrors.title = "Task title is required."
-    if (!newTask.dueDate) nextErrors.dueDate = "Due date is required."
-    if (!newTask.dueTimeVal) nextErrors.dueTime = "Due time is required."
+    if (!formState.title.trim()) nextErrors.title = "Task title is required."
+    if (!formState.dueDate) nextErrors.dueDate = "Due date is required."
+    if (!formState.dueTimeVal) nextErrors.dueTimeVal = "Due time is required."
 
-    const dueIso = combineIstDateTimeToIso(
-      newTask.dueDate || toIstDateKey(new Date()),
-      newTask.dueTimeVal || "11:30"
-    )
-    if (newTask.dueDate && newTask.dueTimeVal && !dueIso) {
+    const dueIso = combineIstDateTimeToIso(formState.dueDate, formState.dueTimeVal)
+    if (formState.dueDate && formState.dueTimeVal && !dueIso) {
       nextErrors.dueDate = "Invalid date or time selected."
     }
 
@@ -362,541 +466,594 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
 
     setTaskErrors({})
     setSavingTask(true)
-    const selectedPerson = people.find((p) => p.value === newTask.linkedPerson)
-    const assignedToId = newTask.assignedToId || owners[0]?.id || null
-    const categoryDb = CATEGORY_UI_TO_DB[String(newTask.category || "Call follow-up")] || "follow_up"
-    const priorityDb = String(newTask.priority || "Medium").toLowerCase()
+    const selectedPerson = people.find((p) => p.value === formState.linkedPerson)
+    const assignedToId = formState.assignedToId || owners[0]?.id || null
+    const categoryDb = CATEGORY_UI_TO_DB[formState.category] || "follow_up"
+    const priorityDb = String(formState.priority || "Medium").toLowerCase()
 
     const payload: Record<string, unknown> = {
-      title: newTask.title!.trim(),
-      description: newTask.description?.trim() || (selectedPerson ? `Related to ${selectedPerson.name}` : ""),
+      title: formState.title.trim(),
+      description:
+        formState.description.trim() ||
+        (selectedPerson ? `Related to ${selectedPerson.name}` : ""),
       category: categoryDb,
       priority: priorityDb,
       due_date: dueIso,
-      status: "pending",
+      assigned_to: assignedToId,
+      student_id: selectedPerson?.kind === "student" ? selectedPerson.id : null,
+      lead_id: selectedPerson?.kind === "lead" ? selectedPerson.id : null,
+      updated_at: new Date().toISOString(),
     }
-
-    if (assignedToId) payload.assigned_to = assignedToId
-    if (selectedPerson?.kind === "student") payload.student_id = selectedPerson.id
-    if (selectedPerson?.kind === "lead") payload.lead_id = selectedPerson.id
 
     try {
       const supabase = createClient()
-      const { data, error } = await supabase
-        .from("tasks")
-        .insert([payload])
-        .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
-        .single()
+      if (formState.id) {
+        const { data, error } = await supabase
+          .from("tasks")
+          .update(payload)
+          .eq("id", formState.id)
+          .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
+          .single()
 
-      if (error || !data) {
-        toast.error(error?.message || "Failed to create task")
-        return
+        if (error || !data) {
+          pwToast.error("Failed to update task", error?.message)
+          return
+        }
+        setTasks((prev) => prev.map((t) => (t.id === formState.id ? mapDbTask(data) : t)))
+        pwToast.success("Task updated")
+      } else {
+        const { data, error } = await supabase
+          .from("tasks")
+          .insert([{ ...payload, status: "pending" }])
+          .select("*, profiles(full_name), students(first_name, last_name), leads(full_name)")
+          .single()
+
+        if (error || !data) {
+          pwToast.error("Failed to create task", error?.message)
+          return
+        }
+        setTasks((prev) => [mapDbTask(data), ...prev])
+        pwToast.success("Task scheduled")
       }
-      setTasks((prev) => [mapDbTask(data), ...prev])
       setTaskDirty(false)
-      setShowAddModal(false)
-      setNewTask({ dueDate: toIstDateKey(new Date()), dueTimeVal: "11:30" })
-      toast.success("Task scheduled in Supabase")
+      setModalOpen(false)
     } finally {
       setSavingTask(false)
     }
   }
+
+  const handleExportCSV = () => {
+    const headers = ["Title", "Target", "Category", "Assigned To", "Priority", "Due Date (IST)", "Status"]
+    const rows = filteredTasks.map((t) => [
+      `"${t.title}"`,
+      `"${t.entityName}"`,
+      `"${t.category}"`,
+      `"${t.assignedStaff}"`,
+      t.priority,
+      `${formatIstDate(t.dueDate)} ${formatIstTime(t.dueDate)}`,
+      t.status,
+    ])
+    const csvContent =
+      "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n")
+    const link = document.createElement("a")
+    link.setAttribute("href", encodeURI(csvContent))
+    link.setAttribute("download", `pathway_tasks_${new Date().toISOString().slice(0, 10)}.csv`)
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    pwToast.success(`Exported ${filteredTasks.length} tasks`)
+  }
+
+  const tabItems: { value: TimeView; label: string; count: number }[] = [
+    { value: "overdue", label: "Overdue", count: counts.overdue },
+    { value: "today", label: "Today", count: counts.today },
+    { value: "upcoming", label: "Upcoming", count: counts.upcoming },
+    { value: "all", label: "All", count: counts.all },
+    { value: "completed", label: "Completed", count: counts.completed },
+  ]
 
   return (
     <div className="flex flex-col gap-6 max-w-7xl mx-auto pb-16 min-w-0">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--ds-text)]">
-              {defaultCategory ? "Client Follow-ups & Reminders" : "CRM Tasks & Action Items"}
-            </h1>
-            <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] text-xs font-bold border border-[var(--ds-accent)]">
-              {tasks.length} Active Tasks
-            </span>
-          </div>
-          <p className="text-xs md:text-sm text-[var(--ds-text-secondary)] mt-1">
-            Follow-up reminders, document requests, application deadlines, and counsellor to-dos.
+          <h1 className="text-[28px] font-bold tracking-tight text-[var(--pw-ink)]">
+            {defaultCategory ? "Follow-ups & Reminders" : "Tasks & Follow-ups"}
+          </h1>
+          <p className="text-[14px] text-[var(--pw-ink-secondary)] mt-0.5">
+            Track overdue items, today&apos;s outreach, and upcoming counselling deadlines.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button type="button" variant="secondary" size="sm" onClick={handleExportCSV}>
-            <Download className="h-4 w-4 mr-1.5" /> Export CSV
-          </Button>
-          <Button type="button" size="sm" onClick={() => setShowAddModal(true)}>
-            <Plus className="h-4 w-4 mr-1.5" /> Create Task
-          </Button>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <PwButton type="button" variant="secondary" size="sm" onClick={handleExportCSV}>
+            <Download className="h-4 w-4" /> Export CSV
+          </PwButton>
+          <PwButton type="button" variant="primary" size="sm" onClick={openCreateModal}>
+            <Plus className="h-4 w-4" /> New Task
+          </PwButton>
         </div>
       </div>
 
-      {/* Metric Summary Ribbon */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-        <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4">
-          <p className="text-[11px] text-[var(--ds-text-secondary)] font-semibold">Total Assigned</p>
-          <p className="text-2xl font-bold text-[var(--ds-text)] mt-1">{tasks.length}</p>
-          <p className="text-[11px] text-[var(--ds-text-secondary)] mt-1">Across team</p>
+      {/* Stat Cards */}
+      {loading ? (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <PwStatCardSkeleton />
+          <PwStatCardSkeleton />
+          <PwStatCardSkeleton />
+          <PwStatCardSkeleton />
         </div>
-
-        <div className={`rounded-[8px] border p-4 ${
-          overdueCount > 0
-            ? "border-[var(--ds-danger)]/40 bg-[var(--ds-danger-subtle)]"
-            : "border-[var(--ds-border)] bg-[var(--ds-surface)]"
-        }`}>
-          <p className="text-[11px] text-[var(--ds-danger)] font-semibold">Overdue</p>
-          <p className="text-2xl font-bold text-[var(--ds-danger)] mt-1">{overdueCount}</p>
-          <p className="text-[11px] text-[var(--ds-danger)] mt-1">Requires urgent action</p>
-        </div>
-
-        <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4">
-          <p className="text-[11px] text-[var(--ds-text-secondary)] font-semibold">Pending &amp; In-Flight</p>
-          <p className="text-2xl font-bold text-[var(--ds-accent)] mt-1">{pendingCount}</p>
-          <p className="text-[11px] text-[var(--ds-text-secondary)] mt-1">In progress</p>
-        </div>
-
-        <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4">
-          <p className="text-[11px] text-[var(--ds-text-secondary)] font-semibold">Resolved / Done</p>
-          <p className="text-2xl font-bold text-[var(--ds-success)] mt-1">{completedCount}</p>
-          <p className="text-[11px] text-[var(--ds-text-secondary)] mt-1">Completed tasks</p>
-        </div>
-      </div>
-
-      {/* Overdue Alert Banner (if any) */}
-      {overdueCount > 0 && (
-        <div className="p-4 rounded-[8px] bg-[var(--ds-danger-subtle)] border border-[var(--ds-danger)]/40 flex items-center justify-between gap-4 animate-in fade-in-50">
-          <div className="flex items-center gap-3 text-[var(--ds-danger)]">
-            <AlertTriangle className="h-5 w-5 shrink-0" />
-            <div>
-              <p className="text-xs md:text-sm font-bold text-[var(--ds-danger)]">
-                {overdueCount} Overdue Follow-up Task{overdueCount > 1 ? "s" : ""} Require Immediate Attention
-              </p>
-              <p className="text-[11px] text-[var(--ds-danger)] mt-0.5">
-                Delaying follow-ups reduces student conversion probability. Prioritize overdue outreach first.
-              </p>
-            </div>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setStatusFilter("Overdue")}
-            className="text-xs border-[var(--ds-danger)]/40 text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] rounded-[8px] shrink-0 h-8"
-          >
-            Show Overdue Only
-          </Button>
+      ) : (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <PwStatCard
+            title="Overdue"
+            value={counts.overdue}
+            subtitle={counts.overdue > 0 ? "Needs immediate outreach" : "All caught up"}
+            icon={AlertTriangle}
+            variant={counts.overdue > 0 ? "orange" : "default"}
+          />
+          <PwStatCard
+            title="Due Today"
+            value={counts.today}
+            subtitle="India time (IST)"
+            icon={Clock}
+          />
+          <PwStatCard
+            title="Upcoming"
+            value={counts.upcoming}
+            subtitle="Scheduled ahead"
+            icon={Calendar}
+          />
+          <PwStatCard
+            title="Completed"
+            value={counts.completed}
+            subtitle="Resolved tasks"
+            icon={CheckCircle2}
+          />
         </div>
       )}
 
-      {/* Filter and Search Bar */}
-      <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-4">
-        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-          <div className="relative flex-1 w-full sm:min-w-[240px]">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ds-text-secondary)]" />
-            <input
-              placeholder="Search tasks by title, lead name or student..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 h-9 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)] text-xs text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] outline-none focus:border-[var(--ds-accent)]"
+      {/* Time View Tabs + Filters */}
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="overflow-x-auto pb-1">
+            <PwTabs
+              ariaLabel="Task views"
+              items={tabItems}
+              value={viewTab}
+              onValueChange={(v) => setViewTab(v)}
             />
           </div>
-
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
-            <NativeSelect
-              aria-label="Filter tasks by status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-9 sm:w-auto"
+          {counts.overdue > 0 && viewTab !== "overdue" && (
+            <PwButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setViewTab("overdue")}
             >
-              <option value="ALL">All Statuses</option>
-              <option value="Pending">Pending</option>
-              <option value="In Progress">In Progress</option>
-              <option value="Completed">Completed</option>
-              <option value="Overdue">Overdue</option>
-            </NativeSelect>
+              <AlertTriangle className="h-3.5 w-3.5 text-[var(--pw-danger)]" />
+              Review {counts.overdue} overdue
+            </PwButton>
+          )}
+        </div>
 
-            <NativeSelect
-              aria-label="Filter tasks by priority"
-              value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value)}
-              className="h-9 sm:w-auto"
-            >
-              <option value="ALL">All Priorities</option>
-              <option value="Urgent">Urgent</option>
-              <option value="High">High</option>
-              <option value="Medium">Medium</option>
-              <option value="Low">Low</option>
-            </NativeSelect>
+        <div className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] p-4">
+          <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+            <div className="flex-1 min-w-0">
+              <PwInput
+                aria-label="Search tasks"
+                placeholder="Search tasks by title, lead, or student..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                leftIcon={<Search className="h-4 w-4" />}
+              />
+            </div>
 
-            <NativeSelect
-              aria-label="Filter tasks by category"
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="h-9 sm:w-auto"
-            >
-              <option value="ALL">All Categories</option>
-              <option value="ALL_FOLLOWUPS">All Follow-ups</option>
-              {TASK_CATEGORIES.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </NativeSelect>
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+              <div className="w-full sm:w-36">
+                <PwSelect
+                  aria-label="Filter by priority"
+                  value={priorityFilter}
+                  onChange={(e) => setPriorityFilter(e.target.value)}
+                >
+                  <option value="ALL">All Priorities</option>
+                  <option value="Urgent">Urgent</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
+                </PwSelect>
+              </div>
 
-            <NativeSelect
-              aria-label="Filter tasks by assignee"
-              value={staffFilter}
-              onChange={(e) => setStaffFilter(e.target.value)}
-              className="h-9 sm:w-auto"
-            >
-              <option value="ALL">All Owners</option>
-              {owners.map((o) => (
-                <option key={o.id} value={o.name}>{o.name}</option>
-              ))}
-            </NativeSelect>
+              <div className="w-full sm:w-44">
+                <PwSelect
+                  aria-label="Filter by category"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                >
+                  <option value="ALL">All Categories</option>
+                  <option value="ALL_FOLLOWUPS">All Follow-ups</option>
+                  {TASK_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </PwSelect>
+              </div>
 
-            <ClearFiltersButton visible={hasActiveFilters} onClear={clearFilters} />
+              <div className="w-full sm:w-36">
+                <PwSelect
+                  aria-label="Filter by assignee"
+                  value={staffFilter}
+                  onChange={(e) => setStaffFilter(e.target.value)}
+                >
+                  <option value="ALL">All Owners</option>
+                  {owners.map((o) => (
+                    <option key={o.id} value={o.name}>
+                      {o.name}
+                    </option>
+                  ))}
+                </PwSelect>
+              </div>
+
+              {hasActiveFilters && (
+                <PwButton type="button" variant="ghost" size="sm" onClick={clearFilters}>
+                  Clear filters
+                </PwButton>
+              )}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Tasks Table */}
-      <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] overflow-hidden">
-        <div className="overflow-x-auto custom-scrollbar">
-          <table className="w-full text-left border-collapse text-[14px] tabular-nums">
-            <thead>
-              <tr className="border-b border-[var(--ds-border)] bg-[var(--ds-bg)]">
-                <th className="py-3 px-4 w-10 text-[12px] font-semibold text-[var(--ds-text-secondary)]">Done</th>
-                <SortableHead
-                  label="Task"
-                  active={sort.key === "title"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "title"))}
-                />
-                <SortableHead
-                  label="Student / Lead"
-                  active={sort.key === "entityName"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "entityName"))}
-                />
-                <SortableHead
-                  label="Category"
-                  active={sort.key === "category"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "category"))}
-                />
-                <SortableHead
-                  label="Assignee"
-                  active={sort.key === "assignedStaff"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "assignedStaff"))}
-                />
-                <SortableHead
-                  label="Priority"
-                  active={sort.key === "priority"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "priority"))}
-                />
-                <SortableHead
-                  label="Due"
-                  active={sort.key === "dueDate"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "dueDate"))}
-                />
-                <th className="py-3 px-4 text-right text-[12px] font-semibold text-[var(--ds-text-secondary)]">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--ds-border)]">
-              {loading ? (
-                <tr>
-                  <td colSpan={8} className="py-12 text-center text-[var(--ds-text-secondary)]">
-                    Loading tasks...
-                  </td>
+      {/* Main Content */}
+      {loading ? (
+        <PwTableSkeleton rows={7} columns={6} />
+      ) : fetchError ? (
+        <PwErrorState
+          title="Could not load tasks"
+          message={fetchError}
+          onRetry={fetchTasks}
+        />
+      ) : tasks.length === 0 ? (
+        <PwEmptyState
+          icon={CheckSquare}
+          title="No tasks yet"
+          description="Create your first follow-up reminder or task."
+          actionLabel="New Task"
+          onAction={openCreateModal}
+        />
+      ) : filteredTasks.length === 0 ? (
+        <PwEmptyState
+          icon={Search}
+          title={`No tasks in ${viewTab === "all" ? "your filter results" : `${viewTab} view`}`}
+          description="Switch views or clear active filters to view remaining tasks."
+          actionLabel={hasActiveFilters ? "Clear filters" : "View All Tasks"}
+          onAction={() => {
+            clearFilters()
+            setViewTab("all")
+          }}
+        />
+      ) : (
+        <div className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-[14px] tabular-nums">
+              <thead>
+                <tr className="border-b border-[var(--pw-border)] bg-[var(--pw-surface-subtle)]">
+                  <th className="py-3 px-4 w-12 text-[12px] font-semibold text-[var(--pw-ink-muted)]">
+                    Done
+                  </th>
+                  <SortableHead
+                    label="Task"
+                    active={sort.key === "title"}
+                    direction={sort.direction}
+                    onSort={() => setSort((s) => toggleSort(s, "title"))}
+                  />
+                  <SortableHead
+                    label="Student / Lead"
+                    active={sort.key === "entityName"}
+                    direction={sort.direction}
+                    onSort={() => setSort((s) => toggleSort(s, "entityName"))}
+                  />
+                  <SortableHead
+                    label="Category"
+                    active={sort.key === "category"}
+                    direction={sort.direction}
+                    onSort={() => setSort((s) => toggleSort(s, "category"))}
+                  />
+                  <SortableHead
+                    label="Assignee"
+                    active={sort.key === "assignedStaff"}
+                    direction={sort.direction}
+                    onSort={() => setSort((s) => toggleSort(s, "assignedStaff"))}
+                  />
+                  <SortableHead
+                    label="Priority"
+                    active={sort.key === "priority"}
+                    direction={sort.direction}
+                    onSort={() => setSort((s) => toggleSort(s, "priority"))}
+                  />
+                  <SortableHead
+                    label="Due (IST)"
+                    active={sort.key === "dueDate"}
+                    direction={sort.direction}
+                    onSort={() => setSort((s) => toggleSort(s, "dueDate"))}
+                  />
+                  <th className="py-3 px-5 text-right text-[12px] font-semibold text-[var(--pw-ink-muted)]">
+                    Actions
+                  </th>
                 </tr>
-              ) : tasks.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="p-6">
-                    <EmptyState
-                      icon={CheckSquare}
-                      title="No tasks yet"
-                      description="Create your first follow-up reminder or task."
-                      actionLabel="Create Task"
-                      onAction={() => setShowAddModal(true)}
-                      className="border-0"
-                    />
-                  </td>
-                </tr>
-              ) : filteredTasks.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="p-6">
-                    <EmptyState
-                      icon={Search}
-                      title="No tasks match your filters"
-                      description="Clear your active filters or search query to see tasks."
-                      actionLabel="Clear filters"
-                      onAction={clearFilters}
-                      className="border-0"
-                    />
-                  </td>
-                </tr>
-              ) : (
-                pagedTasks.map((t) => {
+              </thead>
+              <tbody className="divide-y divide-[var(--pw-border)]">
+                {pagedTasks.map((t) => {
                   const isCompleted = t.status === "Completed"
                   const isOverdue = t.status === "Overdue"
                   return (
-                    <tr key={t.id} className="hover:bg-[var(--ds-bg)] transition-colors">
-                      <td className="py-3 px-4">
+                    <tr
+                      key={t.id}
+                      className="hover:bg-[var(--pw-surface-subtle)] transition-colors"
+                    >
+                      <td className="py-3.5 px-4">
                         <button
                           type="button"
                           onClick={() => handleToggleTask(t.id)}
-                          aria-label={isCompleted ? `Reopen ${t.title}` : `Mark ${t.title} completed`}
-                          className={`h-5 w-5 rounded-[4px] border flex items-center justify-center transition-colors ${
+                          aria-label={
+                            isCompleted ? `Reopen ${t.title}` : `Complete ${t.title}`
+                          }
+                          className={`h-5 w-5 rounded-[6px] border flex items-center justify-center transition-colors cursor-pointer ${
                             isCompleted
-                              ? "bg-[var(--ds-success)] border-[var(--ds-success)] text-white"
-                              : "border-[var(--ds-border)] hover:border-[var(--ds-accent)] bg-[var(--ds-surface)]"
+                              ? "bg-[var(--pw-success)] border-[var(--pw-success)] text-white"
+                              : "border-[var(--pw-border-strong)] hover:border-[var(--pw-ink)] bg-[var(--pw-surface)]"
                           }`}
                         >
                           {isCompleted && <CheckCircle2 className="h-3.5 w-3.5" />}
                         </button>
                       </td>
-                      <td className="py-3 px-3 min-w-[200px]">
-                        <span className={`font-medium ${isCompleted ? "line-through text-[var(--ds-text-secondary)]" : "text-[var(--ds-text)]"}`}>
+                      <td className="py-3.5 px-3 min-w-[210px]">
+                        <p
+                          className={`font-semibold ${
+                            isCompleted
+                              ? "line-through text-[var(--pw-ink-muted)]"
+                              : "text-[var(--pw-ink)]"
+                          }`}
+                        >
                           {t.title}
-                        </span>
+                        </p>
+                        {t.description && (
+                          <p className="text-[12px] text-[var(--pw-ink-muted)] truncate max-w-[280px]">
+                            {t.description}
+                          </p>
+                        )}
                       </td>
-                      <td className="py-3 px-3 text-[12px] text-[var(--ds-text)]">
+                      <td className="py-3.5 px-3 text-[13px] text-[var(--pw-ink)] whitespace-nowrap">
                         {t.entityName}
                       </td>
-                      <td className="py-3 px-3 text-[12px] text-[var(--ds-text-secondary)] whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-[12px] text-[var(--pw-ink-secondary)] whitespace-nowrap">
                         {t.category}
                       </td>
-                      <td className="py-3 px-3 text-[12px] text-[var(--ds-text)] whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-[12px] text-[var(--pw-ink)] whitespace-nowrap">
                         {t.assignedStaff}
                       </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <PriorityBadge priority={t.priority} />
+                      <td className="py-3.5 px-3 whitespace-nowrap">
+                        <PwStatusBadge
+                          status={t.priority}
+                          tone={
+                            t.priority === "Urgent"
+                              ? "danger"
+                              : t.priority === "High"
+                              ? "orange"
+                              : t.priority === "Low"
+                              ? "neutral"
+                              : "warning"
+                          }
+                        />
                       </td>
-                      <td className={`py-3 px-3 text-[12px] whitespace-nowrap ${isOverdue ? "text-[var(--ds-danger)] font-semibold" : "text-[var(--ds-text-secondary)]"}`}>
-                        <div className="flex items-center gap-1">
+                      <td
+                        className={`py-3.5 px-3 text-[12px] whitespace-nowrap ${
+                          isOverdue
+                            ? "text-[var(--pw-danger)] font-semibold"
+                            : "text-[var(--pw-ink-secondary)]"
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5">
                           <Clock className="h-3.5 w-3.5 shrink-0" />
                           <span>
                             {formatIstDate(t.dueDate)} • {formatIstTime(t.dueDate)}
                           </span>
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button type="button" size="sm" variant="outline" onClick={() => handleToggleTask(t.id)}>
-                            {isCompleted ? "Reopen" : "Done"}
-                          </Button>
-                          <Button
+                      <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <PwButton
+                            type="button"
+                            size="sm"
+                            variant={isCompleted ? "secondary" : "primary"}
+                            onClick={() => handleToggleTask(t.id)}
+                          >
+                            {isCompleted ? "Reopen" : "Complete"}
+                          </PwButton>
+                          <PwButton
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => openEditModal(t)}
+                            title="Edit Task"
+                            aria-label={`Edit ${t.title}`}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </PwButton>
+                          <PwButton
                             type="button"
                             size="icon"
                             variant="ghost"
                             onClick={() => handleDeleteTask(t.id, t.title)}
-                            className="h-8 w-8 text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)]"
                             title="Delete Task"
                             aria-label={`Delete ${t.title}`}
                           >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                            <Trash2 className="h-3.5 w-3.5 text-[var(--pw-danger)]" />
+                          </PwButton>
                         </div>
                       </td>
                     </tr>
                   )
-                })
-              )}
-            </tbody>
-          </table>
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <ListPagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            totalItems={filteredTasks.length}
+            onPageChange={setPage}
+          />
         </div>
+      )}
 
-        <ListPagination
-          page={page}
-          pageSize={PAGE_SIZE}
-          totalItems={filteredTasks.length}
-          onPageChange={setPage}
-        />
-      </div>
-
-      <Modal
-        open={showAddModal}
+      {/* Create / Edit Task Modal */}
+      <PwModal
+        open={modalOpen}
         onOpenChange={(open) => {
-          setShowAddModal(open)
+          if (!open && taskDirty && !window.confirm("You have unsaved changes. Discard them?")) return
+          setModalOpen(open)
           if (!open) {
             setTaskErrors({})
             setTaskDirty(false)
           }
         }}
-        title="New Task / Follow-up"
-        description="Assign an actionable follow-up or reminder (India Standard Time)."
-        dirty={taskDirty}
-        className="max-w-lg"
+        title={formState.id ? "Edit Task" : "New Task / Follow-up"}
+        description="Schedule an actionable follow-up or reminder (India Standard Time)."
+        size="md"
       >
-        <form noValidate onSubmit={handleAddTaskSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="tTitle">Task title *</Label>
-            <Input
-              id="tTitle"
-              placeholder="e.g. Call student to discuss unconditional offer"
-              value={newTask.title || ""}
-              onChange={(e) => {
-                setNewTask({ ...newTask, title: e.target.value })
-                setTaskDirty(true)
-                setTaskErrors((prev) => {
-                  const next = { ...prev }
-                  delete next.title
-                  return next
-                })
-              }}
-            />
-            {taskErrors.title && (
-              <p role="alert" className="text-[12px] text-[var(--ds-danger)]">
-                {taskErrors.title}
-              </p>
-            )}
-          </div>
+        <form noValidate onSubmit={handleSaveTask} className="space-y-4">
+          <PwInput
+            label="Task title *"
+            placeholder="e.g. Call student to discuss unconditional offer"
+            value={formState.title}
+            onChange={(e) => updateField("title", e.target.value)}
+            error={taskErrors.title}
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="tDueDate">Due date (India time) *</Label>
+              <label
+                htmlFor="tDueDate"
+                className="block text-[13px] font-medium text-[var(--pw-ink)]"
+              >
+                Due date (India time) *
+              </label>
               <DatePicker
                 id="tDueDate"
-                value={newTask.dueDate || ""}
-                onChange={(v) => {
-                  setNewTask({ ...newTask, dueDate: v })
-                  setTaskDirty(true)
-                  setTaskErrors((prev) => {
-                    const next = { ...prev }
-                    delete next.dueDate
-                    return next
-                  })
-                }}
+                value={formState.dueDate}
+                onChange={(v) => updateField("dueDate", v)}
               />
               {taskErrors.dueDate && (
-                <p role="alert" className="text-[12px] text-[var(--ds-danger)]">
+                <p role="alert" className="text-[12px] font-medium text-[var(--pw-danger)]">
                   {taskErrors.dueDate}
                 </p>
               )}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="tDueTime">Due time (India time) *</Label>
+              <label
+                htmlFor="tDueTime"
+                className="block text-[13px] font-medium text-[var(--pw-ink)]"
+              >
+                Due time (India time) *
+              </label>
               <TimePicker
                 id="tDueTime"
-                value={newTask.dueTimeVal || "11:30"}
-                onChange={(v) => {
-                  setNewTask({ ...newTask, dueTimeVal: v })
-                  setTaskDirty(true)
-                }}
+                value={formState.dueTimeVal}
+                onChange={(v) => updateField("dueTimeVal", v)}
               />
+              {taskErrors.dueTimeVal && (
+                <p role="alert" className="text-[12px] font-medium text-[var(--pw-danger)]">
+                  {taskErrors.dueTimeVal}
+                </p>
+              )}
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="tCat">Category</Label>
-              <NativeSelect
-                id="tCat"
-                value={newTask.category || "Call follow-up"}
-                onChange={(e) => {
-                  setNewTask({ ...newTask, category: e.target.value as CRMTask["category"] })
-                  setTaskDirty(true)
-                }}
-              >
-                {TASK_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
+            <PwSelect
+              label="Category"
+              value={formState.category}
+              onChange={(e) => updateField("category", e.target.value)}
+            >
+              {TASK_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </PwSelect>
+
+            <PwSelect
+              label="Assigned to"
+              value={formState.assignedToId}
+              onChange={(e) => updateField("assignedToId", e.target.value)}
+            >
+              {owners.length === 0 ? (
+                <option value="">Owner</option>
+              ) : (
+                owners.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
                   </option>
-                ))}
-              </NativeSelect>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="tStaff">Assigned to</Label>
-              <NativeSelect
-                id="tStaff"
-                value={newTask.assignedToId || owners[0]?.id || ""}
-                onChange={(e) => {
-                  setNewTask({ ...newTask, assignedToId: e.target.value })
-                  setTaskDirty(true)
-                }}
-              >
-                {owners.length === 0 ? (
-                  <option value="">Owner</option>
-                ) : (
-                  owners.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}
-                    </option>
-                  ))
-                )}
-              </NativeSelect>
-            </div>
+                ))
+              )}
+            </PwSelect>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="tEntity">Linked student / lead</Label>
-              <NativeSelect
-                id="tEntity"
-                value={newTask.linkedPerson || ""}
-                onChange={(e) => {
-                  setNewTask({ ...newTask, linkedPerson: e.target.value })
-                  setTaskDirty(true)
-                }}
-              >
-                <option value="">None (General task)</option>
-                {people.map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="tPriority">Priority</Label>
-              <NativeSelect
-                id="tPriority"
-                value={newTask.priority || "Medium"}
-                onChange={(e) => {
-                  setNewTask({ ...newTask, priority: e.target.value as CRMTask["priority"] })
-                  setTaskDirty(true)
-                }}
-              >
-                <option value="High">High</option>
-                <option value="Urgent">Urgent</option>
-                <option value="Medium">Medium</option>
-                <option value="Low">Low</option>
-              </NativeSelect>
-            </div>
+            <PwSelect
+              label="Linked student / lead"
+              value={formState.linkedPerson}
+              onChange={(e) => updateField("linkedPerson", e.target.value)}
+            >
+              <option value="">None (General task)</option>
+              {people.map((p) => (
+                <option key={p.value} value={p.value}>
+                  {p.label}
+                </option>
+              ))}
+            </PwSelect>
+
+            <PwSelect
+              label="Priority"
+              value={formState.priority}
+              onChange={(e) => updateField("priority", e.target.value as CRMTask["priority"])}
+            >
+              <option value="High">High</option>
+              <option value="Urgent">Urgent</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </PwSelect>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="tNotes">Notes</Label>
-            <Textarea
-              id="tNotes"
-              rows={3}
-              value={newTask.description || ""}
-              onChange={(e) => {
-                setNewTask({ ...newTask, description: e.target.value })
-                setTaskDirty(true)
-              }}
-              placeholder="Optional instructions or follow-up notes..."
-            />
-          </div>
+          <PwTextarea
+            label="Notes"
+            rows={3}
+            value={formState.description}
+            onChange={(e) => updateField("description", e.target.value)}
+            placeholder="Optional instructions or follow-up notes..."
+          />
 
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-            <Button
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t border-[var(--pw-border)]">
+            <PwButton
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => {
                 if (taskDirty && !window.confirm("You have unsaved changes. Discard them?")) return
                 setTaskDirty(false)
-                setShowAddModal(false)
+                setModalOpen(false)
               }}
             >
               Cancel
-            </Button>
-            <Button type="submit" disabled={savingTask}>
-              {savingTask ? "Saving..." : "Save Task"}
-            </Button>
+            </PwButton>
+            <PwButton type="submit" variant="primary" loading={savingTask}>
+              {formState.id ? "Save Changes" : "Save Task"}
+            </PwButton>
           </div>
         </form>
-      </Modal>
+      </PwModal>
     </div>
   )
 }

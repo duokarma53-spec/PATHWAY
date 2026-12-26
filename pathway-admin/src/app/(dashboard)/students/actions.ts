@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
+import { toFriendlyErrorMessage } from '@/lib/errors/friendly-error'
 
 const studentSchema = z.object({
   first_name: z.string().min(2, "First name is required"),
@@ -47,7 +48,10 @@ export async function createStudent(prevState: unknown, formData: FormData) {
 
   if (error) {
     return {
-      message: 'Database Error: Failed to Create Student. ' + error.message,
+      message: toFriendlyErrorMessage(
+        error,
+        'Could not create the student record. Please check the fields and try again.'
+      ),
     }
   }
 

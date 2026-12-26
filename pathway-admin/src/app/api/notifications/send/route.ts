@@ -3,6 +3,7 @@ import webPush from "web-push";
 import { z } from "zod";
 import { subscriptionsStore } from "@/lib/notifications/subscriptions-store";
 import { requireCrmOwner } from "@/lib/auth/verify-owner";
+import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error";
 
 const sendPayloadSchema = z.object({
   title: z.string().min(1).max(160).optional(),
@@ -75,7 +76,9 @@ export async function POST(req: NextRequest) {
       totalSubscribers: subscriptionsStore.size,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to send notification";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: toFriendlyErrorMessage(err, "Failed to send notification.") },
+      { status: 500 }
+    );
   }
 }

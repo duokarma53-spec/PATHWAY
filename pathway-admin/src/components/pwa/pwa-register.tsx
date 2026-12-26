@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Download, X, BellRing } from "lucide-react";
+import { PwButton } from "@/components/design-system";
 
-// Extend Window type for beforeinstallprompt
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
   readonly userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
@@ -16,6 +16,9 @@ declare global {
   }
 }
 
+const INSTALL_DISMISSED_KEY = "pathway_pwa_install_dismissed_v1";
+const NOTIF_DISMISSED_KEY = "pathway_pwa_notif_dismissed_v1";
+
 export function PwaRegister() {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
@@ -26,9 +29,10 @@ export function PwaRegister() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    // ── 1. Service Worker Registration ──────────────────────────────────────
+    const installDismissed = localStorage.getItem(INSTALL_DISMISSED_KEY) === "1";
+    const notifDismissed = localStorage.getItem(NOTIF_DISMISSED_KEY) === "1";
+
     if ("serviceWorker" in navigator) {
-      // Purge stale caches
       if ("caches" in window) {
         caches.keys().then((keys) => {
           keys.forEach((key) => {
@@ -52,11 +56,12 @@ export function PwaRegister() {
             }
           });
 
-          // ── 2. Notification Permission ─────────────────────────────────
-          // Ask for notification permission after SW is ready
-          if ("Notification" in window && Notification.permission === "default") {
-            // Small delay so page has time to render first
-            setTimeout(() => setShowNotifBanner(true), 2000);
+          if (
+            !notifDismissed &&
+            "Notification" in window &&
+            Notification.permission === "default"
+          ) {
+            setShowNotifBanner(true);
           }
         })
         .catch((err) => console.debug("SW registration failed:", err));
@@ -70,8 +75,6 @@ export function PwaRegister() {
       });
     }
 
-    // ── 3. Capture the install prompt ──────────────────────────────────────
-    // Check if already installed (standalone mode)
     const isStandalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       ("standalone" in navigator && (navigator as { standalone?: boolean }).standalone === true);
@@ -82,48 +85,70 @@ export function PwaRegister() {
     }
 
     const handleBeforeInstallPrompt = (e: BeforeInstallPromptEvent) => {
-      e.preventDefault(); // Prevent browser's default mini-infobar
+      e.preventDefault();
       deferredPrompt.current = e;
       setInstallPrompt(e);
-      // Show our custom install banner
-      setShowInstallBanner(true);
+      if (!installDismissed) {
+        setShowInstallBanner(true);
+      }
     };
 
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-
-    window.addEventListener("appinstalled", () => {
+    const handleAppInstalled = () => {
       setInstalled(true);
       setShowInstallBanner(false);
       deferredPrompt.current = null;
-    });
+    };
+
+    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    window.addEventListener("appinstalled", handleAppInstalled);
 
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      window.removeEventListener("appinstalled", handleAppInstalled);
     };
   }, []);
 
   const handleInstall = async () => {
-    const prompt = deferredPrompt.current;
+    const prompt = deferredPrompt.current || installPrompt;
     if (!prompt) return;
     await prompt.prompt();
     const { outcome } = await prompt.userChoice;
     if (outcome === "accepted") {
       setInstalled(true);
       setShowInstallBanner(false);
+    } else {
+      handleDismissInstall();
     }
     deferredPrompt.current = null;
     setInstallPrompt(null);
   };
 
-  const handleRequestNotifications = async () => {
+  const handleDismissInstall = () => {
+    setShowInstallBanner(false);
+    try {
+      localStorage.setItem(INSTALL_DISMISSED_KEY, "1");
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleDismissNotif = () => {
     setShowNotifBanner(false);
+    try {
+      localStorage.setItem(NOTIF_DISMISSED_KEY, "1");
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleRequestNotifications = async () => {
+    handleDismissNotif();
     if (!("Notification" in window)) return;
     try {
       const permission = await Notification.requestPermission();
       if (permission === "granted" && "serviceWorker" in navigator) {
         const reg = await navigator.serviceWorker.ready;
-        // Show a welcome notification to confirm it works
-        reg.showNotification("🔔 Pathway CRM Notifications Enabled", {
+        reg.showNotification("Pathway CRM Notifications Enabled", {
           body: "You'll receive alerts for new student inquiries and updates.",
           icon: "/images/logo.png",
           badge: "/images/logo.png",
@@ -135,70 +160,83 @@ export function PwaRegister() {
     }
   };
 
-  if (installed) return null;
+  const showInstall = showInstallBanner && !installed;
+  if (!showInstall && !showNotifBanner) return null;
 
   return (
-    <>
-      {/* ── Install App Banner ──────────────────────────────────────────── */}
-      {showInstallBanner && !installed && (
+    <div className="space-y-3 mb-4 max-w-7xl mx-auto w-full">
+      {showInstall && (
         <div
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[9999] flex items-center gap-3 bg-[var(--ds-surface)] border border-[#D4AF37]/30 text-white rounded-[8px] px-4 py-3 animate-in slide-in-from-bottom-4 duration-400 max-w-sm w-[calc(100vw-2.5rem)]"
+          role="region"
+          aria-label="Install Pathway CRM"
+          className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] px-4 py-3"
         >
-          <div className="h-10 w-10 rounded-[8px] bg-white/10 border border-[var(--ds-border)] flex items-center justify-center shrink-0 overflow-hidden">
-            <img src="/images/logo.png" alt="Pathway" className="h-7 w-7 object-contain" />
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-10 w-10 rounded-[12px] bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)] flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="/images/logo.png" alt="Pathway CRM" className="h-7 w-7 object-contain" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[14px] font-semibold text-[var(--pw-ink)] leading-tight">
+                Install Pathway CRM
+              </p>
+              <p className="text-[12px] text-[var(--pw-ink-secondary)] leading-snug mt-0.5">
+                Install on this device for quicker desktop and offline access.
+              </p>
+            </div>
           </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-bold text-white leading-tight">Install Pathway CRM</p>
-            <p className="text-[10px] text-white/60 leading-tight mt-0.5">
-              Add to your home screen for quick access
-            </p>
+
+          <div className="flex items-center gap-2 shrink-0 ml-auto">
+            <PwButton type="button" variant="primary" size="sm" onClick={handleInstall}>
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Install</span>
+            </PwButton>
+            <button
+              type="button"
+              onClick={handleDismissInstall}
+              aria-label="Dismiss install prompt"
+              className="h-8 w-8 rounded-[9999px] border border-[var(--pw-border)] bg-[var(--pw-surface)] text-[var(--pw-ink-secondary)] hover:text-[var(--pw-ink)] hover:bg-[var(--pw-surface-subtle)] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
-          <button
-            onClick={handleInstall}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[#D4AF37] text-[#1A1F2E] text-[11px] font-bold shrink-0 hover:bg-[#e8c84a] transition-colors"
-          >
-            <Download className="h-3 w-3" />
-            Install
-          </button>
-          <button
-            onClick={() => setShowInstallBanner(false)}
-            className="text-white/40 hover:text-white/80 transition-colors shrink-0 ml-1"
-            aria-label="Dismiss"
-          >
-            <X className="h-4 w-4" />
-          </button>
         </div>
       )}
 
-      {/* ── Notification Permission Banner ──────────────────────────────── */}
       {showNotifBanner && (
         <div
-          className="fixed top-5 left-1/2 -translate-x-1/2 z-[9999] flex items-center gap-3 bg-[var(--ds-surface)] border border-[#D4AF37]/30 text-white rounded-[8px] px-4 py-3 animate-in slide-in-from-top-4 duration-400 max-w-sm w-[calc(100vw-2.5rem)]"
+          role="region"
+          aria-label="Enable notifications"
+          className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] px-4 py-3"
         >
-          <div className="h-9 w-9 rounded-[8px] bg-[#D4AF37]/10 border border-[#D4AF37]/30 flex items-center justify-center shrink-0">
-            <BellRing className="h-4 w-4 text-[#D4AF37]" />
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-10 w-10 rounded-[12px] bg-[var(--pw-orange-soft)] border border-[var(--pw-border)] flex items-center justify-center shrink-0">
+              <BellRing className="h-4 w-4 text-[var(--pw-orange)]" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[14px] font-semibold text-[var(--pw-ink)] leading-tight">
+                Enable Desktop Notifications
+              </p>
+              <p className="text-[12px] text-[var(--pw-ink-secondary)] leading-snug mt-0.5">
+                Receive alerts when new student enquiries arrive.
+              </p>
+            </div>
           </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-bold text-white leading-tight">Enable Notifications</p>
-            <p className="text-[10px] text-white/60 leading-tight mt-0.5">
-              Get alerts for new inquiries &amp; updates
-            </p>
+
+          <div className="flex items-center gap-2 shrink-0 ml-auto">
+            <PwButton type="button" variant="dark" size="sm" onClick={handleRequestNotifications}>
+              Allow
+            </PwButton>
+            <button
+              type="button"
+              onClick={handleDismissNotif}
+              aria-label="Dismiss notification prompt"
+              className="h-8 w-8 rounded-[9999px] border border-[var(--pw-border)] bg-[var(--pw-surface)] text-[var(--pw-ink-secondary)] hover:text-[var(--pw-ink)] hover:bg-[var(--pw-surface-subtle)] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pw-orange)]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
-          <button
-            onClick={handleRequestNotifications}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[#D4AF37] text-[#1A1F2E] text-[11px] font-bold shrink-0 hover:bg-[#e8c84a] transition-colors"
-          >
-            Allow
-          </button>
-          <button
-            onClick={() => setShowNotifBanner(false)}
-            className="text-white/40 hover:text-white/80 transition-colors shrink-0 ml-1"
-            aria-label="Dismiss"
-          >
-            <X className="h-4 w-4" />
-          </button>
         </div>
       )}
-    </>
+    </div>
   );
 }

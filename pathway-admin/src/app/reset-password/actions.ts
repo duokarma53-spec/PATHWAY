@@ -66,7 +66,7 @@ export async function updateOwnerPassword(formData: FormData): Promise<ResetPass
     if (updateError) {
       return {
         ok: false,
-        error: updateError.message || 'Unable to update password. Please try again.',
+        error: 'Unable to update password right now. Please try again.',
       }
     }
 

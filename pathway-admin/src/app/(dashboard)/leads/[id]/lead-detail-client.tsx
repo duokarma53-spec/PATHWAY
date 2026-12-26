@@ -1,87 +1,125 @@
 "use client"
 
 import * as React from "react"
-import { NativeSelect } from "@/components/ui/select"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
 import {
-  ArrowLeft,
-  Mail,
   Phone,
   MessageCircle,
-  CheckCircle2,
+  Mail,
+  ArrowLeft,
+  MapPin,
   Clock,
   UserPlus,
-  Pin,
   Plus,
-  GraduationCap,
-  Briefcase,
-  Globe,
-  FileText,
-  ChevronRight,
   Send,
   Trash2,
-  Sparkles,
+  Pin,
+  Pencil,
+  FileText,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { StatusBadge, PriorityBadge, LeadStatus } from "@/components/ui/status-badge"
 import type { Lead } from "@/lib/crm-types"
-import Link from "next/link"
-import { toast } from "sonner"
-import { useRouter } from "next/navigation"
+
+type LeadStatus = Lead["status"]
 import { createClient } from "@/lib/supabase/client"
 import {
-  LEAD_STATUS_UI_TO_DB,
   convertLeadToStudentRecord,
+  LEAD_STATUS_UI_TO_DB,
   mapDbLeadToLead,
 } from "@/lib/leads/lead-mapper"
+import {
+  PwButton,
+  PwEmptyState,
+  PwErrorState,
+  PwInput,
+  PwModal,
+  PwSelect,
+  PwStatCardSkeleton,
+  PwStatusBadge,
+  PwTextarea,
+  pwToast,
+} from "@/components/design-system"
 
-const FALLBACK_EMPTY_LEAD: Lead = {
+const DEFAULT_EMPTY_LEAD: Lead = {
   id: "",
+  name: "Loading...",
+  firstName: "Loading",
+  lastName: "",
+  avatar: "LD",
   leadCode: "LD-0000",
-  firstName: "Lead",
-  lastName: "Profile",
-  name: "Lead Profile",
-  email: "Not specified",
-  phone: "Not specified",
-  preferredDestination: "Not selected",
-  course: "General Counseling",
-  intake: "Upcoming",
-  qualification: "Not specified",
+  course: "—",
+  preferredDestination: "—",
+  intake: "—",
+  qualification: "—",
   leadSource: "Website",
   assignedCounsellor: "Owner",
   status: "New",
   priority: "Medium",
-  createdDate: new Date().toISOString().split("T")[0],
-  lastContacted: "Not yet",
+  createdDate: "",
+  lastContacted: "—",
   nextFollowUp: "To be scheduled",
   notesCount: 0,
-};
+  phone: "",
+  email: "",
+}
 
 export function LeadDetailClient({ leadId }: { leadId: string }) {
   const router = useRouter()
-  const [lead, setLead] = React.useState<Lead>(FALLBACK_EMPTY_LEAD)
-  const [timeline, setTimeline] = React.useState<{
-    id: string;
-    stage: string;
-    title: string;
-    description: string;
-    timestamp: string;
-    actor: string;
-    completed: boolean;
-  }[]>([])
-  const [notes, setNotes] = React.useState<{
-    id: string;
-    author: string;
-    role: string;
-    content: string;
-    timestamp: string;
-    isPinned: boolean;
-  }[]>([])
+  const [lead, setLead] = React.useState<Lead>(DEFAULT_EMPTY_LEAD)
+  const [loading, setLoading] = React.useState(true)
+  const [loadError, setLoadError] = React.useState<string | null>(null)
+  const [notFound, setNotFound] = React.useState(false)
+
+  const [timeline, setTimeline] = React.useState<
+    {
+      id: string
+      stage: string
+      title: string
+      description: string
+      timestamp: string
+      actor: string
+      completed: boolean
+    }[]
+  >([])
+  const [notes, setNotes] = React.useState<
+    {
+      id: string
+      author: string
+      role: string
+      content: string
+      timestamp: string
+      isPinned: boolean
+    }[]
+  >([])
   const [newNote, setNewNote] = React.useState("")
-  const [newTimelineTitle, setNewTimelineTitle] = React.useState("")
+  const [followupDate, setFollowupDate] = React.useState("")
+  const [savingFollowup, setSavingFollowup] = React.useState(false)
+
   const [showAddTimelineModal, setShowAddTimelineModal] = React.useState(false)
-  const [, setIsSaving] = React.useState(false)
+  const [newTimelineTitle, setNewTimelineTitle] = React.useState("")
+  const [timelineErr, setTimelineErr] = React.useState<string | null>(null)
+  const [savingMilestone, setSavingMilestone] = React.useState(false)
+
+  // Edit Lead Modal
+  const [editOpen, setEditOpen] = React.useState(false)
+  const [editForm, setEditForm] = React.useState({
+    fullName: "",
+    phone: "",
+    email: "",
+    destination: "United Kingdom",
+    course: "",
+    intake: "",
+    city: "",
+    qualification: "",
+    priority: "medium",
+    message: "",
+  })
+  const [editErrors, setEditErrors] = React.useState<Record<string, string>>({})
+  const [savingEdit, setSavingEdit] = React.useState(false)
+  const [isSaving, setIsSaving] = React.useState(false)
 
   const loadLeadWorkspace = React.useCallback(async () => {
+    setLoadError(null)
     const supabase = createClient()
     try {
       const [leadRes, notesRes, timelineRes] = await Promise.all([
@@ -100,42 +138,50 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
       ])
 
       if (leadRes.error) {
-        toast.error("Failed to load lead: " + leadRes.error.message)
+        setLoadError(leadRes.error.message)
         return
       }
-      if (leadRes.data) {
-        const mapped = mapDbLeadToLead(leadRes.data, "LD")
-        setLead(mapped)
+      if (!leadRes.data) {
+        setNotFound(true)
+        return
+      }
 
-        if (timelineRes.data && timelineRes.data.length > 0) {
-          setTimeline(
-            timelineRes.data.map((t) => ({
-              id: t.id,
-              stage: t.stage || "Update",
-              title: t.title,
-              description: t.description || "",
-              timestamp: t.created_at ? new Date(t.created_at).toLocaleString() : "",
-              actor: t.actor_name || "Owner",
-              completed: Boolean(t.completed ?? true),
-            }))
-          )
-        } else {
-          setTimeline([
-            {
-              id: "tl-init",
-              stage: "Inquiry received",
-              title: "Inquiry Submitted",
-              description: `Interested in ${mapped.course} for ${mapped.preferredDestination}.`,
-              timestamp: mapped.createdDate,
-              actor: "Website / CRM",
-              completed: true,
-            },
-          ])
-        }
+      const mapped = mapDbLeadToLead(leadRes.data, "LD")
+      setLead(mapped)
+      setFollowupDate(
+        mapped.nextFollowUp && /^\d{4}-\d{2}-\d{2}/.test(mapped.nextFollowUp)
+          ? mapped.nextFollowUp.slice(0, 10)
+          : ""
+      )
+
+      if (timelineRes.data && timelineRes.data.length > 0) {
+        setTimeline(
+          timelineRes.data.map((t) => ({
+            id: t.id,
+            stage: t.stage || "Update",
+            title: t.title,
+            description: t.description || "",
+            timestamp: t.created_at ? new Date(t.created_at).toLocaleString("en-IN") : "",
+            actor: t.actor_name || "Owner",
+            completed: Boolean(t.completed ?? true),
+          }))
+        )
+      } else {
+        setTimeline([
+          {
+            id: "tl-init",
+            stage: "Inquiry received",
+            title: "Inquiry Submitted",
+            description: `Interested in ${mapped.course} for ${mapped.preferredDestination}.`,
+            timestamp: mapped.createdDate,
+            actor: "Website / CRM",
+            completed: true,
+          },
+        ])
       }
 
       if (notesRes.error) {
-        toast.error("Failed to load notes: " + notesRes.error.message)
+        pwToast.error("Failed to load notes", notesRes.error.message)
       } else if (notesRes.data) {
         setNotes(
           notesRes.data.map((n) => ({
@@ -143,13 +189,15 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
             author: n.profiles?.full_name || "Owner",
             role: n.profiles?.role || "Owner",
             content: n.content,
-            timestamp: n.created_at ? new Date(n.created_at).toLocaleString() : "",
+            timestamp: n.created_at ? new Date(n.created_at).toLocaleString("en-IN") : "",
             isPinned: Boolean(n.is_pinned),
           }))
         )
       }
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to load lead profile")
+      setLoadError(err instanceof Error ? err.message : "Failed to load lead profile")
+    } finally {
+      setLoading(false)
     }
   }, [leadId])
 
@@ -157,7 +205,87 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
     loadLeadWorkspace()
   }, [loadLeadWorkspace])
 
-  // Persist status change to Supabase + record timeline milestone
+  const openEditModal = () => {
+    setEditForm({
+      fullName: lead.name,
+      phone: lead.phone,
+      email: lead.email,
+      destination: lead.preferredDestination || "United Kingdom",
+      course: lead.course === "Higher Education" ? "" : lead.course,
+      intake: lead.intake === "Upcoming Intake" ? "" : lead.intake,
+      city: lead.city || "",
+      qualification: lead.qualification === "Graduate" ? "" : lead.qualification,
+      priority: lead.priority.toLowerCase(),
+      message: lead.message || "",
+    })
+    setEditErrors({})
+    setEditOpen(true)
+  }
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const errs: Record<string, string> = {}
+    if (editForm.fullName.trim().length < 2) errs.fullName = "Full name is required."
+    const digits = editForm.phone.replace(/\D/g, "")
+    if (digits.length < 7 || digits.length > 15) {
+      errs.phone = "Enter a valid phone number (7–15 digits)."
+    }
+    if (editForm.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editForm.email.trim())) {
+      errs.email = "Enter a valid email address."
+    }
+    setEditErrors(errs)
+    if (Object.keys(errs).length > 0) return
+
+    setSavingEdit(true)
+    try {
+      const supabase = createClient()
+      const { error } = await supabase
+        .from("leads")
+        .update({
+          full_name: editForm.fullName.trim(),
+          phone: editForm.phone.trim(),
+          email: editForm.email.trim() || null,
+          destination: editForm.destination,
+          course: editForm.course.trim() || null,
+          intake: editForm.intake.trim() || null,
+          city: editForm.city.trim() || null,
+          qualification: editForm.qualification.trim() || null,
+          priority: editForm.priority,
+          message: editForm.message.trim() || null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", lead.id)
+      if (error) throw error
+      pwToast.success("Lead updated")
+      setEditOpen(false)
+      await loadLeadWorkspace()
+    } catch (err: unknown) {
+      pwToast.error("Failed to save lead", err instanceof Error ? err.message : undefined)
+    } finally {
+      setSavingEdit(false)
+    }
+  }
+
+  const handleSaveFollowup = async () => {
+    if (!lead.id) return
+    setSavingFollowup(true)
+    try {
+      const supabase = createClient()
+      const iso = followupDate ? new Date(`${followupDate}T11:30:00+05:30`).toISOString() : null
+      const { error } = await supabase
+        .from("leads")
+        .update({ next_followup_at: iso, updated_at: new Date().toISOString() })
+        .eq("id", lead.id)
+      if (error) throw error
+      setLead((prev) => ({ ...prev, nextFollowUp: followupDate || "To be scheduled" }))
+      pwToast.success("Next follow-up updated")
+    } catch (err: unknown) {
+      pwToast.error("Failed to save follow-up", err instanceof Error ? err.message : undefined)
+    } finally {
+      setSavingFollowup(false)
+    }
+  }
+
   const handleStatusChange = async (newStatus: LeadStatus) => {
     const previousStatus = lead.status
     setLead((prev) => ({ ...prev, status: newStatus }))
@@ -178,10 +306,10 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
           emailToUse = prompted.trim()
         }
         const res = await convertLeadToStudentRecord(supabase, lead, emailToUse)
-        toast.success(
+        pwToast.success(
           res.alreadyExisted
-            ? `${lead.name} linked to existing student profile`
-            : `${lead.name} converted and saved to Students!`
+            ? `${lead.name} linked to existing student`
+            : `${lead.name} converted to Student`
         )
       } else {
         const { error } = await supabase
@@ -204,18 +332,20 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
             completed: true,
           },
         ])
-        toast.success(`Lead status saved as ${newStatus}`)
+        pwToast.success(`Status saved as ${newStatus}`)
       }
       await loadLeadWorkspace()
     } catch (err: unknown) {
       setLead((prev) => ({ ...prev, status: previousStatus }))
-      toast.error(err instanceof Error ? err.message : "Failed to save lead status")
+      pwToast.error(
+        "Failed to save status",
+        err instanceof Error ? err.message : undefined
+      )
     } finally {
       setIsSaving(false)
     }
   }
 
-  // Convert to student and save to Supabase
   const handleConvertToStudent = async () => {
     setIsSaving(true)
     try {
@@ -228,82 +358,66 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
         if (!prompted) return
         emailToUse = prompted.trim()
       }
-
       const res = await convertLeadToStudentRecord(supabase, lead, emailToUse)
-      setLead((prev) => ({ ...prev, status: "Converted to Student", email: emailToUse }))
-      toast.success(
+      pwToast.success(
         res.alreadyExisted
-          ? `${lead.name} linked to existing Student record!`
-          : `${lead.name} converted and saved to Students!`
+          ? `${lead.name} linked to existing student`
+          : `${lead.name} converted to Student`
       )
       router.push(`/students/${res.studentId}`)
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to convert lead to student")
+      pwToast.error("Conversion failed", err instanceof Error ? err.message : undefined)
     } finally {
       setIsSaving(false)
     }
   }
 
-  // Add Note to Supabase
   const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newNote.trim() || !lead.id) return
     setIsSaving(true)
-
     try {
       const supabase = createClient()
       const { data, error } = await supabase
         .from("notes")
-        .insert([
-          {
-            lead_id: lead.id,
-            content: newNote.trim(),
-            is_pinned: false,
-          },
-        ])
+        .insert([{ lead_id: lead.id, content: newNote.trim(), is_pinned: false }])
         .select("*, profiles(full_name, role)")
         .single()
-
       if (error || !data) throw new Error(error?.message || "Failed to save note")
 
-      const created = {
-        id: data.id,
-        author: data.profiles?.full_name || "Owner",
-        role: data.profiles?.role || "Owner",
-        content: data.content,
-        timestamp: data.created_at ? new Date(data.created_at).toLocaleString() : "Just now",
-        isPinned: Boolean(data.is_pinned),
-      }
-      setNotes((prev) => [created, ...prev])
+      setNotes((prev) => [
+        {
+          id: data.id,
+          author: data.profiles?.full_name || "Owner",
+          role: data.profiles?.role || "Owner",
+          content: data.content,
+          timestamp: data.created_at ? new Date(data.created_at).toLocaleString("en-IN") : "Just now",
+          isPinned: Boolean(data.is_pinned),
+        },
+        ...prev,
+      ])
       setNewNote("")
-      toast.success("Note saved to Supabase")
+      pwToast.success("Note saved")
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to save note")
+      pwToast.error("Failed to save note", err instanceof Error ? err.message : undefined)
     } finally {
       setIsSaving(false)
     }
   }
 
   const handleDeleteLead = async () => {
-    if (!window.confirm(`Are you sure you want to permanently delete lead "${lead.name}"?`)) {
-      return
-    }
-
+    if (!window.confirm(`Are you sure you want to delete lead "${lead.name}"?`)) return
     try {
       const supabase = createClient()
       const { error } = await supabase.from("leads").delete().eq("id", lead.id)
-      if (error) {
-        toast.error(`Failed to delete lead: ${error.message}`)
-        return
-      }
-      toast.success(`Lead "${lead.name}" deleted`)
+      if (error) throw error
+      pwToast.success(`Lead "${lead.name}" deleted`)
       router.push("/leads")
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to delete lead")
+      pwToast.error("Failed to delete lead", err instanceof Error ? err.message : undefined)
     }
   }
 
-  // Pin / Unpin Note in Supabase
   const handleTogglePin = async (noteId: string) => {
     const target = notes.find((n) => n.id === noteId)
     if (!target) return
@@ -315,14 +429,14 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
       .from("notes")
       .update({ is_pinned: nextPinned, updated_at: new Date().toISOString() })
       .eq("id", noteId)
-
     if (error) {
-      setNotes((prev) => prev.map((n) => (n.id === noteId ? { ...n, isPinned: target.isPinned } : n)))
-      toast.error("Failed to update pin state: " + error.message)
+      setNotes((prev) =>
+        prev.map((n) => (n.id === noteId ? { ...n, isPinned: target.isPinned } : n))
+      )
+      pwToast.error("Failed to update pin", error.message)
     }
   }
 
-  // Delete Note in Supabase
   const handleDeleteNote = async (noteId: string) => {
     const previous = notes
     setNotes((prev) => prev.filter((n) => n.id !== noteId))
@@ -330,18 +444,20 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
     const { error } = await supabase.from("notes").delete().eq("id", noteId)
     if (error) {
       setNotes(previous)
-      toast.error("Failed to delete note: " + error.message)
+      pwToast.error("Failed to delete note", error.message)
       return
     }
-    toast.success("Note deleted")
+    pwToast.success("Note deleted")
   }
 
-  // Add Timeline Event to Supabase
   const handleAddTimeline = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newTimelineTitle.trim() || !lead.id) return
-    setIsSaving(true)
-
+    if (!newTimelineTitle.trim()) {
+      setTimelineErr("Please enter a milestone description.")
+      return
+    }
+    setTimelineErr(null)
+    setSavingMilestone(true)
     try {
       const supabase = createClient()
       const { data, error } = await supabase
@@ -358,527 +474,553 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
         ])
         .select("*")
         .single()
+      if (error || !data) throw new Error(error?.message || "Failed to save milestone")
 
-      if (error || !data) throw new Error(error?.message || "Failed to save timeline milestone")
-
-      const event = {
-        id: data.id,
-        stage: data.stage,
-        title: data.title,
-        description: data.description || "",
-        timestamp: data.created_at ? new Date(data.created_at).toLocaleString() : "Just now",
-        actor: data.actor_name || "Owner",
-        completed: Boolean(data.completed ?? true),
-      }
-      setTimeline((prev) => [event, ...prev.filter((t) => t.id !== "tl-init")])
+      setTimeline((prev) => [
+        {
+          id: data.id,
+          stage: data.stage,
+          title: data.title,
+          description: data.description || "",
+          timestamp: data.created_at ? new Date(data.created_at).toLocaleString("en-IN") : "Just now",
+          actor: data.actor_name || "Owner",
+          completed: Boolean(data.completed ?? true),
+        },
+        ...prev.filter((t) => t.id !== "tl-init"),
+      ])
       setNewTimelineTitle("")
       setShowAddTimelineModal(false)
-      toast.success("Timeline milestone saved")
+      pwToast.success("Milestone logged")
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to save timeline milestone")
+      setTimelineErr(err instanceof Error ? err.message : "Failed to save milestone")
     } finally {
-      setIsSaving(false)
+      setSavingMilestone(false)
     }
   }
 
-  const standardStages = [
-    "Inquiry received",
-    "Counsellor contacted",
-    "Counselling completed",
-    "Documents requested",
-    "Application started",
-    "Application submitted",
-    "Offer received",
-    "Visa process",
-    "Enrolled"
-  ]
+  if (loading) {
+    return (
+      <div className="max-w-7xl mx-auto space-y-6 pb-16">
+        <PwStatCardSkeleton />
+        <PwStatCardSkeleton />
+      </div>
+    )
+  }
+
+  if (notFound) {
+    return (
+      <div className="max-w-3xl mx-auto py-12">
+        <PwEmptyState
+          title="Lead not found"
+          description="This enquiry may have been deleted or does not exist."
+          actionLabel="Back to Leads"
+          onAction={() => router.push("/leads")}
+        />
+      </div>
+    )
+  }
+
+  const cleanPhone = (lead.phone || "").replace(/[^0-9]/g, "")
 
   return (
-    <div className="flex flex-col gap-6 max-w-7xl mx-auto pb-16 min-w-0">
-      {/* Top Navigation Back */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <Button
-            variant="ghost"
-            size="sm"
-            asChild
-            className="rounded-[8px] bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text)] hover:text-[var(--ds-accent)] border border-[var(--ds-border)] text-xs h-8 px-3"
-          >
-            <Link href="/leads" className="flex items-center gap-1.5">
-              <ArrowLeft className="h-3.5 w-3.5" /> Back to Leads
+    <div className="max-w-7xl mx-auto space-y-6 pb-16 min-w-0">
+      {/* Top Breadcrumb Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <PwButton asChild variant="secondary" size="sm">
+            <Link href="/leads">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Leads</span>
             </Link>
-          </Button>
-          <span className="text-[var(--ds-text-secondary)]">•</span>
-          <span className="text-xs tabular-nums font-semibold px-2 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border border-[var(--ds-accent)]">
-            {lead.leadCode}
-          </span>
-          <span className="text-xs text-[var(--ds-text-secondary)] hidden sm:inline">
-            Created on {lead.createdDate}
+          </PwButton>
+          <span className="text-[13px] font-medium text-[var(--pw-ink-secondary)] tabular-nums">
+            {lead.leadCode} · Created {lead.createdDate || "—"}
           </span>
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleDeleteLead}
-            className="border-[var(--ds-danger)]/40 bg-[var(--ds-danger-subtle)] text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] hover:text-[var(--ds-danger)] rounded-[8px] text-xs h-8 px-3 flex items-center gap-1.5 transition-colors"
-          >
-            <Trash2 className="h-3.5 w-3.5" /> Delete Lead
-          </Button>
+          <PwButton type="button" variant="secondary" size="sm" onClick={openEditModal}>
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Edit Lead</span>
+          </PwButton>
+          <PwButton type="button" variant="danger" size="sm" onClick={handleDeleteLead}>
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Delete</span>
+          </PwButton>
         </div>
       </div>
 
-      {/* Profile Header Banner: Warm Obsidian with Amber Accent */}
-      <div className="relative rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] p-6 md:p-8 overflow-hidden">
-        {/* Subtle radial glow */}
-        <div className="absolute top-0 right-0 w-96 h-96 hidden pointer-events-none" />
+      {loadError && <PwErrorState message={loadError} onRetry={loadLeadWorkspace} />}
 
-        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          {/* Left: Avatar & Identity */}
-          <div className="flex items-start md:items-center gap-5">
-            <div className="h-16 w-16 md:h-20 md:w-20 rounded-[8px] bg-[var(--ds-accent-subtle)] border-2 border-[var(--ds-accent)] flex items-center justify-center font-extrabold text-xl md:text-2xl text-[var(--ds-accent)] shrink-0">
+      {/* Summary Hero Card */}
+      <div className="rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="flex items-start gap-4 min-w-0">
+            <div className="h-14 w-14 rounded-[9999px] bg-[var(--pw-ink)] text-white flex items-center justify-center font-bold text-[18px] shrink-0">
               {lead.avatar || lead.name.slice(0, 2).toUpperCase()}
             </div>
-
-            <div className="space-y-2">
+            <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--ds-text)]">
+                <h1 className="text-[24px] font-bold text-[var(--pw-ink)] leading-tight">
                   {lead.name}
                 </h1>
-                <StatusBadge status={lead.status} />
-                <PriorityBadge priority={lead.priority} />
-                <span className="px-2.5 py-0.5 rounded-[4px] text-[11px] font-medium bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] border border-[var(--ds-border)]">
-                  Source: {lead.leadSource}
-                </span>
+                <PwStatusBadge status={lead.status} />
+                <PwStatusBadge
+                  status={lead.priority}
+                  tone={
+                    lead.priority === "Urgent"
+                      ? "danger"
+                      : lead.priority === "High"
+                      ? "orange"
+                      : "neutral"
+                  }
+                />
               </div>
-
-              <div className="text-xs md:text-sm text-[var(--ds-text-secondary)] flex flex-wrap items-center gap-2">
-                <span>Target: <strong className="text-[var(--ds-text)] font-semibold">{lead.course}</strong></span>
-                <span className="text-[var(--ds-text-secondary)]">•</span>
-                <span className="inline-flex items-center gap-1 text-[var(--ds-text)]">
-                  <Globe className="h-3.5 w-3.5 text-[var(--ds-accent)]" />
-                  {lead.preferredDestination}
-                </span>
-                <span className="text-[var(--ds-text-secondary)]">•</span>
-                <span>Intake: <strong className="text-[var(--ds-accent)] font-semibold">{lead.intake}</strong></span>
-                <span className="text-[var(--ds-text-secondary)]">•</span>
-                <span>Assigned: <strong className="text-[var(--ds-text)]">{lead.assignedCounsellor}</strong></span>
-              </div>
+              <p className="text-[14px] text-[var(--pw-ink-secondary)] flex flex-wrap items-center gap-2">
+                <strong className="text-[var(--pw-ink)] font-semibold">{lead.course}</strong>
+                <span>·</span>
+                <span>{lead.preferredDestination}</span>
+                <span>·</span>
+                <span>Intake {lead.intake}</span>
+                <span>·</span>
+                <span>Assigned: {lead.assignedCounsellor}</span>
+              </p>
             </div>
           </div>
 
-          {/* Right: Quick Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2 pt-2 lg:pt-0">
-            {lead.phone && lead.phone !== "Not specified" && (
+          {/* Action Buttons (Call & WhatsApp prominent) */}
+          <div className="flex flex-wrap items-center gap-2">
+            {cleanPhone && (
               <>
-                <a
-                  href={`tel:${lead.phone}`}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] text-xs font-semibold bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text)] border border-[var(--ds-border)] transition-colors"
-                >
-                  <Phone className="h-3.5 w-3.5 text-[var(--ds-accent)]" /> Call
-                </a>
-                <a
-                  href={`https://wa.me/${lead.phone.replace(/[^0-9]/g, "")}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] text-xs font-semibold bg-[var(--ds-success-subtle)] hover:bg-[var(--ds-success-subtle)] text-[var(--ds-success)] border border-[var(--ds-border)] transition-colors"
-                >
-                  <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
-                </a>
+                <PwButton asChild variant="dark" size="sm">
+                  <a href={`tel:${lead.phone}`}>
+                    <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Call</span>
+                  </a>
+                </PwButton>
+                <PwButton asChild variant="secondary" size="sm">
+                  <a href={`https://wa.me/${cleanPhone}`} target="_blank" rel="noopener noreferrer">
+                    <MessageCircle
+                      className="h-3.5 w-3.5 text-[var(--pw-success)]"
+                      aria-hidden="true"
+                    />
+                    <span>WhatsApp</span>
+                  </a>
+                </PwButton>
               </>
             )}
-
             {lead.email && lead.email !== "Not specified" && (
-              <a
-                href={`mailto:${lead.email}`}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] text-xs font-semibold bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text)] border border-[var(--ds-border)] transition-colors"
-              >
-                <Mail className="h-3.5 w-3.5 text-[var(--ds-warning)]" /> Email
-              </a>
+              <PwButton asChild variant="secondary" size="sm">
+                <a href={`mailto:${lead.email}`}>
+                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Email</span>
+                </a>
+              </PwButton>
             )}
-
             {lead.status !== "Converted to Student" ? (
-              <Button
+              <PwButton
+                type="button"
+                variant="primary"
+                size="sm"
+                loading={isSaving}
                 onClick={handleConvertToStudent}
-                className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white rounded-[8px] text-xs font-semibold flex items-center gap-1.5 h-9 px-4"
               >
-                <UserPlus className="h-4 w-4" /> Convert to Student
-              </Button>
+                <UserPlus className="h-4 w-4" aria-hidden="true" />
+                <span>Convert to Student</span>
+              </PwButton>
             ) : (
-              <span className="px-3.5 py-2 rounded-[8px] bg-[var(--ds-success-subtle)] text-[var(--ds-success)] text-xs font-semibold border border-[var(--ds-border)] flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4" /> Converted Student
-              </span>
+              <PwStatusBadge status="Converted to Student" />
             )}
           </div>
         </div>
       </div>
 
-      {/* Main Grid: 2 Columns */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column (2 Cols wide on desktop): Information Sections */}
+      {/* Main Content Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        {/* Left 2 Columns */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Section 1: Personal Details */}
-          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] overflow-hidden">
-            <div className="px-6 py-4 border-b border-[var(--ds-border)] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)]">
-                  <Globe className="h-4 w-4" />
-                </div>
-                <h3 className="text-sm font-bold text-[var(--ds-text)]">Personal Information</h3>
+          {/* Contact & Demographics */}
+          <section className="rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-6 space-y-4">
+            <h2 className="text-[16px] font-semibold text-[var(--pw-ink)]">Contact Information</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-[13px]">
+              <div>
+                <p className="text-[12px] text-[var(--pw-ink-secondary)]">Phone</p>
+                <p className="font-semibold text-[var(--pw-ink)] mt-0.5 tabular-nums">
+                  {lead.phone || "—"}
+                </p>
               </div>
-              <span className="text-[11px] text-[var(--ds-text-secondary)]">Candidate Demographics</span>
-            </div>
-            <div className="p-6 grid grid-cols-2 sm:grid-cols-3 gap-5 text-xs md:text-sm">
-              <div className="space-y-1">
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Full Name</p>
-                <p className="font-semibold text-[var(--ds-text)]">{lead.name}</p>
+              <div>
+                <p className="text-[12px] text-[var(--pw-ink-secondary)]">Email</p>
+                <p className="font-medium text-[var(--pw-ink)] mt-0.5 truncate">
+                  {lead.email || "—"}
+                </p>
               </div>
-              <div className="space-y-1">
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Phone Number</p>
-                <p className="font-medium text-[var(--ds-text)] tabular-nums">{lead.phone || "—"}</p>
+              <div>
+                <p className="text-[12px] text-[var(--pw-ink-secondary)]">City / Origin</p>
+                <p className="font-medium text-[var(--pw-ink)] mt-0.5 inline-flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5 text-[var(--pw-ink-muted)]" aria-hidden="true" />
+                  {lead.city || lead.country || "India"}
+                </p>
               </div>
-              <div className="space-y-1">
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Email Address</p>
-                <p className="font-medium text-[var(--ds-text)] truncate">{lead.email || "—"}</p>
+              <div>
+                <p className="text-[12px] text-[var(--pw-ink-secondary)]">Qualification</p>
+                <p className="font-medium text-[var(--pw-ink)] mt-0.5">
+                  {lead.qualification || "—"}
+                </p>
               </div>
-              <div className="space-y-1">
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Date of Birth</p>
-                <p className="font-medium text-[var(--ds-text)]">{lead.dob || "Not specified"}</p>
+              <div>
+                <p className="text-[12px] text-[var(--pw-ink-secondary)]">Test / Score</p>
+                <p className="font-medium text-[var(--pw-ink)] mt-0.5">
+                  {lead.englishScore || lead.gpaOrScore || "—"}
+                </p>
               </div>
-              <div className="space-y-1">
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">City</p>
-                <p className="font-medium text-[var(--ds-text)]">{lead.city || "Not specified"}</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Country of Origin</p>
-                <p className="font-medium text-[var(--ds-text)]">{lead.country || "India"}</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Section 2: Academic & Education */}
-          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] overflow-hidden">
-            <div className="px-6 py-4 border-b border-[var(--ds-border)] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-[4px] bg-[var(--ds-success-subtle)] text-[var(--ds-success)]">
-                  <GraduationCap className="h-4 w-4" />
-                </div>
-                <h3 className="text-sm font-bold text-[var(--ds-text)]">Academic Background</h3>
-              </div>
-              <span className="text-[11px] text-[var(--ds-text-secondary)]">Prior Qualifications</span>
-            </div>
-            <div className="p-6 grid grid-cols-2 sm:grid-cols-3 gap-5 text-xs md:text-sm">
-              <div className="space-y-1">
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Highest Qualification</p>
-                <p className="font-semibold text-[var(--ds-text)]">{lead.qualification || "Not specified"}</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Institution</p>
-                <p className="font-medium text-[var(--ds-text)]">{lead.institution || "To be discussed"}</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">GPA / Percentage</p>
-                <p className="font-bold text-[var(--ds-success)]">{lead.gpaOrScore || "Pending review"}</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">English Proficiency</p>
-                <p className="font-medium text-[var(--ds-text)]">{lead.englishTest || "Pending / Not Taken"}</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Test Score</p>
-                <p className="font-bold text-[var(--ds-accent)]">{lead.englishScore || "—"}</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Study Level</p>
-                <p className="font-medium text-[var(--ds-text)]">{lead.studyLevel || "Higher Education"}</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Section 3: Study Preferences */}
-          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] overflow-hidden">
-            <div className="px-6 py-4 border-b border-[var(--ds-border)] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)]">
-                  <Briefcase className="h-4 w-4" />
-                </div>
-                <h3 className="text-sm font-bold text-[var(--ds-text)]">Study Abroad Preferences</h3>
-              </div>
-              <span className="text-[11px] text-[var(--ds-text-secondary)]">Intake & Course Target</span>
-            </div>
-            <div className="p-6 grid grid-cols-2 sm:grid-cols-3 gap-5 text-xs md:text-sm">
-              <div className="space-y-1">
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Destination</p>
-                <p className="font-semibold text-[var(--ds-text)]">{lead.preferredDestination || "Not specified"}</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Program / Major</p>
-                <p className="font-semibold text-[var(--ds-text)]">{lead.course || "General Counselling"}</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Target Intake</p>
-                <p className="font-bold text-[var(--ds-accent)]">{lead.intake || "Upcoming intake"}</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Annual Budget</p>
-                <p className="font-medium text-[var(--ds-text)]">{lead.budget || "To be discussed"}</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Lead Source</p>
-                <p className="font-medium text-[var(--ds-text)]">{lead.leadSource}</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-[var(--ds-text-secondary)] text-[11px] font-semibold">Next Follow-up Due</p>
-                <p className="font-bold text-[var(--ds-warning)]">{lead.nextFollowUp}</p>
+              <div>
+                <p className="text-[12px] text-[var(--pw-ink-secondary)]">Lead Source</p>
+                <p className="font-medium text-[var(--pw-ink)] mt-0.5">{lead.leadSource}</p>
               </div>
             </div>
             {lead.message && (
-              <div className="mx-6 mb-6 p-4 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-accent)] text-xs">
-                <div className="flex items-center gap-2 mb-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-[var(--ds-accent)]" />
-                  <span className="font-semibold text-[var(--ds-text)]">Initial Website Inquiry Submission:</span>
-                </div>
-                <p className="text-[var(--ds-text-secondary)] italic leading-relaxed">&ldquo;{lead.message}&rdquo;</p>
+              <div className="rounded-[14px] bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)] p-4 text-[13px]">
+                <p className="text-[12px] font-semibold text-[var(--pw-ink)] mb-1">Enquiry Message</p>
+                <p className="text-[var(--pw-ink-secondary)] leading-relaxed">{lead.message}</p>
               </div>
             )}
-          </div>
+          </section>
 
-          {/* Section 4: Chronological Journey Timeline */}
-          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] overflow-hidden">
-            <div className="px-6 py-4 border-b border-[var(--ds-border)] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)]">
-                  <Clock className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-[var(--ds-text)]">Student Journey Pipeline & Milestones</h3>
-                  <p className="text-[11px] text-[var(--ds-text-secondary)]">
-                    Progression tracking from initial contact to visa issuance
-                  </p>
-                </div>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setShowAddTimelineModal(true)}
-                className="text-xs rounded-[8px] h-8 px-3 border-[var(--ds-border)] bg-[var(--ds-bg)] hover:bg-[var(--ds-accent-subtle)] text-[var(--ds-text)] hover:text-[var(--ds-accent)]"
-              >
-                <Plus className="h-3.5 w-3.5 mr-1" /> Add Milestone
-              </Button>
-            </div>
-
-            <div className="p-6">
-              {/* Visual Pipeline Bar */}
-              <div className="pb-6 mb-6 border-b border-[var(--ds-border)] overflow-x-auto custom-scrollbar">
-                <div className="flex items-center min-w-[650px] gap-2">
-                  {standardStages.map((stage, i) => {
-                    const isPassed =
-                      lead.status === "Converted to Student" ||
-                      (lead.status === "Application Started" && i <= 4) ||
-                      (lead.status === "Counselling Completed" && i <= 2) ||
-                      (lead.status === "Contacted" && i <= 1) ||
-                      i === 0
-                    return (
-                      <div key={stage} className="flex items-center gap-2 flex-1">
-                        <div
-                          className={`flex items-center justify-center h-7 px-3 rounded-[4px] text-[10px] font-bold whitespace-nowrap border transition-all ${
-                            isPassed
-                              ? "bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] border-[var(--ds-accent)]"
-                              : "bg-[var(--ds-bg)] text-[var(--ds-text-secondary)] border-[var(--ds-border)]"
-                          }`}
-                        >
-                          {i + 1}. {stage}
-                        </div>
-                        {i < standardStages.length - 1 && (
-                          <ChevronRight className="h-3.5 w-3.5 text-[var(--ds-text-secondary)] shrink-0" />
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-
-              {/* Chronological Timeline items */}
-              <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-[var(--ds-bg)]">
-                {timeline.map((item) => (
-                  <div key={item.id} className="relative group">
-                    <div className="absolute -left-[27px] top-1 h-3.5 w-3.5 rounded-[4px] bg-[var(--ds-accent)] ring-4 ring-[var(--ds-surface)] border border-[var(--ds-border)]" />
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <h4 className="text-sm font-bold text-[var(--ds-text)]">{item.title}</h4>
-                        <span className="text-[11px] text-[var(--ds-text-secondary)] tabular-nums">{item.timestamp}</span>
-                      </div>
-                      <p className="text-xs text-[var(--ds-text-secondary)] mt-1 leading-relaxed">{item.description}</p>
-                      <p className="text-[10px] text-[var(--ds-accent)]/90 mt-1.5 font-medium flex items-center gap-1">
-                        <span>Logged by:</span>
-                        <strong className="text-[var(--ds-text)]">{item.actor}</strong>
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Column: Internal Notes & Status Management */}
-        <div className="space-y-6">
-          {/* Status Change Selector */}
-          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] overflow-hidden">
-            <div className="px-5 py-4 border-b border-[var(--ds-border)]">
-              <h3 className="text-sm font-bold text-[var(--ds-text)]">Update Lead Status</h3>
-              <p className="text-[11px] text-[var(--ds-text-secondary)] mt-0.5">Control progression through CRM lifecycle</p>
-            </div>
-            <div className="p-5 space-y-3">
-              <NativeSelect
-                value={lead.status}
-                onChange={(e) => handleStatusChange(e.target.value as LeadStatus)}
-                className="w-full h-10 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] px-3 text-xs text-[var(--ds-text)] font-semibold outline-none focus:ring-1 focus:ring-[var(--ds-accent)]/25"
-              >
-                <option value="New" className="bg-[var(--ds-bg)] text-[var(--ds-text)]">New</option>
-                <option value="Contacted" className="bg-[var(--ds-bg)] text-[var(--ds-text)]">Contacted</option>
-                <option value="Counselling Scheduled" className="bg-[var(--ds-bg)] text-[var(--ds-text)]">Counselling Scheduled</option>
-                <option value="Counselling Completed" className="bg-[var(--ds-bg)] text-[var(--ds-text)]">Counselling Completed</option>
-                <option value="Interested" className="bg-[var(--ds-bg)] text-[var(--ds-text)]">Interested</option>
-                <option value="Application Started" className="bg-[var(--ds-bg)] text-[var(--ds-text)]">Application Started</option>
-                <option value="Converted to Student" className="bg-[var(--ds-bg)] text-[var(--ds-text)]">Converted to Student</option>
-                <option value="Not Interested" className="bg-[var(--ds-bg)] text-[var(--ds-text)]">Not Interested</option>
-                <option value="Lost" className="bg-[var(--ds-bg)] text-[var(--ds-text)]">Lost</option>
-              </NativeSelect>
-
-              <div className="text-[11px] text-[var(--ds-text-secondary)] leading-relaxed pt-1">
-                Moving this lead to <strong className="text-[var(--ds-success)]">&ldquo;Converted to Student&rdquo;</strong> will automatically generate an active student record for admission tracking.
-              </div>
-            </div>
-          </div>
-
-          {/* Internal Notes System */}
-          <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] overflow-hidden">
-            <div className="px-5 py-4 border-b border-[var(--ds-border)] flex items-center justify-between">
+          {/* Activity History */}
+          <section className="rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-6 space-y-5">
+            <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-bold text-[var(--ds-text)] flex items-center gap-1.5">
-                  <FileText className="h-4 w-4 text-[var(--ds-accent)]" /> Counsellor Internal Notes
-                </h3>
-                <p className="text-[11px] text-[var(--ds-text-secondary)] mt-0.5">
-                  Private team discussion & log
+                <h2 className="text-[16px] font-semibold text-[var(--pw-ink)]">Activity History</h2>
+                <p className="text-[12px] text-[var(--pw-ink-secondary)]">
+                  Chronological progress from enquiry intake onward
                 </p>
               </div>
-              <span className="text-xs px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-accent)] font-bold text-[var(--ds-accent)]">
-                {notes.length}
-              </span>
+              <PwButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setTimelineErr(null)
+                  setShowAddTimelineModal(true)
+                }}
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Add Milestone</span>
+              </PwButton>
             </div>
 
-            <div className="p-5 space-y-4">
-              {/* Add Note Form */}
-              <form onSubmit={handleAddNote} className="space-y-2.5">
-                <textarea
-                  value={newNote}
-                  onChange={(e) => setNewNote(e.target.value)}
-                  placeholder="Add confidential discussion note, meeting summary, or follow-up notes..."
-                  rows={3}
-                  className="w-full rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] p-3 text-xs text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] outline-none focus:border-[var(--ds-accent)] focus:ring-1 focus:ring-[var(--ds-accent)]/25"
-                />
-                <div className="flex justify-end">
-                  <Button
-                    type="submit"
-                    size="sm"
-                    className="h-8 text-xs font-semibold rounded-[8px] bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white"
-                  >
-                    <Send className="h-3 w-3 mr-1.5" /> Post Note
-                  </Button>
-                </div>
-              </form>
-
-              {/* Notes List */}
-              <div className="space-y-3 pt-2">
-                {notes.length === 0 ? (
-                  <p className="text-xs text-[var(--ds-text-secondary)] text-center py-4 italic">
-                    No notes recorded yet. Add initial discussion summary above.
+            <div className="relative pl-5 space-y-5 before:absolute before:left-[6px] before:top-2 before:bottom-2 before:w-0.5 before:bg-[var(--pw-border)]">
+              {timeline.map((item) => (
+                <div key={item.id} className="relative">
+                  <span className="absolute -left-[20px] top-1.5 h-3 w-3 rounded-full bg-[var(--pw-orange)] ring-4 ring-[var(--pw-surface)]" />
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[14px] font-semibold text-[var(--pw-ink)]">{item.title}</p>
+                    <span className="text-[12px] text-[var(--pw-ink-secondary)] tabular-nums shrink-0">
+                      {item.timestamp}
+                    </span>
+                  </div>
+                  {item.description && (
+                    <p className="text-[13px] text-[var(--pw-ink-secondary)] mt-0.5">
+                      {item.description}
+                    </p>
+                  )}
+                  <p className="text-[11px] text-[var(--pw-ink-muted)] mt-1">
+                    Logged by {item.actor}
                   </p>
-                ) : (
-                  notes
-                    .sort((a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0))
-                    .map((note) => (
-                      <div
-                        key={note.id}
-                        className={`p-3.5 rounded-[8px] border transition-all text-xs space-y-2 ${
-                          note.isPinned
-                            ? "bg-[var(--ds-accent-subtle)] border-[var(--ds-accent)]"
-                            : "bg-[var(--ds-bg)] border-[var(--ds-border)]"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-1.5 font-bold text-[var(--ds-text)]">
-                            <span>{note.author}</span>
-                            <span className="text-[10px] text-[var(--ds-text-secondary)] font-normal">({note.role})</span>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <button
-                              onClick={() => handleTogglePin(note.id)}
-                              className={`p-1 rounded hover:bg-[var(--ds-bg)] transition-colors ${
-                                note.isPinned ? "text-[var(--ds-accent)]" : "text-[var(--ds-text-secondary)]"
-                              }`}
-                              title={note.isPinned ? "Unpin note" : "Pin note to top"}
-                            >
-                              <Pin className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              onClick={() => handleDeleteNote(note.id)}
-                              className="p-1 rounded text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] transition-colors"
-                              title="Delete note"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                        <p className="text-[var(--ds-text-secondary)] leading-relaxed whitespace-pre-wrap">{note.content}</p>
-                        <div className="text-[10px] text-[var(--ds-text-secondary)]">{note.timestamp}</div>
-                      </div>
-                    ))
-                )}
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        {/* Right Column: Stage, Next Follow-up & Notes */}
+        <div className="space-y-6">
+          <section className="rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-5 space-y-4">
+            <h2 className="text-[15px] font-semibold text-[var(--pw-ink)]">Stage &amp; Next Follow-up</h2>
+            <PwSelect
+              label="Pipeline status"
+              value={lead.status}
+              disabled={isSaving}
+              onChange={(e) => handleStatusChange(e.target.value as LeadStatus)}
+            >
+              <option value="New">New</option>
+              <option value="Contacted">Contacted</option>
+              <option value="Counselling Scheduled">Counselling Scheduled</option>
+              <option value="Counselling Completed">Counselling Completed</option>
+              <option value="Interested">Interested</option>
+              <option value="Application Started">Application Started</option>
+              <option value="Converted to Student">Converted to Student</option>
+              <option value="Not Interested">Not Interested</option>
+              <option value="Lost">Lost</option>
+            </PwSelect>
+
+            <div className="pt-3 border-t border-[var(--pw-border)] space-y-2.5">
+              <div className="flex items-center justify-between text-[12px]">
+                <span className="font-medium text-[var(--pw-ink)] flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 text-[var(--pw-orange)]" aria-hidden="true" />
+                  Next Follow-up
+                </span>
+                <span className="text-[var(--pw-ink-secondary)] tabular-nums">
+                  {lead.nextFollowUp}
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <PwInput
+                  type="date"
+                  aria-label="Next follow-up date"
+                  value={followupDate}
+                  onChange={(e) => setFollowupDate(e.target.value)}
+                />
+                <PwButton
+                  type="button"
+                  variant="dark"
+                  size="md"
+                  loading={savingFollowup}
+                  onClick={handleSaveFollowup}
+                >
+                  Save
+                </PwButton>
               </div>
             </div>
-          </div>
+          </section>
+
+          {/* Notes */}
+          <section className="rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[15px] font-semibold text-[var(--pw-ink)] flex items-center gap-1.5">
+                <FileText className="h-4 w-4 text-[var(--pw-orange)]" aria-hidden="true" />
+                Notes ({notes.length})
+              </h2>
+            </div>
+
+            <form onSubmit={handleAddNote} className="space-y-2.5">
+              <PwTextarea
+                rows={3}
+                placeholder="Add call summary, guidance notes, or follow-up reminder..."
+                value={newNote}
+                onChange={(e) => setNewNote(e.target.value)}
+              />
+              <div className="flex justify-end">
+                <PwButton type="submit" variant="primary" size="sm" loading={isSaving}>
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Post Note</span>
+                </PwButton>
+              </div>
+            </form>
+
+            {notes.length === 0 ? (
+              <p className="text-[12px] text-[var(--pw-ink-secondary)] text-center py-4 italic">
+                No notes recorded yet.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {notes
+                  .sort((a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0))
+                  .map((note) => (
+                    <div
+                      key={note.id}
+                      className={`p-3.5 rounded-[14px] border text-[13px] space-y-1.5 ${
+                        note.isPinned
+                          ? "bg-[var(--pw-orange-soft)] border-[var(--pw-orange)]/40"
+                          : "bg-[var(--pw-surface-subtle)] border-[var(--pw-border)]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[var(--pw-ink)] text-[12px]">
+                          {note.author}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleTogglePin(note.id)}
+                            className={`p-1 rounded-[9999px] cursor-pointer ${
+                              note.isPinned
+                                ? "text-[var(--pw-orange)]"
+                                : "text-[var(--pw-ink-muted)] hover:text-[var(--pw-ink)]"
+                            }`}
+                            title={note.isPinned ? "Unpin note" : "Pin note"}
+                            aria-label={note.isPinned ? "Unpin note" : "Pin note"}
+                          >
+                            <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteNote(note.id)}
+                            className="p-1 rounded-[9999px] text-[var(--pw-ink-muted)] hover:text-[var(--pw-danger)] cursor-pointer"
+                            title="Delete note"
+                            aria-label="Delete note"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                      <p className="text-[var(--pw-ink)] whitespace-pre-wrap leading-relaxed">
+                        {note.content}
+                      </p>
+                      <p className="text-[11px] text-[var(--pw-ink-muted)] tabular-nums">
+                        {note.timestamp}
+                      </p>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </section>
         </div>
       </div>
 
-      {/* Manual Timeline Event Modal */}
-      {showAddTimelineModal && (
-        <div className="fixed inset-0 z-50 bg-[var(--ds-bg)] flex items-center justify-center p-4">
-          <div className="bg-[var(--ds-surface)] border border-[var(--ds-border)] rounded-[8px] p-6 max-w-md w-full space-y-4">
-            <h3 className="text-base font-bold text-[var(--ds-text)]">Add Custom Timeline Milestone</h3>
-            <p className="text-xs text-[var(--ds-text-secondary)]">
-              Record a significant action, student meeting, or document submission.
-            </p>
-            <input
-              type="text"
-              value={newTimelineTitle}
-              onChange={(e) => setNewTimelineTitle(e.target.value)}
-              placeholder="e.g. Conducted mock visa interview with student"
-              className="w-full rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-bg)] p-3 text-xs text-[var(--ds-text)] placeholder:text-[var(--ds-text-secondary)] outline-none focus:border-[var(--ds-accent)]"
-              autoFocus
+      {/* Add Timeline Milestone Modal */}
+      <PwModal
+        open={showAddTimelineModal}
+        onOpenChange={setShowAddTimelineModal}
+        title="Add Timeline Milestone"
+        description="Log a counselling call, meeting, or submission event."
+        footer={
+          <>
+            <PwButton
+              type="button"
+              variant="secondary"
+              onClick={() => setShowAddTimelineModal(false)}
+              disabled={savingMilestone}
+            >
+              Cancel
+            </PwButton>
+            <PwButton
+              type="submit"
+              form="lead-milestone-form"
+              variant="primary"
+              loading={savingMilestone}
+            >
+              Save Milestone
+            </PwButton>
+          </>
+        }
+      >
+        <form id="lead-milestone-form" onSubmit={handleAddTimeline} className="space-y-3">
+          <PwInput
+            label="Milestone title *"
+            placeholder="e.g. Conducted initial profile counselling session"
+            value={newTimelineTitle}
+            error={timelineErr || undefined}
+            onChange={(e) => {
+              setNewTimelineTitle(e.target.value)
+              if (timelineErr) setTimelineErr(null)
+            }}
+            autoFocus
+          />
+        </form>
+      </PwModal>
+
+      {/* Edit Lead Modal */}
+      <PwModal
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        title="Edit Lead Details"
+        size="lg"
+        footer={
+          <>
+            <PwButton
+              type="button"
+              variant="secondary"
+              onClick={() => setEditOpen(false)}
+              disabled={savingEdit}
+            >
+              Cancel
+            </PwButton>
+            <PwButton type="submit" form="lead-edit-form" variant="primary" loading={savingEdit}>
+              Save Changes
+            </PwButton>
+          </>
+        }
+      >
+        <form id="lead-edit-form" noValidate onSubmit={handleSaveEdit} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <PwInput
+              label="Full name *"
+              value={editForm.fullName}
+              error={editErrors.fullName}
+              onChange={(e) => {
+                setEditForm((p) => ({ ...p, fullName: e.target.value }))
+                if (editErrors.fullName) setEditErrors((er) => ({ ...er, fullName: "" }))
+              }}
             />
-            <div className="flex justify-end gap-2.5 pt-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowAddTimelineModal(false)}
-                className="text-xs text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] hover:bg-[var(--ds-bg)] rounded-[8px]"
-              >
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                onClick={handleAddTimeline}
-                className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white rounded-[8px] text-xs font-semibold"
-              >
-                Save Milestone
-              </Button>
-            </div>
+            <PwInput
+              label="Phone *"
+              type="tel"
+              value={editForm.phone}
+              error={editErrors.phone}
+              onChange={(e) => {
+                setEditForm((p) => ({ ...p, phone: e.target.value }))
+                if (editErrors.phone) setEditErrors((er) => ({ ...er, phone: "" }))
+              }}
+            />
           </div>
-        </div>
-      )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <PwInput
+              label="Email"
+              type="email"
+              value={editForm.email}
+              error={editErrors.email}
+              onChange={(e) => {
+                setEditForm((p) => ({ ...p, email: e.target.value }))
+                if (editErrors.email) setEditErrors((er) => ({ ...er, email: "" }))
+              }}
+            />
+            <PwSelect
+              label="Destination"
+              value={editForm.destination}
+              onChange={(e) => setEditForm((p) => ({ ...p, destination: e.target.value }))}
+            >
+              <option value="United Kingdom">United Kingdom</option>
+              <option value="Canada">Canada</option>
+              <option value="United States">United States</option>
+              <option value="Australia">Australia</option>
+              <option value="Germany">Germany</option>
+              <option value="Ireland">Ireland</option>
+            </PwSelect>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <PwInput
+              label="Course"
+              value={editForm.course}
+              onChange={(e) => setEditForm((p) => ({ ...p, course: e.target.value }))}
+            />
+            <PwInput
+              label="Intake"
+              value={editForm.intake}
+              onChange={(e) => setEditForm((p) => ({ ...p, intake: e.target.value }))}
+            />
+            <PwInput
+              label="City"
+              value={editForm.city}
+              onChange={(e) => setEditForm((p) => ({ ...p, city: e.target.value }))}
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <PwInput
+              label="Qualification"
+              value={editForm.qualification}
+              onChange={(e) => setEditForm((p) => ({ ...p, qualification: e.target.value }))}
+            />
+            <PwSelect
+              label="Priority"
+              value={editForm.priority}
+              onChange={(e) => setEditForm((p) => ({ ...p, priority: e.target.value }))}
+            >
+              <option value="urgent">Urgent</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </PwSelect>
+          </div>
+          <PwTextarea
+            label="Enquiry message"
+            rows={3}
+            value={editForm.message}
+            onChange={(e) => setEditForm((p) => ({ ...p, message: e.target.value }))}
+          />
+        </form>
+      </PwModal>
     </div>
   )
 }

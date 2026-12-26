@@ -1,5 +1,6 @@
 import type { Lead } from "@/lib/crm-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error";
 
 export const LEAD_STATUS_DB_TO_UI: Record<string, Lead["status"]> = {
   new: "New",
@@ -185,7 +186,7 @@ export async function convertLeadToStudentRecord(
       .single();
 
     if (insertError || !insertedStudent) {
-      throw new Error(insertError?.message || "Failed to create student record.");
+      throw new Error(toFriendlyErrorMessage(insertError, "Failed to create student record."));
     }
     studentId = insertedStudent.id;
   }
@@ -201,7 +202,12 @@ export async function convertLeadToStudentRecord(
     .eq("id", lead.id);
 
   if (leadUpdateError) {
-    throw new Error(leadUpdateError.message || "Student created, but failed to update lead status.");
+    throw new Error(
+      toFriendlyErrorMessage(
+        leadUpdateError,
+        "Student created, but failed to update lead status."
+      )
+    );
   }
 
   // Record conversion milestone on timeline (best-effort after conversion)

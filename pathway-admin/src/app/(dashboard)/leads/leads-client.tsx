@@ -2,48 +2,110 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { NativeSelect } from "@/components/ui/select"
 import {
-  Search,
-  Download,
   Phone,
   MessageCircle,
+  Search,
   Calendar,
   Trash2,
+  Download,
   Users,
+  Plus,
+  Mail,
+  MapPin,
+  Clock,
+  Pencil,
+  UserPlus,
+  ExternalLink,
+  Send,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Card, CardContent } from "@/components/ui/card"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { PriorityBadge } from "@/components/ui/status-badge"
-import { EmptyState } from "@/components/ui/empty-state"
+import type { Lead } from "@/lib/crm-types"
+
+type LeadStatus = Lead["status"]
+import { createClient } from "@/lib/supabase/client"
 import {
-  ClearFiltersButton,
+  convertLeadToStudentRecord,
+  LEAD_STATUS_UI_TO_DB,
+  mapDbLeadToLead,
+} from "@/lib/leads/lead-mapper"
+import {
   ListPagination,
   SortableHead,
   SortState,
   toggleSort,
 } from "@/components/ui/data-table-controls"
-import type { Lead } from "@/lib/crm-types"
-import { toast } from "sonner"
-import { createClient } from "@/lib/supabase/client"
 import {
-  LEAD_STATUS_UI_TO_DB,
-  convertLeadToStudentRecord,
-  mapDbLeadToLead,
-} from "@/lib/leads/lead-mapper"
+  PwButton,
+  PwDrawer,
+  PwEmptyState,
+  PwErrorState,
+  PwInput,
+  PwModal,
+  PwSelect,
+  PwStatusBadge,
+  PwTableSkeleton,
+  PwTabs,
+  PwTextarea,
+  pwToast,
+} from "@/components/design-system"
 
-type LeadSortKey = "name" | "destination" | "source" | "counsellor" | "status" | "priority" | "createdDate"
+type LeadSortKey =
+  | "name"
+  | "destination"
+  | "source"
+  | "counsellor"
+  | "status"
+  | "priority"
+  | "createdDate"
 
-const PRIORITY_RANK: Record<string, number> = {
-  Urgent: 4,
-  High: 3,
-  Medium: 2,
-  Low: 1,
+const PRIORITY_RANK: Record<string, number> = { Urgent: 4, High: 3, Medium: 2, Low: 1 }
+const PAGE_SIZE = 15
+
+interface LeadDrawerNote {
+  id: string
+  author: string
+  content: string
+  timestamp: string
 }
 
-const PAGE_SIZE = 15
+interface LeadDrawerTimeline {
+  id: string
+  title: string
+  description: string
+  timestamp: string
+  actor: string
+}
+
+interface LeadFormState {
+  id?: string
+  fullName: string
+  phone: string
+  email: string
+  destination: string
+  course: string
+  intake: string
+  qualification: string
+  city: string
+  leadSource: string
+  priority: string
+  nextFollowup: string
+  message: string
+}
+
+const EMPTY_LEAD_FORM: LeadFormState = {
+  fullName: "",
+  phone: "",
+  email: "",
+  destination: "United Kingdom",
+  course: "",
+  intake: "Sept 2026",
+  qualification: "",
+  city: "",
+  leadSource: "Website",
+  priority: "medium",
+  nextFollowup: "",
+  message: "",
+}
 
 export function LeadsClientView({
   initialTab = "all",
@@ -53,6 +115,7 @@ export function LeadsClientView({
   const [activeTab, setActiveTab] = React.useState<"all" | "enquiries" | "uncontacted">(initialTab)
   const [leads, setLeads] = React.useState<Lead[]>([])
   const [loading, setLoading] = React.useState(true)
+  const [loadError, setLoadError] = React.useState<string | null>(null)
   const [search, setSearch] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState("ALL")
   const [priorityFilter, setPriorityFilter] = React.useState("ALL")
@@ -65,36 +128,54 @@ export function LeadsClientView({
   })
   const [page, setPage] = React.useState(1)
 
+  // Quick Detail Drawer state
+  const [drawerLead, setDrawerLead] = React.useState<Lead | null>(null)
+  const [drawerLoading, setDrawerLoading] = React.useState(false)
+  const [drawerNotes, setDrawerNotes] = React.useState<LeadDrawerNote[]>([])
+  const [drawerTimeline, setDrawerTimeline] = React.useState<LeadDrawerTimeline[]>([])
+  const [drawerFollowupDate, setDrawerFollowupDate] = React.useState("")
+  const [savingFollowup, setSavingFollowup] = React.useState(false)
+  const [newDrawerNote, setNewDrawerNote] = React.useState("")
+  const [savingNote, setSavingNote] = React.useState(false)
+
+  // Add / Edit Lead Modal state
+  const [formOpen, setFormOpen] = React.useState(false)
+  const [leadForm, setLeadForm] = React.useState<LeadFormState>(EMPTY_LEAD_FORM)
+  const [formErrors, setFormErrors] = React.useState<Record<string, string>>({})
+  const [savingForm, setSavingForm] = React.useState(false)
+
   React.useEffect(() => {
     setActiveTab(initialTab)
   }, [initialTab])
 
-  React.useEffect(() => {
-    const supabase = createClient()
+  const fetchLiveLeads = React.useCallback(async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from("leads")
+        .select("*, profiles(full_name)")
+        .order("created_at", { ascending: false })
 
-    async function fetchLiveLeads() {
-      try {
-        const { data, error } = await supabase
-          .from("leads")
-          .select("*, profiles(full_name)")
-          .order("created_at", { ascending: false })
-
-        if (error) {
-          toast.error("Failed to load leads: " + error.message)
-          return
-        }
-        if (data !== null) {
-          setLeads(data.map((row) => mapDbLeadToLead(row, "LD")))
-        }
-      } catch (err: unknown) {
-        toast.error(err instanceof Error ? err.message : "Failed to load leads")
-      } finally {
-        setLoading(false)
+      if (error) {
+        setLoadError(error.message)
+        return
       }
+      if (data !== null) {
+        setLeads(data.map((row) => mapDbLeadToLead(row, "LD")))
+      }
+    } catch (err: unknown) {
+      setLoadError(err instanceof Error ? err.message : "Failed to load leads")
+    } finally {
+      setLoading(false)
     }
+  }, [])
 
+  React.useEffect(() => {
     fetchLiveLeads()
 
+    const supabase = createClient()
     const channel = supabase
       .channel("leads_client_sync")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "leads" }, (payload) => {
@@ -104,12 +185,14 @@ export function LeadsClientView({
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "leads" }, (payload) => {
         const updatedLead = mapDbLeadToLead(payload.new)
         setLeads((prev) => prev.map((l) => (l.id === updatedLead.id ? updatedLead : l)))
+        setDrawerLead((prev) => (prev && prev.id === updatedLead.id ? updatedLead : prev))
       })
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "leads" }, (payload) => {
         const deletedId = payload.old?.id
         if (deletedId) {
           setLeads((prev) => prev.filter((l) => l.id !== deletedId))
           setSelectedLeads((prev) => prev.filter((selId) => selId !== deletedId))
+          setDrawerLead((prev) => (prev && prev.id === deletedId ? null : prev))
         }
       })
       .subscribe()
@@ -117,11 +200,249 @@ export function LeadsClientView({
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [])
+  }, [fetchLiveLeads])
 
   React.useEffect(() => {
     setPage(1)
   }, [activeTab, search, statusFilter, priorityFilter, destFilter, sourceFilter, sort])
+
+  const loadDrawerExtras = React.useCallback(async (leadItem: Lead) => {
+    setDrawerLoading(true)
+    setDrawerFollowupDate(
+      leadItem.nextFollowUp && /^\d{4}-\d{2}-\d{2}/.test(leadItem.nextFollowUp)
+        ? leadItem.nextFollowUp.slice(0, 10)
+        : ""
+    )
+    try {
+      const supabase = createClient()
+      const [notesRes, tlRes] = await Promise.all([
+        supabase
+          .from("notes")
+          .select("id, content, created_at, profiles(full_name)")
+          .eq("lead_id", leadItem.id)
+          .order("created_at", { ascending: false })
+          .limit(20),
+        supabase
+          .from("lead_timeline")
+          .select("id, title, description, actor_name, created_at")
+          .eq("lead_id", leadItem.id)
+          .order("created_at", { ascending: false })
+          .limit(20),
+      ])
+
+      if (notesRes.data) {
+        setDrawerNotes(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          notesRes.data.map((n: any) => ({
+            id: n.id,
+            author: n.profiles?.full_name || "Owner",
+            content: n.content,
+            timestamp: n.created_at ? new Date(n.created_at).toLocaleString("en-IN") : "",
+          }))
+        )
+      } else {
+        setDrawerNotes([])
+      }
+
+      if (tlRes.data) {
+        setDrawerTimeline(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          tlRes.data.map((t: any) => ({
+            id: t.id,
+            title: t.title,
+            description: t.description || "",
+            actor: t.actor_name || "Owner",
+            timestamp: t.created_at ? new Date(t.created_at).toLocaleString("en-IN") : "",
+          }))
+        )
+      } else {
+        setDrawerTimeline([])
+      }
+    } finally {
+      setDrawerLoading(false)
+    }
+  }, [])
+
+  const openLeadDrawer = (leadItem: Lead) => {
+    setDrawerLead(leadItem)
+    setNewDrawerNote("")
+    loadDrawerExtras(leadItem)
+  }
+
+  const openAddModal = () => {
+    setLeadForm(EMPTY_LEAD_FORM)
+    setFormErrors({})
+    setFormOpen(true)
+  }
+
+  const openEditModal = (leadItem: Lead) => {
+    setLeadForm({
+      id: leadItem.id,
+      fullName: leadItem.name,
+      phone: leadItem.phone,
+      email: leadItem.email,
+      destination: leadItem.preferredDestination,
+      course: leadItem.course === "Higher Education" ? "" : leadItem.course,
+      intake: leadItem.intake === "Upcoming Intake" ? "" : leadItem.intake,
+      qualification: leadItem.qualification === "Graduate" ? "" : leadItem.qualification,
+      city: leadItem.city || "",
+      leadSource: leadItem.leadSource,
+      priority: leadItem.priority.toLowerCase(),
+      nextFollowup:
+        leadItem.nextFollowUp && /^\d{4}-\d{2}-\d{2}/.test(leadItem.nextFollowUp)
+          ? leadItem.nextFollowUp.slice(0, 10)
+          : "",
+      message: leadItem.message || "",
+    })
+    setFormErrors({})
+    setFormOpen(true)
+  }
+
+  const handleSaveLeadForm = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const errs: Record<string, string> = {}
+    if (leadForm.fullName.trim().length < 2) {
+      errs.fullName = "Please enter the applicant's full name (min 2 characters)."
+    }
+    const digits = leadForm.phone.replace(/\D/g, "")
+    if (digits.length < 7 || digits.length > 15) {
+      errs.phone = "Enter a valid contact phone number (7–15 digits)."
+    }
+    if (leadForm.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(leadForm.email.trim())) {
+      errs.email = "Enter a valid email address or leave blank."
+    }
+    setFormErrors(errs)
+    if (Object.keys(errs).length > 0) return
+
+    setSavingForm(true)
+    try {
+      const supabase = createClient()
+      const payload = {
+        full_name: leadForm.fullName.trim(),
+        phone: leadForm.phone.trim(),
+        email: leadForm.email.trim() || null,
+        destination: leadForm.destination,
+        course: leadForm.course.trim() || null,
+        intake: leadForm.intake.trim() || null,
+        qualification: leadForm.qualification.trim() || null,
+        city: leadForm.city.trim() || null,
+        lead_source: leadForm.leadSource,
+        priority: leadForm.priority,
+        next_followup_at: leadForm.nextFollowup
+          ? new Date(`${leadForm.nextFollowup}T11:30:00+05:30`).toISOString()
+          : null,
+        message: leadForm.message.trim() || null,
+        updated_at: new Date().toISOString(),
+      }
+
+      if (leadForm.id) {
+        const { data, error } = await supabase
+          .from("leads")
+          .update(payload)
+          .eq("id", leadForm.id)
+          .select("*, profiles(full_name)")
+          .single()
+
+        if (error || !data) throw new Error(error?.message || "Failed to update lead")
+        const updated = mapDbLeadToLead(data, "LD")
+        setLeads((prev) => prev.map((l) => (l.id === updated.id ? updated : l)))
+        if (drawerLead?.id === updated.id) setDrawerLead(updated)
+        pwToast.success("Lead details updated")
+      } else {
+        const { data: userData } = await supabase.auth.getUser()
+        const { data, error } = await supabase
+          .from("leads")
+          .insert([
+            {
+              ...payload,
+              status: "new",
+              assigned_counsellor: userData?.user?.id || null,
+            },
+          ])
+          .select("*, profiles(full_name)")
+          .single()
+
+        if (error || !data) throw new Error(error?.message || "Failed to create lead")
+        const created = mapDbLeadToLead(data, "LD")
+        setLeads((prev) => [created, ...prev.filter((l) => l.id !== created.id)])
+        await supabase.from("lead_timeline").insert([
+          {
+            lead_id: created.id,
+            stage: "New Lead",
+            title: "Lead Created in CRM",
+            description: `Added via ${leadForm.leadSource} for ${leadForm.destination}.`,
+            actor_name: "Owner",
+            completed: true,
+          },
+        ])
+        pwToast.success("Lead created in Supabase")
+      }
+      setFormOpen(false)
+    } catch (err: unknown) {
+      pwToast.error("Could not save lead", err instanceof Error ? err.message : undefined)
+    } finally {
+      setSavingForm(false)
+    }
+  }
+
+  const handleSaveDrawerFollowup = async () => {
+    if (!drawerLead) return
+    setSavingFollowup(true)
+    try {
+      const supabase = createClient()
+      const iso = drawerFollowupDate
+        ? new Date(`${drawerFollowupDate}T11:30:00+05:30`).toISOString()
+        : null
+      const { error } = await supabase
+        .from("leads")
+        .update({ next_followup_at: iso, updated_at: new Date().toISOString() })
+        .eq("id", drawerLead.id)
+      if (error) throw error
+
+      const nextLabel = drawerFollowupDate || "To be scheduled"
+      setLeads((prev) =>
+        prev.map((l) => (l.id === drawerLead.id ? { ...l, nextFollowUp: nextLabel } : l))
+      )
+      setDrawerLead((prev) => (prev ? { ...prev, nextFollowUp: nextLabel } : prev))
+      pwToast.success("Next follow-up saved")
+    } catch (err: unknown) {
+      pwToast.error("Failed to save follow-up", err instanceof Error ? err.message : undefined)
+    } finally {
+      setSavingFollowup(false)
+    }
+  }
+
+  const handleAddDrawerNote = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!drawerLead || !newDrawerNote.trim()) return
+    setSavingNote(true)
+    try {
+      const supabase = createClient()
+      const { data, error } = await supabase
+        .from("notes")
+        .insert([{ lead_id: drawerLead.id, content: newDrawerNote.trim(), is_pinned: false }])
+        .select("id, content, created_at, profiles(full_name)")
+        .single()
+      if (error || !data) throw new Error(error?.message || "Failed to save note")
+
+      setDrawerNotes((prev) => [
+        {
+          id: data.id,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          author: (data as any).profiles?.full_name || "Owner",
+          content: data.content,
+          timestamp: data.created_at ? new Date(data.created_at).toLocaleString("en-IN") : "Just now",
+        },
+        ...prev,
+      ])
+      setNewDrawerNote("")
+      pwToast.success("Note saved")
+    } catch (err: unknown) {
+      pwToast.error("Failed to save note", err instanceof Error ? err.message : undefined)
+    } finally {
+      setSavingNote(false)
+    }
+  }
 
   const tabLeads = React.useMemo(() => {
     if (activeTab === "enquiries") return leads.filter((l) => l.leadSource === "Website")
@@ -144,9 +465,10 @@ export function LeadsClientView({
     setSourceFilter("ALL")
   }
 
-  const countries = React.useMemo(() => {
-    return Array.from(new Set(leads.map((l) => l.preferredDestination).filter(Boolean))).sort()
-  }, [leads])
+  const countries = React.useMemo(
+    () => Array.from(new Set(leads.map((l) => l.preferredDestination).filter(Boolean))).sort(),
+    [leads]
+  )
 
   const filteredLeads = React.useMemo(() => {
     const q = search.toLowerCase().trim()
@@ -185,7 +507,8 @@ export function LeadsClientView({
         case "createdDate":
         default:
           return (
-            (new Date(a.createdDate || 0).getTime() - new Date(b.createdDate || 0).getTime()) * mult
+            (new Date(a.createdDate || 0).getTime() - new Date(b.createdDate || 0).getTime()) *
+            mult
           )
       }
     })
@@ -197,11 +520,7 @@ export function LeadsClientView({
   }, [filteredLeads, page])
 
   const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.checked) {
-      setSelectedLeads(pagedLeads.map((l) => l.id))
-    } else {
-      setSelectedLeads([])
-    }
+    setSelectedLeads(e.target.checked ? pagedLeads.map((l) => l.id) : [])
   }
 
   const handleSelectLead = (id: string) => {
@@ -216,6 +535,9 @@ export function LeadsClientView({
     setLeads((prev) =>
       prev.map((l) => (l.id === id ? { ...l, status: newStatus, lastContacted: today } : l))
     )
+    if (drawerLead?.id === id) {
+      setDrawerLead((prev) => (prev ? { ...prev, status: newStatus, lastContacted: today } : prev))
+    }
 
     try {
       const supabase = createClient()
@@ -234,10 +556,13 @@ export function LeadsClientView({
           .eq("id", id)
         if (error) throw error
       }
-      toast.success(`Lead status updated to ${newStatus}`)
+      pwToast.success(`Lead status updated to ${newStatus}`)
     } catch (err: unknown) {
       setLeads(previous)
-      toast.error(err instanceof Error ? err.message : "Failed to save lead status")
+      pwToast.error(
+        "Failed to save status",
+        err instanceof Error ? err.message : undefined
+      )
     }
   }
 
@@ -269,34 +594,31 @@ export function LeadsClientView({
         prev.map((l) => (targetIds.includes(l.id) ? { ...l, status: newStatus } : l))
       )
       setSelectedLeads([])
-      toast.success(`Updated ${targetIds.length} lead(s) to ${newStatus}`)
+      pwToast.success(`Updated ${targetIds.length} lead(s) to ${newStatus}`)
     } catch (err: unknown) {
       setLeads(previous)
-      toast.error(err instanceof Error ? err.message : "Failed to update selected leads")
+      pwToast.error(
+        "Failed to update selected leads",
+        err instanceof Error ? err.message : undefined
+      )
     }
   }
 
   const handleDeleteLead = async (id: string, name: string) => {
-    if (!window.confirm(`Are you sure you want to delete lead "${name}"?`)) {
-      return
-    }
-
+    if (!window.confirm(`Are you sure you want to delete lead "${name}"?`)) return
     const snapshot = leads.find((l) => l.id === id)
     setLeads((prev) => prev.filter((l) => l.id !== id))
     setSelectedLeads((prev) => prev.filter((selId) => selId !== id))
+    if (drawerLead?.id === id) setDrawerLead(null)
 
     try {
       const supabase = createClient()
       const { error } = await supabase.from("leads").delete().eq("id", id)
-      if (error) {
-        if (snapshot) setLeads((prev) => [snapshot, ...prev.filter((l) => l.id !== id)])
-        toast.error(`Failed to delete lead "${name}": ${error.message}`)
-        return
-      }
-      toast.success(`Lead "${name}" deleted`)
-    } catch {
+      if (error) throw error
+      pwToast.success(`Lead "${name}" deleted`)
+    } catch (err: unknown) {
       if (snapshot) setLeads((prev) => [snapshot, ...prev.filter((l) => l.id !== id)])
-      toast.error("Failed to delete lead")
+      pwToast.error("Failed to delete lead", err instanceof Error ? err.message : undefined)
     }
   }
 
@@ -306,24 +628,18 @@ export function LeadsClientView({
     }
     const toDelete = [...selectedLeads]
     const snapshots = leads.filter((l) => toDelete.includes(l.id))
-
     setLeads((prev) => prev.filter((l) => !toDelete.includes(l.id)))
     setSelectedLeads([])
 
     try {
       const supabase = createClient()
       const { error } = await supabase.from("leads").delete().in("id", toDelete)
-      if (error) {
-        setLeads((prev) => [...snapshots, ...prev])
-        setSelectedLeads(toDelete)
-        toast.error(`Failed to delete leads: ${error.message}`)
-        return
-      }
-      toast.success(`Deleted ${toDelete.length} leads`)
-    } catch {
+      if (error) throw error
+      pwToast.success(`Deleted ${toDelete.length} leads`)
+    } catch (err: unknown) {
       setLeads((prev) => [...snapshots, ...prev])
       setSelectedLeads(toDelete)
-      toast.error("Failed to delete leads")
+      pwToast.error("Failed to delete leads", err instanceof Error ? err.message : undefined)
     }
   }
 
@@ -356,74 +672,81 @@ export function LeadsClientView({
     ])
     const csvContent =
       "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n")
-    const encodedUri = encodeURI(csvContent)
     const link = document.createElement("a")
-    link.setAttribute("href", encodedUri)
+    link.setAttribute("href", encodeURI(csvContent))
     link.setAttribute("download", `pathway_crm_leads_${new Date().toISOString().slice(0, 10)}.csv`)
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
-    toast.success(`Exported ${filteredLeads.length} leads to CSV`)
+    pwToast.success(`Exported ${filteredLeads.length} leads to CSV`)
   }
 
   const websiteCount = leads.filter((l) => l.leadSource === "Website").length
   const uncontactedCount = leads.filter((l) => l.status === "New").length
 
   return (
-    <div className="flex flex-col gap-6 max-w-7xl mx-auto pb-16 min-w-0">
+    <div className="max-w-7xl mx-auto space-y-6 pb-12 min-w-0">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h1 className="text-[24px] font-bold text-[var(--ds-text)]">Leads</h1>
-          <p className="text-[14px] text-[var(--ds-text-secondary)] mt-0.5">
+          <h1 className="text-[28px] font-bold tracking-tight text-[var(--pw-ink)] leading-tight">
+            Leads
+          </h1>
+          <p className="text-[14px] text-[var(--pw-ink-secondary)] mt-1">
             Student enquiries from website, WhatsApp, phone and walk-ins.
           </p>
         </div>
 
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={handleExportCSV}
-          className="self-start md:self-auto"
-        >
-          <Download className="h-4 w-4 mr-1.5" />
-          Export CSV
-        </Button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <PwButton type="button" variant="secondary" size="sm" onClick={handleExportCSV}>
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span>Export CSV</span>
+          </PwButton>
+          <PwButton type="button" variant="primary" size="md" onClick={openAddModal}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>New Lead</span>
+          </PwButton>
+        </div>
       </div>
 
       {/* Tabs */}
-      <Tabs
+      <PwTabs
+        ariaLabel="Leads view filter"
         value={activeTab}
-        onValueChange={(v) => setActiveTab(v as "all" | "enquiries" | "uncontacted")}
-      >
-        <TabsList>
-          <TabsTrigger value="all">All ({leads.length})</TabsTrigger>
-          <TabsTrigger value="enquiries">Website enquiries ({websiteCount})</TabsTrigger>
-          <TabsTrigger value="uncontacted">Uncontacted ({uncontactedCount})</TabsTrigger>
-        </TabsList>
-      </Tabs>
+        onValueChange={setActiveTab}
+        items={[
+          { value: "all", label: "All", count: leads.length },
+          { value: "enquiries", label: "Website enquiries", count: websiteCount },
+          { value: "uncontacted", label: "Uncontacted", count: uncontactedCount },
+        ]}
+      />
+
+      {loadError && (
+        <PwErrorState
+          title="Could not load leads"
+          message={loadError}
+          onRetry={fetchLiveLeads}
+        />
+      )}
 
       {/* Filter & Search Bar */}
-      <Card>
-        <CardContent className="p-4 space-y-3">
-          <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
-            <div className="relative flex-1 min-w-0">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ds-text-secondary)]" />
-              <Input
-                placeholder="Search by name, email, phone, course or code..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
-              />
-            </div>
+      <div className="rounded-[var(--pw-radius-card)] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-4 space-y-3">
+        <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+          <div className="flex-1 min-w-0">
+            <PwInput
+              placeholder="Search by name, email, phone, course or code..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              leftIcon={<Search className="h-4 w-4" />}
+            />
+          </div>
 
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
-              <NativeSelect
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+            <div className="sm:w-40">
+              <PwSelect
                 aria-label="Filter by status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="h-9 sm:w-auto"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="New">New</option>
@@ -435,26 +758,28 @@ export function LeadsClientView({
                 <option value="Converted to Student">Converted to Student</option>
                 <option value="Not Interested">Not Interested</option>
                 <option value="Lost">Lost</option>
-              </NativeSelect>
+              </PwSelect>
+            </div>
 
-              <NativeSelect
+            <div className="sm:w-36">
+              <PwSelect
                 aria-label="Filter by priority"
                 value={priorityFilter}
                 onChange={(e) => setPriorityFilter(e.target.value)}
-                className="h-9 sm:w-auto"
               >
                 <option value="ALL">All Priorities</option>
                 <option value="Urgent">Urgent</option>
                 <option value="High">High</option>
                 <option value="Medium">Medium</option>
                 <option value="Low">Low</option>
-              </NativeSelect>
+              </PwSelect>
+            </div>
 
-              <NativeSelect
+            <div className="sm:w-40">
+              <PwSelect
                 aria-label="Filter by country"
                 value={destFilter}
                 onChange={(e) => setDestFilter(e.target.value)}
-                className="h-9 sm:w-auto"
               >
                 <option value="ALL">All Countries</option>
                 {countries.map((c) => (
@@ -462,13 +787,14 @@ export function LeadsClientView({
                     {c}
                   </option>
                 ))}
-              </NativeSelect>
+              </PwSelect>
+            </div>
 
-              <NativeSelect
+            <div className="sm:w-36">
+              <PwSelect
                 aria-label="Filter by source"
                 value={sourceFilter}
                 onChange={(e) => setSourceFilter(e.target.value)}
-                className="h-9 sm:w-auto"
               >
                 <option value="ALL">All Sources</option>
                 <option value="Website">Website</option>
@@ -477,305 +803,677 @@ export function LeadsClientView({
                 <option value="Walk-in">Walk-in</option>
                 <option value="Referral">Referral</option>
                 <option value="Instagram">Instagram</option>
-              </NativeSelect>
+              </PwSelect>
+            </div>
 
-              <ClearFiltersButton visible={hasActiveFilters} onClear={clearFilters} />
+            {hasActiveFilters && (
+              <PwButton type="button" variant="ghost" size="sm" onClick={clearFilters}>
+                Clear filters
+              </PwButton>
+            )}
+          </div>
+        </div>
+
+        {selectedLeads.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-[14px] bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)]">
+            <span className="text-[13px] font-semibold text-[var(--pw-ink)] tabular-nums">
+              {selectedLeads.length} lead{selectedLeads.length > 1 ? "s" : ""} selected
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <PwButton
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => handleBulkStatus("Contacted")}
+              >
+                Mark Contacted
+              </PwButton>
+              <PwButton
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => handleBulkStatus("Counselling Scheduled")}
+              >
+                Schedule Counselling
+              </PwButton>
+              <PwButton
+                type="button"
+                size="sm"
+                variant="primary"
+                onClick={() => handleBulkStatus("Converted to Student")}
+              >
+                Convert to Student
+              </PwButton>
+              <PwButton type="button" size="sm" variant="danger" onClick={handleBulkDelete}>
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Delete</span>
+              </PwButton>
             </div>
           </div>
-
-          {selectedLeads.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-[8px] bg-[var(--ds-bg)] border border-[var(--ds-border)]">
-              <span className="text-[12px] font-semibold text-[var(--ds-text)] tabular-nums">
-                {selectedLeads.length} lead{selectedLeads.length > 1 ? "s" : ""} selected
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleBulkStatus("Contacted")}
-                >
-                  Mark Contacted
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleBulkStatus("Counselling Scheduled")}
-                >
-                  Schedule Counselling
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => handleBulkStatus("Converted to Student")}
-                >
-                  Convert to Student
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="destructive"
-                  onClick={handleBulkDelete}
-                >
-                  <Trash2 className="h-3.5 w-3.5 mr-1" />
-                  Delete Selected
-                </Button>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        )}
+      </div>
 
       {/* Main Leads Table */}
-      <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] overflow-hidden">
-        <div className="overflow-x-auto custom-scrollbar">
-          <table className="w-full text-left border-collapse text-[14px] tabular-nums">
-            <thead>
-              <tr className="border-b border-[var(--ds-border)] bg-[var(--ds-bg)]">
-                <th className="py-3 px-4 w-10">
-                  <input
-                    type="checkbox"
-                    aria-label="Select all visible leads"
-                    checked={pagedLeads.length > 0 && selectedLeads.length === pagedLeads.length}
-                    onChange={handleSelectAll}
-                    className="rounded border-[var(--ds-border)] bg-[var(--ds-surface)] accent-[var(--ds-accent)] cursor-pointer"
-                  />
-                </th>
-                <SortableHead
-                  label="Lead / Student"
-                  active={sort.key === "name"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "name"))}
-                />
-                <SortableHead
-                  label="Destination & Course"
-                  active={sort.key === "destination"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "destination"))}
-                />
-                <SortableHead
-                  label="Source"
-                  active={sort.key === "source"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "source"))}
-                />
-                <SortableHead
-                  label="Counsellor"
-                  active={sort.key === "counsellor"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "counsellor"))}
-                />
-                <SortableHead
-                  label="Status"
-                  active={sort.key === "status"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "status"))}
-                />
-                <SortableHead
-                  label="Priority"
-                  active={sort.key === "priority"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "priority"))}
-                />
-                <SortableHead
-                  label="Created"
-                  active={sort.key === "createdDate"}
-                  direction={sort.direction}
-                  onSort={() => setSort((s) => toggleSort(s, "createdDate"))}
-                />
-                <th className="py-3 px-4 text-right text-[12px] font-semibold text-[var(--ds-text-secondary)]">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--ds-border)]">
-              {loading ? (
-                <tr>
-                  <td colSpan={9} className="py-12 text-center text-[var(--ds-text-secondary)]">
-                    Loading leads...
-                  </td>
-                </tr>
-              ) : tabLeads.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="p-6">
-                    <EmptyState
-                      icon={Users}
-                      title={
-                        activeTab === "enquiries"
-                          ? "No website enquiries yet"
-                          : activeTab === "uncontacted"
-                          ? "No uncontacted enquiries"
-                          : "No leads recorded yet"
-                      }
-                      description={
-                        activeTab === "uncontacted"
-                          ? "Every lead in your pipeline has already been contacted."
-                          : "Use the New menu in the top bar to add your first lead."
-                      }
-                      className="border-0"
+      <div className="rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] overflow-hidden">
+        {loading ? (
+          <PwTableSkeleton rows={6} columns={7} />
+        ) : tabLeads.length === 0 ? (
+          <div className="p-6">
+            <PwEmptyState
+              icon={Users}
+              title={
+                activeTab === "enquiries"
+                  ? "No website enquiries yet"
+                  : activeTab === "uncontacted"
+                  ? "No uncontacted enquiries"
+                  : "No leads recorded yet"
+              }
+              description={
+                activeTab === "uncontacted"
+                  ? "Every lead in your pipeline has already been contacted."
+                  : "Add a walk-in, phone, or referral lead to get started."
+              }
+              actionLabel={activeTab === "uncontacted" ? undefined : "New Lead"}
+              onAction={activeTab === "uncontacted" ? undefined : openAddModal}
+              className="border-0 shadow-none"
+            />
+          </div>
+        ) : filteredLeads.length === 0 ? (
+          <div className="p-6">
+            <PwEmptyState
+              icon={Search}
+              title="No leads match your filters"
+              description="Try adjusting your search query or clearing active filters."
+              actionLabel="Clear filters"
+              onAction={clearFilters}
+              className="border-0 shadow-none"
+            />
+          </div>
+        ) : (
+          <>
+            <div className="overflow-x-auto custom-scrollbar">
+              <table className="w-full text-left border-collapse text-[14px] tabular-nums">
+                <thead>
+                  <tr className="border-b border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] text-[var(--pw-ink-secondary)]">
+                    <th className="py-3 px-4 w-10">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all visible leads"
+                        checked={pagedLeads.length > 0 && selectedLeads.length === pagedLeads.length}
+                        onChange={handleSelectAll}
+                        className="rounded border-[var(--pw-border-strong)] accent-[var(--pw-orange)] cursor-pointer"
+                      />
+                    </th>
+                    <SortableHead
+                      label="Lead / Student"
+                      active={sort.key === "name"}
+                      direction={sort.direction}
+                      onSort={() => setSort((s) => toggleSort(s, "name"))}
                     />
-                  </td>
-                </tr>
-              ) : filteredLeads.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="p-6">
-                    <EmptyState
-                      icon={Search}
-                      title="No leads match your filters"
-                      description="Try adjusting your search query or clearing the active filters."
-                      actionLabel="Clear filters"
-                      onAction={clearFilters}
-                      className="border-0"
+                    <SortableHead
+                      label="Destination & Course"
+                      active={sort.key === "destination"}
+                      direction={sort.direction}
+                      onSort={() => setSort((s) => toggleSort(s, "destination"))}
                     />
-                  </td>
-                </tr>
-              ) : (
-                pagedLeads.map((lead) => {
-                  const isSelected = selectedLeads.includes(lead.id)
-                  const isNew = lead.status === "New"
+                    <SortableHead
+                      label="Source"
+                      active={sort.key === "source"}
+                      direction={sort.direction}
+                      onSort={() => setSort((s) => toggleSort(s, "source"))}
+                    />
+                    <SortableHead
+                      label="Counsellor"
+                      active={sort.key === "counsellor"}
+                      direction={sort.direction}
+                      onSort={() => setSort((s) => toggleSort(s, "counsellor"))}
+                    />
+                    <SortableHead
+                      label="Status"
+                      active={sort.key === "status"}
+                      direction={sort.direction}
+                      onSort={() => setSort((s) => toggleSort(s, "status"))}
+                    />
+                    <SortableHead
+                      label="Priority"
+                      active={sort.key === "priority"}
+                      direction={sort.direction}
+                      onSort={() => setSort((s) => toggleSort(s, "priority"))}
+                    />
+                    <SortableHead
+                      label="Created"
+                      active={sort.key === "createdDate"}
+                      direction={sort.direction}
+                      onSort={() => setSort((s) => toggleSort(s, "createdDate"))}
+                    />
+                    <th className="py-3 px-4 text-right text-[12px] font-semibold text-[var(--pw-ink-secondary)]">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--pw-border)]">
+                  {pagedLeads.map((lead) => {
+                    const isSelected = selectedLeads.includes(lead.id)
+                    const cleanPhone = (lead.phone || "").replace(/[^0-9]/g, "")
+                    return (
+                      <tr
+                        key={lead.id}
+                        onClick={() => openLeadDrawer(lead)}
+                        className={`cursor-pointer transition-colors ${
+                          isSelected
+                            ? "bg-[var(--pw-orange-soft)]/50"
+                            : "hover:bg-[var(--pw-surface-subtle)]"
+                        }`}
+                      >
+                        <td className="py-3.5 px-4" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${lead.name}`}
+                            checked={isSelected}
+                            onChange={() => handleSelectLead(lead.id)}
+                            className="rounded border-[var(--pw-border-strong)] accent-[var(--pw-orange)] cursor-pointer"
+                          />
+                        </td>
 
-                  return (
-                    <tr
-                      key={lead.id}
-                      className={`hover:bg-[var(--ds-bg)] transition-colors ${
-                        isSelected ? "bg-[var(--ds-accent-subtle)]" : ""
-                      }`}
-                    >
-                      <td className="py-3 px-4">
-                        <input
-                          type="checkbox"
-                          aria-label={`Select ${lead.name}`}
-                          checked={isSelected}
-                          onChange={() => handleSelectLead(lead.id)}
-                          className="rounded border-[var(--ds-border)] bg-[var(--ds-surface)] accent-[var(--ds-accent)] cursor-pointer"
-                        />
-                      </td>
-
-                      <td className="py-3 px-3 min-w-[200px]">
-                        <div className="flex items-center gap-2.5">
-                          <div className="h-8 w-8 rounded-[4px] bg-[var(--ds-accent-subtle)] border border-[var(--ds-border)] flex items-center justify-center font-semibold text-[12px] text-[var(--ds-accent)] shrink-0">
-                            {lead.avatar || lead.name.slice(0, 2).toUpperCase()}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
+                        <td className="py-3.5 px-3 min-w-[200px]">
+                          <div className="flex items-center gap-2.5">
+                            <div className="h-9 w-9 rounded-[9999px] bg-[var(--pw-ink)] text-white flex items-center justify-center font-semibold text-[12px] shrink-0">
+                              {lead.avatar || lead.name.slice(0, 2).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
                               <Link
                                 href={`/leads/${lead.id}`}
-                                className="font-semibold text-[var(--ds-text)] hover:text-[var(--ds-accent)] truncate"
+                                onClick={(e) => e.stopPropagation()}
+                                className="font-semibold text-[var(--pw-ink)] hover:text-[var(--pw-orange)] truncate block"
                               >
                                 {lead.name}
                               </Link>
-                              {isNew && (
-                                <span className="px-1.5 py-0.5 rounded-[4px] text-[12px] font-medium bg-[var(--ds-warning-subtle)] text-[var(--ds-warning)] border border-[var(--ds-border)]">
-                                  New
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[12px] text-[var(--ds-text-secondary)] flex items-center gap-1.5 mt-0.5">
-                              <span>{lead.leadCode}</span>
-                              <span>•</span>
-                              <span>{lead.phone}</span>
+                              <div className="text-[12px] text-[var(--pw-ink-secondary)] flex items-center gap-1.5 mt-0.5">
+                                <span>{lead.leadCode}</span>
+                                <span>·</span>
+                                <span>{lead.phone || "No phone"}</span>
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      </td>
+                        </td>
 
-                      <td className="py-3 px-3 min-w-[180px]">
-                        <p className="font-medium text-[var(--ds-text)]">{lead.course}</p>
-                        <p className="text-[12px] text-[var(--ds-text-secondary)] mt-0.5">
-                          {lead.preferredDestination} • {lead.intake}
-                        </p>
-                      </td>
+                        <td className="py-3.5 px-3 min-w-[180px]">
+                          <p className="font-medium text-[var(--pw-ink)]">{lead.course}</p>
+                          <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-0.5">
+                            {lead.preferredDestination} · {lead.intake}
+                          </p>
+                        </td>
 
-                      <td className="py-3 px-3 whitespace-nowrap text-[12px] text-[var(--ds-text-secondary)]">
-                        {lead.leadSource}
-                      </td>
+                        <td className="py-3.5 px-3 whitespace-nowrap text-[13px] text-[var(--pw-ink-secondary)]">
+                          {lead.leadSource}
+                        </td>
 
-                      <td className="py-3 px-3 whitespace-nowrap text-[12px] font-medium text-[var(--ds-text)]">
-                        {lead.assignedCounsellor}
-                      </td>
+                        <td className="py-3.5 px-3 whitespace-nowrap text-[13px] font-medium text-[var(--pw-ink)]">
+                          {lead.assignedCounsellor}
+                        </td>
 
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <NativeSelect
-                          aria-label={`Change status for ${lead.name}`}
-                          value={lead.status}
-                          onChange={(e) => handleStatusChange(lead.id, e.target.value as Lead["status"])}
-                          className="h-8 text-[12px]"
+                        <td className="py-3.5 px-3 whitespace-nowrap">
+                          <PwStatusBadge status={lead.status} />
+                        </td>
+
+                        <td className="py-3.5 px-3 whitespace-nowrap">
+                          <PwStatusBadge
+                            status={lead.priority}
+                            tone={
+                              lead.priority === "Urgent"
+                                ? "danger"
+                                : lead.priority === "High"
+                                ? "orange"
+                                : lead.priority === "Medium"
+                                ? "warning"
+                                : "neutral"
+                            }
+                          />
+                        </td>
+
+                        <td className="py-3.5 px-3 whitespace-nowrap text-[12px] text-[var(--pw-ink-secondary)]">
+                          <div className="flex items-center gap-1.5">
+                            <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{lead.createdDate || "—"}</span>
+                          </div>
+                        </td>
+
+                        <td
+                          className="py-3.5 px-4 text-right whitespace-nowrap"
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          <option value="New">New</option>
-                          <option value="Contacted">Contacted</option>
-                          <option value="Counselling Scheduled">Counselling Scheduled</option>
-                          <option value="Counselling Completed">Counselling Completed</option>
-                          <option value="Interested">Interested</option>
-                          <option value="Application Started">Application Started</option>
-                          <option value="Converted to Student">Converted to Student</option>
-                          <option value="Not Interested">Not Interested</option>
-                          <option value="Lost">Lost</option>
-                        </NativeSelect>
-                      </td>
+                          <div className="flex items-center justify-end gap-1.5">
+                            {cleanPhone && (
+                              <>
+                                <a
+                                  href={`tel:${lead.phone}`}
+                                  className="h-8 w-8 rounded-[9999px] border border-[var(--pw-border)] bg-[var(--pw-surface)] hover:bg-[var(--pw-surface-subtle)] text-[var(--pw-ink)] inline-flex items-center justify-center transition-colors"
+                                  title="Call Lead"
+                                  aria-label={`Call ${lead.name}`}
+                                >
+                                  <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                                </a>
+                                <a
+                                  href={`https://wa.me/${cleanPhone}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="h-8 w-8 rounded-[9999px] border border-[var(--pw-border)] bg-[var(--pw-success-soft)] hover:opacity-90 text-[var(--pw-success)] inline-flex items-center justify-center transition-opacity"
+                                  title="WhatsApp Lead"
+                                  aria-label={`WhatsApp ${lead.name}`}
+                                >
+                                  <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                                </a>
+                              </>
+                            )}
+                            <PwButton
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => openLeadDrawer(lead)}
+                            >
+                              Quick view
+                            </PwButton>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteLead(lead.id, lead.name)}
+                              className="h-8 w-8 rounded-[9999px] text-[var(--pw-ink-secondary)] hover:text-[var(--pw-danger)] hover:bg-[var(--pw-danger-soft)] inline-flex items-center justify-center transition-colors cursor-pointer"
+                              title="Delete Lead"
+                              aria-label={`Delete ${lead.name}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
 
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <PriorityBadge priority={lead.priority} />
-                      </td>
-
-                      <td className="py-3 px-3 whitespace-nowrap text-[12px] text-[var(--ds-text-secondary)]">
-                        <div className="flex items-center gap-1.5">
-                          <Calendar className="h-3.5 w-3.5" />
-                          <span>{lead.createdDate || "—"}</span>
-                        </div>
-                      </td>
-
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1">
-                          <a
-                            href={`https://wa.me/${lead.phone.replace(/[^0-9]/g, "")}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-1.5 rounded-[4px] text-[var(--ds-success)] hover:bg-[var(--ds-success-subtle)] transition-colors"
-                            title="Open WhatsApp Chat"
-                            aria-label={`WhatsApp ${lead.name}`}
-                          >
-                            <MessageCircle className="h-4 w-4" />
-                          </a>
-                          <a
-                            href={`tel:${lead.phone}`}
-                            className="p-1.5 rounded-[4px] text-[var(--ds-accent)] hover:bg-[var(--ds-accent-subtle)] transition-colors"
-                            title="Call Lead"
-                            aria-label={`Call ${lead.name}`}
-                          >
-                            <Phone className="h-4 w-4" />
-                          </a>
-                          <Button variant="ghost" size="sm" asChild>
-                            <Link href={`/leads/${lead.id}`}>Open</Link>
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDeleteLead(lead.id, lead.name)}
-                            className="h-8 w-8 text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)]"
-                            title="Delete Lead"
-                            aria-label={`Delete ${lead.name}`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <ListPagination
-          page={page}
-          pageSize={PAGE_SIZE}
-          totalItems={filteredLeads.length}
-          onPageChange={setPage}
-        />
+            <ListPagination
+              page={page}
+              pageSize={PAGE_SIZE}
+              totalItems={filteredLeads.length}
+              onPageChange={setPage}
+            />
+          </>
+        )}
       </div>
+
+      {/* Quick Detail Drawer */}
+      <PwDrawer
+        open={Boolean(drawerLead)}
+        onOpenChange={(open) => {
+          if (!open) setDrawerLead(null)
+        }}
+        title={drawerLead?.name || "Lead Details"}
+        description={
+          drawerLead
+            ? `${drawerLead.leadCode} · ${drawerLead.preferredDestination} · ${drawerLead.course}`
+            : undefined
+        }
+        width="lg"
+        footer={
+          drawerLead && (
+            <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+              <div className="flex items-center gap-2">
+                <PwButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => openEditModal(drawerLead)}
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Edit Lead</span>
+                </PwButton>
+                {drawerLead.status !== "Converted to Student" && (
+                  <PwButton
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => handleStatusChange(drawerLead.id, "Converted to Student")}
+                  >
+                    <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Convert to Student</span>
+                  </PwButton>
+                )}
+              </div>
+              <PwButton asChild variant="dark" size="sm">
+                <Link href={`/leads/${drawerLead.id}`}>
+                  <span>Full Profile</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </PwButton>
+            </div>
+          )
+        }
+      >
+        {drawerLead && (
+          <div className="space-y-6">
+            {/* Call / WhatsApp / Email Bar */}
+            <div className="flex flex-wrap items-center gap-2">
+              {drawerLead.phone && drawerLead.phone !== "Not specified" && (
+                <>
+                  <PwButton asChild variant="dark" size="sm">
+                    <a href={`tel:${drawerLead.phone}`}>
+                      <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Call {drawerLead.phone}</span>
+                    </a>
+                  </PwButton>
+                  <PwButton asChild variant="secondary" size="sm">
+                    <a
+                      href={`https://wa.me/${drawerLead.phone.replace(/[^0-9]/g, "")}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5 text-[var(--pw-success)]" aria-hidden="true" />
+                      <span>WhatsApp</span>
+                    </a>
+                  </PwButton>
+                </>
+              )}
+              {drawerLead.email && drawerLead.email !== "Not specified" && (
+                <PwButton asChild variant="secondary" size="sm">
+                  <a href={`mailto:${drawerLead.email}`}>
+                    <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Email</span>
+                  </a>
+                </PwButton>
+              )}
+            </div>
+
+            {/* Contact Info & Stage */}
+            <div className="rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] p-4 grid grid-cols-2 gap-3.5 text-[13px]">
+              <div>
+                <p className="text-[11px] font-medium text-[var(--pw-ink-secondary)]">Email</p>
+                <p className="font-medium text-[var(--pw-ink)] truncate mt-0.5">
+                  {drawerLead.email || "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-medium text-[var(--pw-ink-secondary)]">City / Origin</p>
+                <p className="font-medium text-[var(--pw-ink)] mt-0.5 inline-flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5 text-[var(--pw-ink-muted)]" aria-hidden="true" />
+                  {drawerLead.city || drawerLead.country || "India"}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-medium text-[var(--pw-ink-secondary)]">Intake</p>
+                <p className="font-medium text-[var(--pw-ink)] mt-0.5">{drawerLead.intake}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-medium text-[var(--pw-ink-secondary)]">Source</p>
+                <p className="font-medium text-[var(--pw-ink)] mt-0.5">{drawerLead.leadSource}</p>
+              </div>
+              <div className="col-span-2 pt-2 border-t border-[var(--pw-border)]">
+                <PwSelect
+                  label="Pipeline Stage"
+                  value={drawerLead.status}
+                  onChange={(e) => handleStatusChange(drawerLead.id, e.target.value as LeadStatus)}
+                >
+                  <option value="New">New</option>
+                  <option value="Contacted">Contacted</option>
+                  <option value="Counselling Scheduled">Counselling Scheduled</option>
+                  <option value="Counselling Completed">Counselling Completed</option>
+                  <option value="Interested">Interested</option>
+                  <option value="Application Started">Application Started</option>
+                  <option value="Converted to Student">Converted to Student</option>
+                  <option value="Not Interested">Not Interested</option>
+                  <option value="Lost">Lost</option>
+                </PwSelect>
+              </div>
+            </div>
+
+            {/* Next Follow-up */}
+            <div className="rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface)] p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-[14px] font-semibold text-[var(--pw-ink)] flex items-center gap-1.5">
+                  <Clock className="h-4 w-4 text-[var(--pw-orange)]" aria-hidden="true" />
+                  Next Follow-up
+                </h3>
+                <span className="text-[12px] text-[var(--pw-ink-secondary)] tabular-nums">
+                  Current: {drawerLead.nextFollowUp}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="flex-1 min-w-[160px]">
+                  <PwInput
+                    type="date"
+                    aria-label="Next follow-up date"
+                    value={drawerFollowupDate}
+                    onChange={(e) => setDrawerFollowupDate(e.target.value)}
+                  />
+                </div>
+                <PwButton
+                  type="button"
+                  variant="dark"
+                  size="md"
+                  loading={savingFollowup}
+                  onClick={handleSaveDrawerFollowup}
+                >
+                  Save Date
+                </PwButton>
+              </div>
+            </div>
+
+            {/* Notes */}
+            <div className="rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface)] p-4 space-y-3">
+              <h3 className="text-[14px] font-semibold text-[var(--pw-ink)]">
+                Notes ({drawerNotes.length})
+              </h3>
+              <form onSubmit={handleAddDrawerNote} className="space-y-2">
+                <PwTextarea
+                  rows={2}
+                  placeholder="Write a quick call summary or follow-up note..."
+                  value={newDrawerNote}
+                  onChange={(e) => setNewDrawerNote(e.target.value)}
+                />
+                <div className="flex justify-end">
+                  <PwButton type="submit" variant="primary" size="sm" loading={savingNote}>
+                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Add Note</span>
+                  </PwButton>
+                </div>
+              </form>
+              {drawerLoading ? (
+                <p className="text-[12px] text-[var(--pw-ink-secondary)]">Loading notes...</p>
+              ) : drawerNotes.length === 0 ? (
+                <p className="text-[12px] text-[var(--pw-ink-secondary)] italic">No notes added yet.</p>
+              ) : (
+                <ul className="space-y-2 max-h-48 overflow-y-auto custom-scrollbar">
+                  {drawerNotes.map((n) => (
+                    <li
+                      key={n.id}
+                      className="rounded-[12px] bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)] p-3 text-[12px]"
+                    >
+                      <div className="flex items-center justify-between text-[var(--pw-ink-secondary)] mb-1">
+                        <strong className="text-[var(--pw-ink)]">{n.author}</strong>
+                        <span className="tabular-nums">{n.timestamp}</span>
+                      </div>
+                      <p className="text-[var(--pw-ink)] whitespace-pre-wrap">{n.content}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {/* Activity History */}
+            <div className="rounded-[var(--pw-radius-card)] border border-[var(--pw-border)] bg-[var(--pw-surface)] p-4 space-y-3">
+              <h3 className="text-[14px] font-semibold text-[var(--pw-ink)]">
+                Activity History ({drawerTimeline.length})
+              </h3>
+              {drawerLoading ? (
+                <p className="text-[12px] text-[var(--pw-ink-secondary)]">Loading activity...</p>
+              ) : drawerTimeline.length === 0 ? (
+                <p className="text-[12px] text-[var(--pw-ink-secondary)] italic">
+                  Inquiry created on {drawerLead.createdDate}.
+                </p>
+              ) : (
+                <ul className="space-y-2.5 max-h-52 overflow-y-auto custom-scrollbar">
+                  {drawerTimeline.map((item) => (
+                    <li
+                      key={item.id}
+                      className="border-l-2 border-[var(--pw-orange)] pl-3 py-0.5 text-[12px]"
+                    >
+                      <p className="font-semibold text-[var(--pw-ink)]">{item.title}</p>
+                      {item.description && (
+                        <p className="text-[var(--pw-ink-secondary)]">{item.description}</p>
+                      )}
+                      <p className="text-[11px] text-[var(--pw-ink-muted)] mt-0.5 tabular-nums">
+                        {item.actor} · {item.timestamp}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+      </PwDrawer>
+
+      {/* Add / Edit Lead Modal */}
+      <PwModal
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        title={leadForm.id ? "Edit Lead" : "New Lead"}
+        description={
+          leadForm.id
+            ? "Update applicant contact and course preferences."
+            : "Create a new enquiry record in Supabase."
+        }
+        size="lg"
+        footer={
+          <>
+            <PwButton
+              type="button"
+              variant="secondary"
+              onClick={() => setFormOpen(false)}
+              disabled={savingForm}
+            >
+              Cancel
+            </PwButton>
+            <PwButton type="submit" form="lead-upsert-form" variant="primary" loading={savingForm}>
+              {leadForm.id ? "Save Changes" : "Save Lead"}
+            </PwButton>
+          </>
+        }
+      >
+        <form id="lead-upsert-form" noValidate onSubmit={handleSaveLeadForm} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <PwInput
+              label="Full name *"
+              required
+              placeholder="e.g. Aarav Mehta"
+              value={leadForm.fullName}
+              error={formErrors.fullName}
+              onChange={(e) => {
+                setLeadForm((p) => ({ ...p, fullName: e.target.value }))
+                if (formErrors.fullName) setFormErrors((er) => ({ ...er, fullName: "" }))
+              }}
+            />
+            <PwInput
+              label="Contact phone *"
+              required
+              type="tel"
+              placeholder="+91 98765 43210"
+              value={leadForm.phone}
+              error={formErrors.phone}
+              onChange={(e) => {
+                setLeadForm((p) => ({ ...p, phone: e.target.value }))
+                if (formErrors.phone) setFormErrors((er) => ({ ...er, phone: "" }))
+              }}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <PwInput
+              label="Email address"
+              type="email"
+              placeholder="student@example.com"
+              value={leadForm.email}
+              error={formErrors.email}
+              onChange={(e) => {
+                setLeadForm((p) => ({ ...p, email: e.target.value }))
+                if (formErrors.email) setFormErrors((er) => ({ ...er, email: "" }))
+              }}
+            />
+            <PwSelect
+              label="Preferred destination"
+              value={leadForm.destination}
+              onChange={(e) => setLeadForm((p) => ({ ...p, destination: e.target.value }))}
+            >
+              <option value="United Kingdom">United Kingdom</option>
+              <option value="Canada">Canada</option>
+              <option value="United States">United States</option>
+              <option value="Australia">Australia</option>
+              <option value="Germany">Germany</option>
+              <option value="Ireland">Ireland</option>
+              <option value="New Zealand">New Zealand</option>
+            </PwSelect>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <PwInput
+              label="Course / Major"
+              placeholder="e.g. MSc Data Science"
+              value={leadForm.course}
+              onChange={(e) => setLeadForm((p) => ({ ...p, course: e.target.value }))}
+            />
+            <PwInput
+              label="Target intake"
+              placeholder="e.g. Sept 2026"
+              value={leadForm.intake}
+              onChange={(e) => setLeadForm((p) => ({ ...p, intake: e.target.value }))}
+            />
+            <PwInput
+              label="City"
+              placeholder="e.g. Dahod"
+              value={leadForm.city}
+              onChange={(e) => setLeadForm((p) => ({ ...p, city: e.target.value }))}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <PwSelect
+              label="Lead source"
+              value={leadForm.leadSource}
+              onChange={(e) => setLeadForm((p) => ({ ...p, leadSource: e.target.value }))}
+            >
+              <option value="Website">Website</option>
+              <option value="WhatsApp">WhatsApp</option>
+              <option value="Phone">Phone</option>
+              <option value="Walk-in">Walk-in</option>
+              <option value="Referral">Referral</option>
+              <option value="Instagram">Instagram</option>
+            </PwSelect>
+            <PwSelect
+              label="Priority"
+              value={leadForm.priority}
+              onChange={(e) => setLeadForm((p) => ({ ...p, priority: e.target.value }))}
+            >
+              <option value="urgent">Urgent</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </PwSelect>
+            <PwInput
+              label="Next follow-up date"
+              type="date"
+              value={leadForm.nextFollowup}
+              onChange={(e) => setLeadForm((p) => ({ ...p, nextFollowup: e.target.value }))}
+            />
+          </div>
+
+          <PwTextarea
+            label="Enquiry message / notes"
+            rows={3}
+            placeholder="Course goals, budget, or initial counselling context..."
+            value={leadForm.message}
+            onChange={(e) => setLeadForm((p) => ({ ...p, message: e.target.value }))}
+          />
+        </form>
+      </PwModal>
     </div>
   )
 }

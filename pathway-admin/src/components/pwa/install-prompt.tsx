@@ -8,7 +8,7 @@ import { BrandLogo } from "@/components/ui/brand-logo";
 
 export function MobileInstallGate() {
   const [mounted, setMounted] = useState(false);
-  const { isInstalled, isIOS, isMobile, isInstallable, installApp } = usePWAInstall();
+  const { isInstalled, isIOS, isMobile, installApp } = usePWAInstall();
   const [isOpen, setIsOpen] = useState(false);
   const [hasDismissed, setHasDismissed] = useState(false);
   const [installedSuccess, setInstalledSuccess] = useState(false);

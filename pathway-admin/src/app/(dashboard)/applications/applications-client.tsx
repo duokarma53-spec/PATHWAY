@@ -2,32 +2,46 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { NativeSelect } from "@/components/ui/select"
 import {
-  Kanban,
-  Table as TableIcon,
-  Search,
-  ArrowRight,
   ArrowLeft,
+  ArrowRight,
+  Calendar,
+  Clock,
   Download,
-  Trash2,
+  ExternalLink,
   FileText,
+  Mail,
+  MessageCircle,
+  Pencil,
+  Phone,
+  Plus,
+  Search,
+  Send,
+  Trash2,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
-import { StatusBadge, type ApplicationStatus } from "@/components/ui/status-badge"
-import { EmptyState } from "@/components/ui/empty-state"
+import type { Application } from "@/lib/crm-types"
+import type { ApplicationStatus } from "@/components/ui/status-badge"
 import {
-  ClearFiltersButton,
   ListPagination,
   SortableHead,
   SortState,
   toggleSort,
 } from "@/components/ui/data-table-controls"
-import type { Application } from "@/lib/crm-types"
 import { createClient } from "@/lib/supabase/client"
-import { toast } from "sonner"
+import {
+  PwButton,
+  PwDrawer,
+  PwEmptyState,
+  PwErrorState,
+  PwInput,
+  PwModal,
+  PwSelect,
+  PwStatusBadge,
+  PwTableSkeleton,
+  PwTabs,
+  PwTextarea,
+  pwToast,
+} from "@/components/design-system"
 
 const DB_STAGE_TO_UI: Record<string, ApplicationStatus> = {
   university_shortlisted: "Shortlisted",
@@ -119,8 +133,82 @@ const BOARD_GROUPS: {
   },
 ]
 
+interface ApplicationRow extends Application {
+  universityId: string
+  studentPhone: string
+  studentEmail: string
+  rawOfferStatus: string
+  rawDepositStatus: string
+  rawVisaStatus: string
+  rawDeadline: string
+  notes: string
+}
+
+interface LookupStudent {
+  id: string
+  name: string
+  phone: string
+}
+
+interface LookupUniversity {
+  id: string
+  name: string
+  country: string
+}
+
+interface DrawerNote {
+  id: string
+  author: string
+  content: string
+  timestamp: string
+}
+
+interface DrawerHistoryItem {
+  id: string
+  previousStatus: string
+  newStatus: string
+  notes: string
+  timestamp: string
+}
+
+interface DrawerFollowupTask {
+  id: string
+  title: string
+  dueDate: string
+  status: string
+}
+
+interface AppFormState {
+  id?: string
+  studentId: string
+  universityId: string
+  courseName: string
+  intakeTerm: string
+  stage: ApplicationStatus
+  offerStatus: string
+  depositStatus: string
+  visaStatus: string
+  deadline: string
+  tuitionFee: string
+  notes: string
+}
+
+const EMPTY_APP_FORM: AppFormState = {
+  studentId: "",
+  universityId: "",
+  courseName: "",
+  intakeTerm: "Sept 2026",
+  stage: "Shortlisted",
+  offerStatus: "pending",
+  depositStatus: "not_required",
+  visaStatus: "not_started",
+  deadline: "",
+  tuitionFee: "",
+  notes: "",
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function mapDbApp(row: any): Application {
+function mapDbApp(row: any): ApplicationRow {
   const studentName = row.students
     ? `${row.students.first_name || ""} ${row.students.last_name || ""}`.trim()
     : "Student"
@@ -129,6 +217,9 @@ function mapDbApp(row: any): Application {
     applicationCode: row.application_ref || `APP-${String(row.id || "").slice(0, 6).toUpperCase()}`,
     studentId: row.student_id || "",
     studentName,
+    studentPhone: row.students?.phone || "",
+    studentEmail: row.students?.email || "",
+    universityId: row.university_id || "",
     university: row.universities?.name || "University",
     country: row.universities?.country || "Study Abroad",
     course: row.course_name || "Degree Program",
@@ -136,6 +227,7 @@ function mapDbApp(row: any): Application {
     counsellor: row.profiles?.full_name || "Owner",
     applicationDate: row.submission_date || "",
     deadline: row.deadline || "Rolling",
+    rawDeadline: /^\d{4}-\d{2}-\d{2}$/.test(String(row.deadline || "")) ? String(row.deadline) : "",
     status: DB_STAGE_TO_UI[row.status] || "Shortlisted",
     offerStatus:
       row.offer_status === "conditional"
@@ -159,7 +251,11 @@ function mapDbApp(row: any): Application {
         : row.visa_status === "refused"
         ? "Refused"
         : "Not Started",
+    rawOfferStatus: row.offer_status || "pending",
+    rawDepositStatus: row.deposit_status || "not_required",
+    rawVisaStatus: row.visa_status || "not_started",
     fees: row.tuition_fee || "—",
+    notes: row.notes || "",
   }
 }
 
@@ -181,8 +277,11 @@ type AppSortKey =
 const PAGE_SIZE = 15
 
 export function ApplicationsClientView() {
-  const [applications, setApplications] = React.useState<Application[]>([])
+  const [applications, setApplications] = React.useState<ApplicationRow[]>([])
+  const [studentsList, setStudentsList] = React.useState<LookupStudent[]>([])
+  const [universitiesList, setUniversitiesList] = React.useState<LookupUniversity[]>([])
   const [loading, setLoading] = React.useState(true)
+  const [fetchError, setFetchError] = React.useState<string | null>(null)
   const [viewMode, setViewMode] = React.useState<"table" | "board">("table")
   const [search, setSearch] = React.useState("")
   const [countryFilter, setCountryFilter] = React.useState("ALL")
@@ -194,20 +293,78 @@ export function ApplicationsClientView() {
   })
   const [page, setPage] = React.useState(1)
 
+  // Detail Drawer state
+  const [drawerApp, setDrawerApp] = React.useState<ApplicationRow | null>(null)
+  const [drawerLoading, setDrawerLoading] = React.useState(false)
+  const [drawerNotes, setDrawerNotes] = React.useState<DrawerNote[]>([])
+  const [drawerHistory, setDrawerHistory] = React.useState<DrawerHistoryItem[]>([])
+  const [drawerFollowups, setDrawerFollowups] = React.useState<DrawerFollowupTask[]>([])
+  const [newDrawerNote, setNewDrawerNote] = React.useState("")
+  const [savingNote, setSavingNote] = React.useState(false)
+  const [followupTitle, setFollowupTitle] = React.useState("")
+  const [followupDate, setFollowupDate] = React.useState("")
+  const [savingFollowup, setSavingFollowup] = React.useState(false)
+
+  // Add/Edit Application Modal state
+  const [formOpen, setFormOpen] = React.useState(false)
+  const [formState, setFormState] = React.useState<AppFormState>(EMPTY_APP_FORM)
+  const [formErrors, setFormErrors] = React.useState<Record<string, string>>({})
+  const [formDirty, setFormDirty] = React.useState(false)
+  const [savingForm, setSavingForm] = React.useState(false)
+
   const fetchApplications = React.useCallback(async () => {
+    setFetchError(null)
     try {
       const supabase = createClient()
-      const { data, error } = await supabase
-        .from("applications")
-        .select("*, students(first_name, last_name), universities(name, country), profiles(full_name)")
-        .order("created_at", { ascending: false })
-      if (error) {
-        toast.error("Failed to load applications: " + error.message)
+      const [appsRes, stuRes, uniRes] = await Promise.all([
+        supabase
+          .from("applications")
+          .select(
+            "*, students(first_name, last_name, phone, email), universities(name, country), profiles(full_name)"
+          )
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("students")
+          .select("id, first_name, last_name, phone")
+          .order("first_name", { ascending: true }),
+        supabase
+          .from("universities")
+          .select("id, name, country")
+          .order("name", { ascending: true }),
+      ])
+
+      if (appsRes.error) {
+        setFetchError(appsRes.error.message)
         return
       }
-      if (data) {
-        setApplications(data.map(mapDbApp))
+
+      if (appsRes.data) {
+        const mapped = appsRes.data.map(mapDbApp)
+        setApplications(mapped)
+        setDrawerApp((curr) => (curr ? mapped.find((m) => m.id === curr.id) || curr : null))
       }
+
+      if (stuRes.data) {
+        setStudentsList(
+          stuRes.data.map((s) => ({
+            id: s.id,
+            name: `${s.first_name || ""} ${s.last_name || ""}`.trim() || "Student",
+            phone: s.phone || "",
+          }))
+        )
+      }
+
+      if (uniRes.data) {
+        setUniversitiesList(
+          uniRes.data.map((u) => ({
+            id: u.id,
+            name: u.name,
+            country: u.country || "",
+          }))
+        )
+      }
+    } catch (err) {
+      setFetchError(err instanceof Error ? err.message : "Failed to load applications")
     } finally {
       setLoading(false)
     }
@@ -230,6 +387,101 @@ export function ApplicationsClientView() {
   React.useEffect(() => {
     setPage(1)
   }, [search, countryFilter, stageFilter, counsellorFilter, sort])
+
+  const loadDrawerDetails = React.useCallback(async (app: ApplicationRow) => {
+    setDrawerLoading(true)
+    const supabase = createClient()
+    const [notesRes, histRes, tasksRes] = await Promise.all([
+      supabase
+        .from("notes")
+        .select("id, content, created_at, profiles(full_name)")
+        .eq("application_id", app.id)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("application_status_history")
+        .select("id, previous_status, new_status, notes, created_at")
+        .eq("application_id", app.id)
+        .order("created_at", { ascending: false })
+        .limit(12),
+      app.studentId
+        ? supabase
+            .from("tasks")
+            .select("id, title, due_date, status")
+            .eq("student_id", app.studentId)
+            .in("status", ["pending", "in_progress"])
+            .order("due_date", { ascending: true })
+            .limit(4)
+        : Promise.resolve({ data: [] }),
+    ])
+
+    if (notesRes.data) {
+      setDrawerNotes(
+        (notesRes.data as {
+          id: string
+          content: string
+          created_at: string | null
+          profiles?: { full_name?: string | null } | { full_name?: string | null }[] | null
+        }[]).map((n) => {
+          const prof = Array.isArray(n.profiles) ? n.profiles[0] : n.profiles
+          return {
+            id: n.id,
+            author: prof?.full_name || "Owner",
+            content: n.content,
+            timestamp: n.created_at ? new Date(n.created_at).toLocaleString("en-IN") : "",
+          }
+        })
+      )
+    } else {
+      setDrawerNotes([])
+    }
+
+    if (histRes.data) {
+      setDrawerHistory(
+        (histRes.data as {
+          id: string
+          previous_status: string | null
+          new_status: string
+          notes: string | null
+          created_at: string | null
+        }[]).map((h) => ({
+          id: h.id,
+          previousStatus: h.previous_status ? DB_STAGE_TO_UI[h.previous_status] || h.previous_status : "Created",
+          newStatus: DB_STAGE_TO_UI[h.new_status] || h.new_status,
+          notes: h.notes || "",
+          timestamp: h.created_at ? new Date(h.created_at).toLocaleString("en-IN") : "",
+        }))
+      )
+    } else {
+      setDrawerHistory([])
+    }
+
+    if (tasksRes.data) {
+      setDrawerFollowups(
+        (tasksRes.data as {
+          id: string
+          title: string
+          due_date: string | null
+          status: string
+        }[]).map((t) => ({
+          id: t.id,
+          title: t.title,
+          dueDate: t.due_date ? new Date(t.due_date).toLocaleDateString("en-IN") : "No due date",
+          status: t.status,
+        }))
+      )
+    } else {
+      setDrawerFollowups([])
+    }
+    setDrawerLoading(false)
+  }, [])
+
+  const openDrawer = (app: ApplicationRow) => {
+    setDrawerApp(app)
+    setNewDrawerNote("")
+    setFollowupTitle("")
+    setFollowupDate("")
+    loadDrawerDetails(app)
+  }
 
   const countries = React.useMemo(
     () => Array.from(new Set(applications.map((a) => a.country).filter(Boolean))).sort(),
@@ -297,10 +549,12 @@ export function ApplicationsClientView() {
     const target = applications.find((a) => a.id === appId)
     if (!target || target.status === newStatus) return
     const dbStatus = UI_STAGE_TO_DB[newStatus]
+    const prevDbStatus = UI_STAGE_TO_DB[target.status]
 
     setApplications((prev) =>
       prev.map((app) => (app.id === appId ? { ...app, status: newStatus } : app))
     )
+    setDrawerApp((curr) => (curr?.id === appId ? { ...curr, status: newStatus } : curr))
 
     const supabase = createClient()
     const { error } = await supabase
@@ -312,10 +566,24 @@ export function ApplicationsClientView() {
       setApplications((prev) =>
         prev.map((app) => (app.id === appId ? { ...app, status: target.status } : app))
       )
-      toast.error("Failed to update application stage: " + error.message)
+      setDrawerApp((curr) => (curr?.id === appId ? { ...curr, status: target.status } : curr))
+      pwToast.error("Failed to update application stage", error.message)
       return
     }
-    toast.success(`Moved ${target.studentName}'s application to "${newStatus}"`)
+
+    await supabase.from("application_status_history").insert([
+      {
+        application_id: appId,
+        previous_status: prevDbStatus,
+        new_status: dbStatus,
+        notes: `Moved from ${target.status} to ${newStatus}`,
+      },
+    ])
+
+    pwToast.success(`Moved ${target.studentName}'s application to "${newStatus}"`)
+    if (drawerApp?.id === appId) {
+      loadDrawerDetails({ ...target, status: newStatus })
+    }
   }
 
   const handleMoveStage = async (appId: string, direction: "next" | "prev") => {
@@ -326,6 +594,179 @@ export function ApplicationsClientView() {
     const newIndex = direction === "next" ? currentIndex + 1 : currentIndex - 1
     if (newIndex < 0 || newIndex >= PROGRESSIVE_STAGES.length) return
     await handleStageUpdate(appId, PROGRESSIVE_STAGES[newIndex])
+  }
+
+  const handleAddDrawerNote = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!drawerApp || !newDrawerNote.trim()) return
+    setSavingNote(true)
+    const supabase = createClient()
+    const { error } = await supabase.from("notes").insert([
+      {
+        application_id: drawerApp.id,
+        student_id: drawerApp.studentId || null,
+        content: newDrawerNote.trim(),
+      },
+    ])
+    setSavingNote(false)
+    if (error) {
+      pwToast.error("Could not save note", error.message)
+      return
+    }
+    setNewDrawerNote("")
+    pwToast.success("Note added")
+    loadDrawerDetails(drawerApp)
+  }
+
+  const handleScheduleFollowup = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!drawerApp || !drawerApp.studentId || !followupTitle.trim()) return
+    setSavingFollowup(true)
+    const supabase = createClient()
+    const { error } = await supabase.from("tasks").insert([
+      {
+        title: followupTitle.trim(),
+        student_id: drawerApp.studentId,
+        due_date: followupDate ? new Date(`${followupDate}T10:00:00+05:30`).toISOString() : null,
+        category: "follow_up",
+        priority: "medium",
+        status: "pending",
+      },
+    ])
+    setSavingFollowup(false)
+    if (error) {
+      pwToast.error("Could not schedule follow-up", error.message)
+      return
+    }
+    setFollowupTitle("")
+    setFollowupDate("")
+    pwToast.success("Follow-up scheduled")
+    loadDrawerDetails(drawerApp)
+  }
+
+  const openCreateModal = () => {
+    setFormState(EMPTY_APP_FORM)
+    setFormErrors({})
+    setFormDirty(false)
+    setFormOpen(true)
+  }
+
+  const openEditModal = (app: ApplicationRow) => {
+    setFormState({
+      id: app.id,
+      studentId: app.studentId,
+      universityId: app.universityId,
+      courseName: app.course,
+      intakeTerm: app.intake === "Upcoming" ? "" : app.intake,
+      stage: app.status,
+      offerStatus: app.rawOfferStatus,
+      depositStatus: app.rawDepositStatus,
+      visaStatus: app.rawVisaStatus,
+      deadline: app.rawDeadline,
+      tuitionFee: app.fees === "—" ? "" : app.fees,
+      notes: app.notes,
+    })
+    setFormErrors({})
+    setFormDirty(false)
+    setFormOpen(true)
+  }
+
+  const updateFormField = <K extends keyof AppFormState>(key: K, value: AppFormState[K]) => {
+    setFormState((prev) => ({ ...prev, [key]: value }))
+    setFormDirty(true)
+    if (formErrors[key]) {
+      setFormErrors((prev) => {
+        const next = { ...prev }
+        delete next[key]
+        return next
+      })
+    }
+  }
+
+  const handleSaveApplication = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const errors: Record<string, string> = {}
+    if (!formState.studentId) errors.studentId = "Please select a student."
+    if (!formState.universityId) errors.universityId = "Please select a university."
+    if (!formState.courseName.trim()) errors.courseName = "Course name is required."
+
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors)
+      return
+    }
+
+    setSavingForm(true)
+    const supabase = createClient()
+    const dbStatus = UI_STAGE_TO_DB[formState.stage] || "university_shortlisted"
+    const payload = {
+      student_id: formState.studentId,
+      university_id: formState.universityId,
+      course_name: formState.courseName.trim(),
+      intake_term: formState.intakeTerm.trim() || "Sept 2026",
+      status: dbStatus,
+      offer_status: formState.offerStatus,
+      deposit_status: formState.depositStatus,
+      visa_status: formState.visaStatus,
+      deadline: formState.deadline.trim() || null,
+      tuition_fee: formState.tuitionFee.trim() || null,
+      notes: formState.notes.trim() || null,
+      updated_at: new Date().toISOString(),
+    }
+
+    if (formState.id) {
+      const existing = applications.find((a) => a.id === formState.id)
+      const { error } = await supabase
+        .from("applications")
+        .update(payload)
+        .eq("id", formState.id)
+
+      setSavingForm(false)
+      if (error) {
+        pwToast.error("Failed to update application", error.message)
+        return
+      }
+
+      if (existing && existing.status !== formState.stage) {
+        await supabase.from("application_status_history").insert([
+          {
+            application_id: formState.id,
+            previous_status: UI_STAGE_TO_DB[existing.status],
+            new_status: dbStatus,
+            notes: `Updated via application editor`,
+          },
+        ])
+      }
+      pwToast.success("Application updated")
+    } else {
+      const refCode = `APP-${Math.floor(100000 + Math.random() * 900000)}`
+      const { data: created, error } = await supabase
+        .from("applications")
+        .insert([{ ...payload, application_ref: refCode }])
+        .select("id")
+        .single()
+
+      setSavingForm(false)
+      if (error) {
+        pwToast.error("Failed to create application", error.message)
+        return
+      }
+
+      if (created?.id) {
+        await supabase.from("application_status_history").insert([
+          {
+            application_id: created.id,
+            previous_status: null,
+            new_status: dbStatus,
+            notes: "Application created",
+          },
+        ])
+      }
+      pwToast.success("Application created")
+    }
+
+    setFormDirty(false)
+    setFormOpen(false)
+    fetchApplications()
   }
 
   const handleExportCSV = () => {
@@ -360,7 +801,7 @@ export function ApplicationsClientView() {
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
-    toast.success(`Exported ${filteredApps.length} applications`)
+    pwToast.success(`Exported ${filteredApps.length} applications`)
   }
 
   const handleDeleteApplication = async (id: string, code: string) => {
@@ -370,133 +811,135 @@ export function ApplicationsClientView() {
     const supabase = createClient()
     const { error } = await supabase.from("applications").delete().eq("id", id)
     if (error) {
-      toast.error("Failed to delete application: " + error.message)
+      pwToast.error("Failed to delete application", error.message)
       return
     }
     setApplications((prev) => prev.filter((a) => a.id !== id))
-    toast.success(`Application "${code}" deleted`)
+    if (drawerApp?.id === id) setDrawerApp(null)
+    pwToast.success(`Application "${code}" deleted`)
   }
+
+  const viewTabs = [
+    { value: "table", label: "Table View" },
+    { value: "board", label: "Stage Board" },
+  ]
 
   return (
     <div className="flex flex-col gap-6 max-w-7xl mx-auto pb-16 min-w-0">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[24px] font-bold text-[var(--ds-text)]">Applications</h1>
-          <p className="text-[14px] text-[var(--ds-text-secondary)] mt-0.5">
+          <h1 className="text-[28px] font-bold tracking-tight text-[var(--pw-ink)]">Applications</h1>
+          <p className="text-[14px] text-[var(--pw-ink-secondary)] mt-0.5">
             Track admissions across 11 progressive stages plus rejected outcomes.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="inline-flex items-center rounded-[4px] bg-[var(--ds-bg)] border border-[var(--ds-border)] p-1">
-            <button
-              type="button"
-              onClick={() => setViewMode("table")}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-[4px] text-[12px] font-medium transition-colors ${
-                viewMode === "table"
-                  ? "bg-[var(--ds-surface)] text-[var(--ds-text)] border border-[var(--ds-border)]"
-                  : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] border border-transparent"
-              }`}
-            >
-              <TableIcon className="h-3.5 w-3.5" />
-              Table
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("board")}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-[4px] text-[12px] font-medium transition-colors ${
-                viewMode === "board"
-                  ? "bg-[var(--ds-surface)] text-[var(--ds-text)] border border-[var(--ds-border)]"
-                  : "text-[var(--ds-text-secondary)] hover:text-[var(--ds-text)] border border-transparent"
-              }`}
-            >
-              <Kanban className="h-3.5 w-3.5" />
-              Board
-            </button>
-          </div>
-
-          <Button type="button" variant="secondary" size="sm" onClick={handleExportCSV}>
-            <Download className="h-4 w-4 mr-1.5" />
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <PwTabs
+            ariaLabel="Applications view mode"
+            items={viewTabs}
+            value={viewMode}
+            onValueChange={(v) => setViewMode(v as "table" | "board")}
+          />
+          <PwButton type="button" variant="secondary" size="sm" onClick={handleExportCSV}>
+            <Download className="h-4 w-4" />
             Export CSV
-          </Button>
+          </PwButton>
+          <PwButton type="button" variant="primary" size="sm" onClick={openCreateModal}>
+            <Plus className="h-4 w-4" />
+            New Application
+          </PwButton>
         </div>
       </div>
 
       {/* Filter Toolbar */}
-      <div className="rounded-[8px] bg-[var(--ds-surface)] border border-[var(--ds-border)] p-4">
+      <div className="rounded-[18px] bg-[var(--pw-surface)] border border-[var(--pw-border)] shadow-[var(--pw-shadow-card)] p-4">
         <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
-          <div className="relative flex-1 min-w-0">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ds-text-secondary)]" />
-            <Input
+          <div className="flex-1 min-w-0">
+            <PwInput
+              aria-label="Search applications"
               placeholder="Search by student, university, course or code..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
+              leftIcon={<Search className="h-4 w-4" />}
             />
           </div>
 
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
-            <NativeSelect
-              aria-label="Filter by country"
-              value={countryFilter}
-              onChange={(e) => setCountryFilter(e.target.value)}
-              className="h-9 sm:w-auto"
-            >
-              <option value="ALL">All Countries</option>
-              {countries.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </NativeSelect>
+            <div className="w-full sm:w-40">
+              <PwSelect
+                aria-label="Filter by country"
+                value={countryFilter}
+                onChange={(e) => setCountryFilter(e.target.value)}
+              >
+                <option value="ALL">All Countries</option>
+                {countries.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </PwSelect>
+            </div>
 
-            <NativeSelect
-              aria-label="Filter by stage"
-              value={stageFilter}
-              onChange={(e) => setStageFilter(e.target.value)}
-              className="h-9 sm:w-auto"
-            >
-              <option value="ALL">All Stages</option>
-              {ALL_STAGES.map((st) => (
-                <option key={st} value={st}>
-                  {st}
-                </option>
-              ))}
-            </NativeSelect>
+            <div className="w-full sm:w-44">
+              <PwSelect
+                aria-label="Filter by stage"
+                value={stageFilter}
+                onChange={(e) => setStageFilter(e.target.value)}
+              >
+                <option value="ALL">All Stages</option>
+                {ALL_STAGES.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </PwSelect>
+            </div>
 
-            <NativeSelect
-              aria-label="Filter by counsellor"
-              value={counsellorFilter}
-              onChange={(e) => setCounsellorFilter(e.target.value)}
-              className="h-9 sm:w-auto"
-            >
-              <option value="ALL">All Counsellors</option>
-              {counsellors.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </NativeSelect>
+            <div className="w-full sm:w-40">
+              <PwSelect
+                aria-label="Filter by counsellor"
+                value={counsellorFilter}
+                onChange={(e) => setCounsellorFilter(e.target.value)}
+              >
+                <option value="ALL">All Counsellors</option>
+                {counsellors.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </PwSelect>
+            </div>
 
-            <ClearFiltersButton visible={hasActiveFilters} onClear={clearFilters} />
+            {hasActiveFilters && (
+              <PwButton type="button" variant="ghost" size="sm" onClick={clearFilters}>
+                Clear filters
+              </PwButton>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Empty States when loading / empty / no matches */}
+      {/* Main Content */}
       {loading ? (
-        <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] p-12 text-center text-[14px] text-[var(--ds-text-secondary)]">
-          Loading applications...
-        </div>
+        <PwTableSkeleton rows={8} columns={6} />
+      ) : fetchError ? (
+        <PwErrorState
+          title="Could not load applications"
+          message={fetchError}
+          onRetry={fetchApplications}
+        />
       ) : applications.length === 0 ? (
-        <EmptyState
+        <PwEmptyState
           icon={FileText}
           title="No applications yet"
-          description="Use the New menu in the top bar to start a student university application."
+          description="Create a student application to track university admissions and visa stages."
+          actionLabel="New Application"
+          onAction={openCreateModal}
         />
       ) : filteredApps.length === 0 ? (
-        <EmptyState
+        <PwEmptyState
           icon={Search}
           title="No applications match your filters"
           description="Try clearing the search query or stage filters to view applications."
@@ -504,18 +947,17 @@ export function ApplicationsClientView() {
           onAction={clearFilters}
         />
       ) : viewMode === "table" ? (
-        /* Table View (Default) */
-        <div className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] overflow-hidden">
-          <div className="overflow-x-auto custom-scrollbar">
+        <div className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] overflow-hidden">
+          <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-[14px] tabular-nums">
               <thead>
-                <tr className="border-b border-[var(--ds-border)] bg-[var(--ds-bg)]">
+                <tr className="border-b border-[var(--pw-border)] bg-[var(--pw-canvas)]/70">
                   <SortableHead
                     label="Student"
                     active={sort.key === "studentName"}
                     direction={sort.direction}
                     onSort={() => setSort((s) => toggleSort(s, "studentName"))}
-                    className="pl-4"
+                    className="pl-5"
                   />
                   <SortableHead
                     label="University"
@@ -541,7 +983,7 @@ export function ApplicationsClientView() {
                     direction={sort.direction}
                     onSort={() => setSort((s) => toggleSort(s, "status"))}
                   />
-                  <th className="py-3 px-3 text-[12px] font-semibold text-[var(--ds-text-secondary)] whitespace-nowrap">
+                  <th className="py-3 px-3 text-[12px] font-semibold text-[var(--pw-ink-muted)] whitespace-nowrap">
                     Next action
                   </th>
                   <SortableHead
@@ -556,77 +998,110 @@ export function ApplicationsClientView() {
                     direction={sort.direction}
                     onSort={() => setSort((s) => toggleSort(s, "counsellor"))}
                   />
-                  <th className="py-3 px-4 text-right text-[12px] font-semibold text-[var(--ds-text-secondary)]">
+                  <th className="py-3 px-5 text-right text-[12px] font-semibold text-[var(--pw-ink-muted)]">
                     Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--ds-border)]">
-                {pagedApps.map((app) => (
-                  <tr key={app.id} className="hover:bg-[var(--ds-bg)] transition-colors">
-                    <td className="py-3 px-4 font-medium text-[var(--ds-text)]">
-                      {app.studentId ? (
-                        <Link
-                          href={`/students/${app.studentId}`}
-                          className="hover:text-[var(--ds-accent)]"
-                        >
-                          {app.studentName}
-                        </Link>
-                      ) : (
-                        app.studentName
-                      )}
-                      <span className="block text-[12px] text-[var(--ds-text-secondary)]">
-                        {app.applicationCode}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 font-medium text-[var(--ds-text)]">
-                      {app.university}
-                    </td>
-                    <td className="py-3 px-3">
-                      <span className="text-[var(--ds-text)] block">{app.course}</span>
-                      <span className="text-[12px] text-[var(--ds-text-secondary)]">{app.intake}</span>
-                    </td>
-                    <td className="py-3 px-3 text-[var(--ds-text-secondary)] whitespace-nowrap">
-                      {app.country}
-                    </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <NativeSelect
-                        aria-label={`Application stage for ${app.studentName}`}
-                        value={app.status}
-                        onChange={(e) => handleStageUpdate(app.id, e.target.value as ApplicationStatus)}
-                        className="h-8 text-[12px]"
+              <tbody className="divide-y divide-[var(--pw-border)]">
+                {pagedApps.map((app) => {
+                  const digits = app.studentPhone.replace(/[^0-9]/g, "")
+                  return (
+                    <tr
+                      key={app.id}
+                      onClick={() => openDrawer(app)}
+                      className="hover:bg-[var(--pw-canvas)]/60 cursor-pointer transition-colors"
+                    >
+                      <td className="py-3.5 px-5 font-medium text-[var(--pw-ink)]">
+                        {app.studentId ? (
+                          <Link
+                            href={`/students/${app.studentId}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="hover:text-[var(--pw-orange-text)] transition-colors"
+                          >
+                            {app.studentName}
+                          </Link>
+                        ) : (
+                          app.studentName
+                        )}
+                        <span className="block text-[11px] text-[var(--pw-ink-muted)] mt-0.5">
+                          {app.applicationCode}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-3 font-medium text-[var(--pw-ink)]">
+                        {app.university}
+                      </td>
+                      <td className="py-3.5 px-3">
+                        <span className="text-[var(--pw-ink)] block">{app.course}</span>
+                        <span className="text-[12px] text-[var(--pw-ink-muted)]">{app.intake}</span>
+                      </td>
+                      <td className="py-3.5 px-3 text-[var(--pw-ink-secondary)] whitespace-nowrap">
+                        {app.country}
+                      </td>
+                      <td className="py-3.5 px-3 whitespace-nowrap">
+                        <div className="flex flex-col items-start gap-1">
+                          <PwStatusBadge status={app.status} />
+                          <span className="text-[11px] text-[var(--pw-ink-muted)]">
+                            Stage {getStageBadgeText(app.status)}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-3 text-[12px] text-[var(--pw-ink-secondary)] max-w-[190px]">
+                        {STAGE_NEXT_ACTION[app.status]}
+                      </td>
+                      <td className="py-3.5 px-3 text-[12px] text-[var(--pw-ink-secondary)] whitespace-nowrap">
+                        {app.deadline}
+                      </td>
+                      <td className="py-3.5 px-3 text-[12px] text-[var(--pw-ink)] whitespace-nowrap">
+                        {app.counsellor}
+                      </td>
+                      <td
+                        className="py-3.5 px-5 text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        {ALL_STAGES.map((stageOpt) => (
-                          <option key={stageOpt} value={stageOpt}>
-                            {stageOpt}
-                          </option>
-                        ))}
-                      </NativeSelect>
-                    </td>
-                    <td className="py-3 px-3 text-[12px] text-[var(--ds-text-secondary)]">
-                      {STAGE_NEXT_ACTION[app.status]}
-                    </td>
-                    <td className="py-3 px-3 text-[12px] text-[var(--ds-text-secondary)] whitespace-nowrap">
-                      {app.deadline}
-                    </td>
-                    <td className="py-3 px-3 text-[12px] text-[var(--ds-text)] whitespace-nowrap">
-                      {app.counsellor}
-                    </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDeleteApplication(app.id, app.applicationCode)}
-                        className="h-8 w-8 text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)]"
-                        title="Delete Application"
-                        aria-label={`Delete application ${app.applicationCode}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
+                        <div className="inline-flex items-center gap-1">
+                          {app.studentPhone && (
+                            <>
+                              <PwButton size="icon" variant="ghost" asChild title="Call Student">
+                                <a href={`tel:${app.studentPhone}`} aria-label={`Call ${app.studentName}`}>
+                                  <Phone className="h-3.5 w-3.5" />
+                                </a>
+                              </PwButton>
+                              <a
+                                href={`https://wa.me/${digits}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="WhatsApp Student"
+                                aria-label={`WhatsApp ${app.studentName}`}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--pw-success)] hover:bg-[var(--pw-success-subtle)] transition-colors"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" />
+                              </a>
+                            </>
+                          )}
+                          <PwButton
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => openEditModal(app)}
+                            title="Edit Application"
+                            aria-label={`Edit ${app.applicationCode}`}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </PwButton>
+                          <PwButton
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => handleDeleteApplication(app.id, app.applicationCode)}
+                            title="Delete Application"
+                            aria-label={`Delete application ${app.applicationCode}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-[var(--pw-danger)]" />
+                          </PwButton>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
@@ -639,7 +1114,7 @@ export function ApplicationsClientView() {
           />
         </div>
       ) : (
-        /* Board View: 4 fixed columns, zero page-level horizontal scroll */
+        /* Stage Board View: 4 grouped columns */
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
           {BOARD_GROUPS.map((group) => {
             const colApps = filteredApps.filter((a) => group.stages.includes(a.status))
@@ -647,41 +1122,48 @@ export function ApplicationsClientView() {
             return (
               <div
                 key={group.id}
-                className="rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] flex flex-col min-w-0"
+                className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] flex flex-col min-w-0 overflow-hidden"
               >
-                <div className="px-3.5 py-3 border-b border-[var(--ds-border)] bg-[var(--ds-bg)] flex items-center justify-between gap-2">
-                  <h2 className="text-[14px] font-semibold text-[var(--ds-text)] truncate">
+                <div className="px-4 py-3.5 border-b border-[var(--pw-border)] bg-[var(--pw-canvas)]/70 flex items-center justify-between gap-2">
+                  <h2 className="text-[14px] font-semibold text-[var(--pw-ink)] truncate">
                     {group.title}
                   </h2>
-                  <Badge variant="secondary">{colApps.length}</Badge>
+                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[var(--pw-surface)] border border-[var(--pw-border)] px-2 text-[12px] font-bold text-[var(--pw-ink)] tabular-nums">
+                    {colApps.length}
+                  </span>
                 </div>
 
                 <div className="p-3 space-y-3">
                   {colApps.length === 0 ? (
-                    <div className="py-6 text-center text-[12px] text-[var(--ds-text-secondary)] border border-dashed border-[var(--ds-border)] rounded-[8px]">
+                    <div className="py-8 text-center text-[12px] text-[var(--pw-ink-muted)] border border-dashed border-[var(--pw-border)] rounded-[14px]">
                       No applications
                     </div>
                   ) : (
                     colApps.map((app) => {
                       const stageIdx = PROGRESSIVE_STAGES.indexOf(app.status)
+                      const digits = app.studentPhone.replace(/[^0-9]/g, "")
                       return (
                         <div
                           key={app.id}
-                          className="p-3 rounded-[8px] border border-[var(--ds-border)] bg-[var(--ds-surface)] space-y-2"
+                          onClick={() => openDrawer(app)}
+                          className="p-3.5 rounded-[14px] border border-[var(--pw-border)] bg-[var(--pw-surface)] hover:border-[var(--pw-border-strong)] cursor-pointer transition-colors space-y-2.5"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <p className="text-[14px] font-semibold text-[var(--ds-text)] truncate">
+                              <p className="text-[14px] font-semibold text-[var(--pw-ink)] truncate">
                                 {app.studentName}
                               </p>
-                              <p className="text-[12px] text-[var(--ds-text-secondary)] truncate">
+                              <p className="text-[12px] text-[var(--pw-ink-secondary)] truncate">
                                 {app.university}
                               </p>
                             </div>
                             <button
                               type="button"
-                              onClick={() => handleDeleteApplication(app.id, app.applicationCode)}
-                              className="p-1 rounded-[4px] text-[var(--ds-text-secondary)] hover:text-[var(--ds-danger)] hover:bg-[var(--ds-danger-subtle)] shrink-0"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleDeleteApplication(app.id, app.applicationCode)
+                              }}
+                              className="p-1.5 rounded-full text-[var(--pw-ink-muted)] hover:text-[var(--pw-danger)] hover:bg-[var(--pw-danger-subtle)] shrink-0"
                               title="Delete Application"
                               aria-label={`Delete application ${app.applicationCode}`}
                             >
@@ -689,26 +1171,51 @@ export function ApplicationsClientView() {
                             </button>
                           </div>
 
-                          <p className="text-[12px] font-medium text-[var(--ds-text)] truncate">
+                          <p className="text-[12px] font-medium text-[var(--pw-ink)] truncate">
                             {app.course}
                           </p>
 
                           <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <StatusBadge status={app.status} />
-                            <span className="text-[12px] font-medium text-[var(--ds-text-secondary)] tabular-nums">
+                            <PwStatusBadge status={app.status} />
+                            <span className="text-[11px] font-medium text-[var(--pw-ink-muted)] tabular-nums">
                               {stageIdx !== -1 ? `Stage ${getStageBadgeText(app.status)}` : "Closed"}
                             </span>
                           </div>
 
-                          <div className="pt-2 border-t border-[var(--ds-border)] flex items-center justify-between gap-2 text-[12px] text-[var(--ds-text-secondary)]">
-                            <span className="truncate">{app.country} • {app.counsellor}</span>
+                          <div
+                            className="pt-2.5 border-t border-[var(--pw-border)] flex items-center justify-between gap-2 text-[12px] text-[var(--pw-ink-secondary)]"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="flex items-center gap-1 min-w-0">
+                              {app.studentPhone && (
+                                <>
+                                  <a
+                                    href={`tel:${app.studentPhone}`}
+                                    aria-label={`Call ${app.studentName}`}
+                                    className="p-1 rounded-full hover:bg-[var(--pw-canvas)] text-[var(--pw-ink-secondary)]"
+                                  >
+                                    <Phone className="h-3.5 w-3.5" />
+                                  </a>
+                                  <a
+                                    href={`https://wa.me/${digits}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label={`WhatsApp ${app.studentName}`}
+                                    className="p-1 rounded-full hover:bg-[var(--pw-success-subtle)] text-[var(--pw-success)]"
+                                  >
+                                    <MessageCircle className="h-3.5 w-3.5" />
+                                  </a>
+                                </>
+                              )}
+                              <span className="truncate">{app.country}</span>
+                            </div>
                             {stageIdx !== -1 && (
                               <div className="flex items-center gap-1 shrink-0">
                                 <button
                                   type="button"
                                   onClick={() => handleMoveStage(app.id, "prev")}
                                   disabled={stageIdx === 0}
-                                  className="p-1 rounded-[4px] hover:bg-[var(--ds-bg)] disabled:opacity-30"
+                                  className="p-1 rounded-full hover:bg-[var(--pw-canvas)] disabled:opacity-30"
                                   title="Previous stage"
                                   aria-label="Previous stage"
                                 >
@@ -718,7 +1225,7 @@ export function ApplicationsClientView() {
                                   type="button"
                                   onClick={() => handleMoveStage(app.id, "next")}
                                   disabled={stageIdx === PROGRESSIVE_STAGES.length - 1}
-                                  className="p-1 rounded-[4px] text-[var(--ds-accent)] hover:bg-[var(--ds-accent-subtle)] disabled:opacity-30"
+                                  className="p-1 rounded-full text-[var(--pw-orange-text)] hover:bg-[var(--pw-orange-subtle)] disabled:opacity-30"
                                   title="Next stage"
                                   aria-label="Next stage"
                                 >
@@ -737,6 +1244,417 @@ export function ApplicationsClientView() {
           })}
         </div>
       )}
+
+      {/* Detail Drawer */}
+      <PwDrawer
+        open={Boolean(drawerApp)}
+        onOpenChange={(open) => {
+          if (!open) setDrawerApp(null)
+        }}
+        title={drawerApp ? drawerApp.university : ""}
+        description={
+          drawerApp ? `${drawerApp.applicationCode} • ${drawerApp.studentName}` : undefined
+        }
+        width="md"
+        footer={
+          drawerApp ? (
+            <div className="flex items-center justify-between gap-2 w-full">
+              <PwButton
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  const target = drawerApp
+                  setDrawerApp(null)
+                  openEditModal(target)
+                }}
+              >
+                <Pencil className="h-3.5 w-3.5" /> Edit Application
+              </PwButton>
+              <PwButton variant="dark" size="sm" asChild>
+                <Link href={`/applications/${drawerApp.id}`}>
+                  Full Details <ExternalLink className="h-3.5 w-3.5" />
+                </Link>
+              </PwButton>
+            </div>
+          ) : null
+        }
+      >
+        {drawerApp && (
+          <div className="space-y-6">
+            {/* Student Contact Card */}
+            <div className="rounded-[16px] border border-[var(--pw-border)] bg-[var(--pw-canvas)]/60 p-4 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-medium text-[var(--pw-ink-muted)]">Applicant</p>
+                  {drawerApp.studentId ? (
+                    <Link
+                      href={`/students/${drawerApp.studentId}`}
+                      className="text-[15px] font-bold text-[var(--pw-ink)] hover:text-[var(--pw-orange-text)]"
+                    >
+                      {drawerApp.studentName}
+                    </Link>
+                  ) : (
+                    <p className="text-[15px] font-bold text-[var(--pw-ink)]">
+                      {drawerApp.studentName}
+                    </p>
+                  )}
+                  <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-0.5">
+                    {drawerApp.course} • {drawerApp.intake}
+                  </p>
+                </div>
+                <PwStatusBadge status={drawerApp.status} />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {drawerApp.studentPhone && (
+                  <>
+                    <PwButton variant="secondary" size="sm" asChild>
+                      <a href={`tel:${drawerApp.studentPhone}`}>
+                        <Phone className="h-3.5 w-3.5" /> Call
+                      </a>
+                    </PwButton>
+                    <a
+                      href={`https://wa.me/${drawerApp.studentPhone.replace(/[^0-9]/g, "")}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[12px] font-medium bg-[var(--pw-success-subtle)] text-[var(--pw-success)] border border-[#BCE3CD] hover:opacity-90"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
+                    </a>
+                  </>
+                )}
+                {drawerApp.studentEmail && (
+                  <PwButton variant="secondary" size="sm" asChild>
+                    <a href={`mailto:${drawerApp.studentEmail}`}>
+                      <Mail className="h-3.5 w-3.5" /> Email
+                    </a>
+                  </PwButton>
+                )}
+              </div>
+            </div>
+
+            {/* Stage Selector & Summary */}
+            <div className="space-y-3">
+              <PwSelect
+                label="Application Stage"
+                value={drawerApp.status}
+                onChange={(e) =>
+                  handleStageUpdate(drawerApp.id, e.target.value as ApplicationStatus)
+                }
+              >
+                {ALL_STAGES.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </PwSelect>
+
+              <div className="grid grid-cols-2 gap-3 text-[12px] rounded-[14px] border border-[var(--pw-border)] p-3.5 bg-[var(--pw-surface)]">
+                <div>
+                  <span className="text-[var(--pw-ink-muted)] block">Offer Decision</span>
+                  <strong className="text-[var(--pw-ink)]">{drawerApp.offerStatus}</strong>
+                </div>
+                <div>
+                  <span className="text-[var(--pw-ink-muted)] block">Deposit Status</span>
+                  <strong className="text-[var(--pw-ink)]">{drawerApp.depositStatus}</strong>
+                </div>
+                <div>
+                  <span className="text-[var(--pw-ink-muted)] block">Deadline</span>
+                  <strong className="text-[var(--pw-ink)] tabular-nums">{drawerApp.deadline}</strong>
+                </div>
+                <div>
+                  <span className="text-[var(--pw-ink-muted)] block">Tuition Fee</span>
+                  <strong className="text-[var(--pw-ink)] tabular-nums">{drawerApp.fees}</strong>
+                </div>
+              </div>
+            </div>
+
+            {/* Next Follow-up */}
+            {drawerApp.studentId && (
+              <div className="space-y-3 pt-2 border-t border-[var(--pw-border)]">
+                <h3 className="text-[13px] font-semibold text-[var(--pw-ink)] flex items-center gap-1.5">
+                  <Calendar className="h-4 w-4 text-[var(--pw-orange-text)]" /> Next Follow-up
+                </h3>
+                {drawerLoading ? (
+                  <p className="text-[12px] text-[var(--pw-ink-muted)]">Loading follow-ups...</p>
+                ) : drawerFollowups.length === 0 ? (
+                  <p className="text-[12px] text-[var(--pw-ink-muted)]">
+                    No open follow-up tasks for this student.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {drawerFollowups.map((t) => (
+                      <div
+                        key={t.id}
+                        className="flex items-center justify-between gap-2 rounded-[12px] border border-[var(--pw-border)] px-3 py-2 text-[12px]"
+                      >
+                        <span className="font-medium text-[var(--pw-ink)] truncate">{t.title}</span>
+                        <span className="text-[var(--pw-ink-muted)] tabular-nums shrink-0">
+                          {t.dueDate}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <form onSubmit={handleScheduleFollowup} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="sm:col-span-2">
+                    <PwInput
+                      aria-label="Follow-up task title"
+                      placeholder="Schedule next follow-up..."
+                      value={followupTitle}
+                      onChange={(e) => setFollowupTitle(e.target.value)}
+                    />
+                  </div>
+                  <PwInput
+                    aria-label="Follow-up date"
+                    type="date"
+                    value={followupDate}
+                    onChange={(e) => setFollowupDate(e.target.value)}
+                  />
+                  <div className="sm:col-span-3 flex justify-end">
+                    <PwButton
+                      type="submit"
+                      variant="secondary"
+                      size="sm"
+                      loading={savingFollowup}
+                      disabled={!followupTitle.trim()}
+                    >
+                      Add Follow-up
+                    </PwButton>
+                  </div>
+                </form>
+              </div>
+            )}
+
+            {/* Notes */}
+            <div className="space-y-3 pt-2 border-t border-[var(--pw-border)]">
+              <h3 className="text-[13px] font-semibold text-[var(--pw-ink)]">
+                Application Notes ({drawerNotes.length})
+              </h3>
+              <form onSubmit={handleAddDrawerNote} className="space-y-2">
+                <PwTextarea
+                  aria-label="Add application note"
+                  placeholder="Write a note on this application..."
+                  rows={2}
+                  value={newDrawerNote}
+                  onChange={(e) => setNewDrawerNote(e.target.value)}
+                />
+                <div className="flex justify-end">
+                  <PwButton
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    loading={savingNote}
+                    disabled={!newDrawerNote.trim()}
+                  >
+                    <Send className="h-3.5 w-3.5" /> Add Note
+                  </PwButton>
+                </div>
+              </form>
+
+              {drawerLoading ? (
+                <p className="text-[12px] text-[var(--pw-ink-muted)]">Loading notes...</p>
+              ) : drawerNotes.length === 0 ? (
+                <p className="text-[12px] text-[var(--pw-ink-muted)]">No application notes yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {drawerNotes.map((n) => (
+                    <div
+                      key={n.id}
+                      className="rounded-[12px] border border-[var(--pw-border)] bg-[var(--pw-canvas)]/50 p-3 space-y-1"
+                    >
+                      <div className="flex items-center justify-between text-[11px] text-[var(--pw-ink-muted)]">
+                        <strong className="text-[var(--pw-ink)]">{n.author}</strong>
+                        <span className="tabular-nums">{n.timestamp}</span>
+                      </div>
+                      <p className="text-[12px] text-[var(--pw-ink-secondary)] whitespace-pre-wrap">
+                        {n.content}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Activity History */}
+            <div className="space-y-3 pt-2 border-t border-[var(--pw-border)]">
+              <h3 className="text-[13px] font-semibold text-[var(--pw-ink)] flex items-center gap-1.5">
+                <Clock className="h-4 w-4 text-[var(--pw-ink-muted)]" /> Stage History
+              </h3>
+              {drawerLoading ? (
+                <p className="text-[12px] text-[var(--pw-ink-muted)]">Loading history...</p>
+              ) : drawerHistory.length === 0 ? (
+                <p className="text-[12px] text-[var(--pw-ink-muted)]">
+                  No stage transitions logged yet.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {drawerHistory.map((h) => (
+                    <div
+                      key={h.id}
+                      className="rounded-[12px] border border-[var(--pw-border)] p-3 text-[12px] space-y-0.5"
+                    >
+                      <p className="font-semibold text-[var(--pw-ink)]">
+                        {h.previousStatus} → {h.newStatus}
+                      </p>
+                      {h.notes && <p className="text-[var(--pw-ink-secondary)]">{h.notes}</p>}
+                      <p className="text-[11px] text-[var(--pw-ink-muted)] tabular-nums">
+                        {h.timestamp}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </PwDrawer>
+
+      {/* Add / Edit Application Modal */}
+      <PwModal
+        open={formOpen}
+        onOpenChange={(open) => {
+          if (!open && formDirty && !window.confirm("Discard unsaved application changes?")) return
+          setFormOpen(open)
+        }}
+        title={formState.id ? "Edit Application" : "New University Application"}
+        description={
+          formState.id
+            ? "Update admission details, stage, and decisions."
+            : "Link a student to a university course application."
+        }
+        size="lg"
+      >
+        <form noValidate onSubmit={handleSaveApplication} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <PwSelect
+              label="Student *"
+              value={formState.studentId}
+              onChange={(e) => updateFormField("studentId", e.target.value)}
+              error={formErrors.studentId}
+            >
+              <option value="">Select student...</option>
+              {studentsList.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </PwSelect>
+
+            <PwSelect
+              label="University *"
+              value={formState.universityId}
+              onChange={(e) => updateFormField("universityId", e.target.value)}
+              error={formErrors.universityId}
+            >
+              <option value="">Select university...</option>
+              {universitiesList.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name} ({u.country})
+                </option>
+              ))}
+            </PwSelect>
+
+            <PwInput
+              label="Course Name *"
+              value={formState.courseName}
+              onChange={(e) => updateFormField("courseName", e.target.value)}
+              placeholder="e.g. MSc Data Science"
+              error={formErrors.courseName}
+            />
+
+            <PwInput
+              label="Intake Term"
+              value={formState.intakeTerm}
+              onChange={(e) => updateFormField("intakeTerm", e.target.value)}
+              placeholder="e.g. Sept 2026"
+            />
+
+            <PwSelect
+              label="Stage"
+              value={formState.stage}
+              onChange={(e) => updateFormField("stage", e.target.value as ApplicationStatus)}
+            >
+              {ALL_STAGES.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </PwSelect>
+
+            <PwInput
+              label="Application Deadline"
+              type="date"
+              value={formState.deadline}
+              onChange={(e) => updateFormField("deadline", e.target.value)}
+            />
+
+            <PwSelect
+              label="Offer Decision"
+              value={formState.offerStatus}
+              onChange={(e) => updateFormField("offerStatus", e.target.value)}
+            >
+              <option value="pending">Pending</option>
+              <option value="conditional">Conditional</option>
+              <option value="unconditional">Unconditional</option>
+              <option value="declined">Declined</option>
+            </PwSelect>
+
+            <PwSelect
+              label="Deposit Status"
+              value={formState.depositStatus}
+              onChange={(e) => updateFormField("depositStatus", e.target.value)}
+            >
+              <option value="not_required">Not Required</option>
+              <option value="pending">Pending</option>
+              <option value="paid">Paid</option>
+            </PwSelect>
+
+            <PwSelect
+              label="Visa Status"
+              value={formState.visaStatus}
+              onChange={(e) => updateFormField("visaStatus", e.target.value)}
+            >
+              <option value="not_started">Not Started</option>
+              <option value="in_process">In Process</option>
+              <option value="granted">Granted</option>
+              <option value="refused">Refused</option>
+            </PwSelect>
+
+            <PwInput
+              label="Tuition Fee"
+              value={formState.tuitionFee}
+              onChange={(e) => updateFormField("tuitionFee", e.target.value)}
+              placeholder="e.g. £18,500 / year"
+            />
+          </div>
+
+          <PwTextarea
+            label="Application Notes"
+            rows={3}
+            value={formState.notes}
+            onChange={(e) => updateFormField("notes", e.target.value)}
+            placeholder="Scholarship eligibility, conditions, or internal notes..."
+          />
+
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t border-[var(--pw-border)]">
+            <PwButton
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                if (formDirty && !window.confirm("Discard unsaved application changes?")) return
+                setFormDirty(false)
+                setFormOpen(false)
+              }}
+            >
+              Cancel
+            </PwButton>
+            <PwButton type="submit" variant="primary" loading={savingForm}>
+              {formState.id ? "Save Changes" : "Create Application"}
+            </PwButton>
+          </div>
+        </form>
+      </PwModal>
     </div>
   )
 }

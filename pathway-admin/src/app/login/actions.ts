@@ -108,7 +108,7 @@ export async function loginOwner(formData: FormData): Promise<LoginResult> {
 
       return {
         ok: false,
-        error: error?.message || 'Unable to sign in. Please check your details.',
+        error: 'Unable to sign in right now. Please verify your email and password and try again.',
       }
     }
 
