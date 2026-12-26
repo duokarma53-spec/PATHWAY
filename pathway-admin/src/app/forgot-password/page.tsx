@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, Loader2, Mail } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
-import { sendPasswordResetEmail } from "./actions";
 
 export default function ForgotPasswordPage() {
   const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
@@ -22,14 +21,28 @@ export default function ForgotPasswordPage() {
     }
 
     const formData = new FormData(e.currentTarget);
+    const email = String(formData.get("email") || "").trim();
     setIsSubmitting(true);
 
     try {
-      const result = await sendPasswordResetEmail(formData);
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+
+      const contentType = res.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        setErrorMessage("A newer version was deployed. Refreshing the page...");
+        window.location.reload();
+        return;
+      }
+
+      const result = (await res.json()) as { ok?: boolean; message?: string; error?: string };
       if (result.ok) {
-        setStatusMessage(result.message);
+        setStatusMessage(result.message || "If an account exists for that email address, a password reset link has been sent.");
       } else {
-        setErrorMessage(result.error);
+        setErrorMessage(result.error || "Unable to send reset link. Please try again.");
       }
     } catch {
       const offline = typeof navigator !== "undefined" && !navigator.onLine;

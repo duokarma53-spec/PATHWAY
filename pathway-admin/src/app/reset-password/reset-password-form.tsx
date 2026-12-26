@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { PasswordField } from "@/components/auth/password-field";
 import { createClient } from "@/lib/supabase/client";
-import { updateOwnerPassword } from "./actions";
 
 function formatRecoveryError(
   error: string | null,
@@ -174,12 +173,27 @@ export function ResetPasswordForm({
     }
 
     const formData = new FormData(e.currentTarget);
+    const password = String(formData.get("password") || "");
+    const confirmPassword = String(formData.get("confirmPassword") || "");
     setIsSubmitting(true);
 
     try {
-      const result = await updateOwnerPassword(formData);
-      if (!result.ok) {
-        setErrorMessage(result.error);
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password, confirmPassword }),
+      });
+
+      const contentType = res.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        setErrorMessage("A newer version was deployed. Refreshing the page...");
+        window.location.reload();
+        return;
+      }
+
+      const result = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !result.ok) {
+        setErrorMessage(result.error || "Unable to update password. Please try again.");
         setIsSubmitting(false);
         return;
       }
