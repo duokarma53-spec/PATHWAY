@@ -48,6 +48,7 @@ import {
   recalculateStudentDocumentProgress,
 } from "@/lib/local-vault/documents-service"
 import { VaultBanner } from "@/components/documents/vault-banner"
+import { StudentDocumentsPanel } from "@/components/documents/student-documents-panel"
 import { DocumentPreviewDialog } from "@/components/documents/document-preview-dialog"
 import {
   PwButton,
@@ -1165,170 +1166,14 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
       )}
 
       {activeTab === "documents" && (
-        <div className="space-y-4">
-          <VaultBanner documents={docs} />
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="text-[16px] font-semibold text-[var(--pw-ink)]">
-                Student Documents ({docs.length})
-              </h3>
-              <p className="text-[12px] text-[var(--pw-ink-muted)]">
-                Raw files stay on your laptop SSD; metadata syncs across devices.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <PwButton
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  setDocModalMode("request")
-                  setFulfillingDoc(null)
-                  setDocTitle("")
-                  setDocExpiry("")
-                  setDocNotes("")
-                  setDocModalError(null)
-                  setDocModalDirty(false)
-                  setShowDocModal(true)
-                }}
-              >
-                <FilePlus2 className="h-3.5 w-3.5 text-[var(--pw-warning)]" /> Request Doc
-              </PwButton>
-              {vaultStatus !== "unsupported" && (
-                <PwButton
-                  size="sm"
-                  variant="primary"
-                  onClick={() => {
-                    setDocModalMode("upload")
-                    setFulfillingDoc(null)
-                    setDocTitle("")
-                    setDocExpiry("")
-                    setDocNotes("")
-                    setSelectedFile(null)
-                    setDocModalError(null)
-                    setDocModalDirty(false)
-                    setShowDocModal(true)
-                  }}
-                >
-                  <Upload className="h-3.5 w-3.5" /> Save to Local Vault
-                </PwButton>
-              )}
-            </div>
-          </div>
-
-          {docs.length === 0 ? (
-            <PwEmptyState
-              icon={FileText}
-              title="No documents yet"
-              description={`No documents uploaded or requested for ${student.name} yet.`}
-            />
-          ) : (
-            <div className="grid gap-3">
-              {docs.map((doc) => {
-                const readable = canReadDocLocally(doc)
-                return (
-                  <div
-                    key={doc.id}
-                    className="rounded-[18px] border border-[var(--pw-border)] bg-[var(--pw-surface)] shadow-[var(--pw-shadow-card)] p-4"
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="h-10 w-10 rounded-[12px] bg-[var(--pw-orange-subtle)] border border-[var(--pw-orange)]/20 flex items-center justify-center text-[var(--pw-orange-text)] shrink-0">
-                          <FileText className="h-5 w-5" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-[14px] font-semibold text-[var(--pw-ink)] truncate">
-                            {doc.fileName}
-                          </p>
-                          <p className="text-[12px] text-[var(--pw-ink-muted)]">
-                            {doc.category} • {doc.fileSize} • {doc.uploadDate}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-2 mt-1">
-                            {doc.storageMode === "requested" ? (
-                              <span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--pw-warning-subtle)] text-[var(--pw-warning)] border border-[var(--pw-border)]">
-                                Pending Local Upload
-                              </span>
-                            ) : readable ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-[var(--pw-success-subtle)] text-[var(--pw-success)] border border-[#BCE3CD]">
-                                <HardDrive className="h-3 w-3" /> Ready on This Laptop
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-[var(--pw-canvas)] text-[var(--pw-ink-secondary)] border border-[var(--pw-border)]">
-                                <Lock className="h-3 w-3 text-[var(--pw-warning)]" />{" "}
-                                {doc.vaultLabel || "Laptop Only"}
-                              </span>
-                            )}
-                            {doc.notes && (
-                              <span className="text-[11px] text-[var(--pw-ink-secondary)] italic">
-                                {doc.notes}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <PwStatusBadge status={doc.status} />
-                        {doc.storageMode === "requested" && vaultStatus !== "unsupported" ? (
-                          <PwButton
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => {
-                              setDocModalMode("upload")
-                              setFulfillingDoc(doc)
-                              setDocCategory(doc.category)
-                              setDocTitle(doc.documentType)
-                              setSelectedFile(null)
-                              setDocModalError(null)
-                              setDocModalDirty(false)
-                              setShowDocModal(true)
-                            }}
-                          >
-                            <Upload className="h-3.5 w-3.5" /> Attach
-                          </PwButton>
-                        ) : (
-                          <PwButton
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => handleOpenPreview(doc)}
-                          >
-                            <Eye className="h-3.5 w-3.5" /> {readable ? "Open" : "Info"}
-                          </PwButton>
-                        )}
-                        {readable && (
-                          <PwButton
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => handleDownloadLocal(doc)}
-                            aria-label={`Download ${doc.fileName}`}
-                          >
-                            <Download className="h-4 w-4" />
-                          </PwButton>
-                        )}
-                        {!doc.verified && doc.storageMode === "local_vault" && (
-                          <PwButton
-                            size="sm"
-                            variant="primary"
-                            onClick={() => handleVerifyDoc(doc)}
-                          >
-                            Verify &amp; Approve
-                          </PwButton>
-                        )}
-                        <PwButton
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => handleDeleteDoc(doc)}
-                          aria-label={`Delete ${doc.fileName}`}
-                        >
-                          <Trash2 className="h-4 w-4 text-[var(--pw-danger)]" />
-                        </PwButton>
-                      </div>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
+        <StudentDocumentsPanel
+          studentId={studentId}
+          studentName={student.name}
+          studentCode={student.studentCode}
+          actorName={profile.name}
+          documents={docs}
+          onRefresh={loadStudentBundle}
+        />
       )}
 
       {activeTab === "tasks" && (

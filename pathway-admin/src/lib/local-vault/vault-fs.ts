@@ -100,28 +100,78 @@ export function sanitizeReadableFileName(name: string): string {
   return cleaned || "document";
 }
 
-export const STUDENT_DOCUMENTS_ROOT_FOLDER = "Student Documents";
+export const STUDENT_DOCUMENTS_ROOT_FOLDER = "Students";
+
+export function buildStudentCode(studentId: string): string {
+  const clean = (studentId || "").replace(/-/g, "").slice(0, 4).toUpperCase();
+  return clean ? `STU-${clean}` : "STU-0000";
+}
+
+export function buildStudentFolderName(studentId: string, studentName: string): string {
+  const code = buildStudentCode(studentId);
+  const slug = sanitizeFolderName(studentName)
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  return slug ? `${code}_${slug}` : code;
+}
+
+export async function ensureStudentsRootDirectory(
+  root: FileSystemDirectoryHandleWithPerms
+): Promise<FileSystemDirectoryHandleWithPerms> {
+  return resolveDirectoryPath(root, [STUDENT_DOCUMENTS_ROOT_FOLDER], true);
+}
+
+export async function checkStudentFolderExists(
+  root: FileSystemDirectoryHandleWithPerms,
+  studentId: string,
+  studentName: string
+): Promise<string | null> {
+  const codePrefix = `${buildStudentCode(studentId)}_`;
+  try {
+    const docsRoot = await resolveDirectoryPath(root, [STUDENT_DOCUMENTS_ROOT_FOLDER], false);
+    if (docsRoot.entries) {
+      for await (const [name, entry] of docsRoot.entries()) {
+        if (entry.kind === "directory" && name.startsWith(codePrefix)) {
+          return `${STUDENT_DOCUMENTS_ROOT_FOLDER}/${name}`;
+        }
+      }
+    }
+    const expected = buildStudentFolderName(studentId, studentName);
+    await docsRoot.getDirectoryHandle(expected, { create: false });
+    return `${STUDENT_DOCUMENTS_ROOT_FOLDER}/${expected}`;
+  } catch {
+    return null;
+  }
+}
 
 export async function ensureStudentFolder(
   root: FileSystemDirectoryHandleWithPerms,
   studentName: string,
   studentId?: string
 ): Promise<{ folderName: string; relativeFolderPath: string }> {
-  const baseName = sanitizeFolderName(studentName);
-  const docsRoot = await resolveDirectoryPath(root, [STUDENT_DOCUMENTS_ROOT_FOLDER], true);
-  let folderName = baseName;
+  const docsRoot = await ensureStudentsRootDirectory(root);
 
-  // Preserve clean "Hatim Suttar" folder names; only add a short suffix if needed later
-  try {
-    await docsRoot.getDirectoryHandle(folderName, { create: true });
-  } catch {
-    if (studentId) {
-      folderName = `${baseName} (${studentId.slice(0, 6)})`;
-      await docsRoot.getDirectoryHandle(folderName, { create: true });
-    } else {
-      throw new Error("Could not create student folder.");
+  // If a folder already exists for this permanent student ID, reuse it (prevents duplicates)
+  if (studentId) {
+    const codePrefix = `${buildStudentCode(studentId)}_`;
+    if (docsRoot.entries) {
+      for await (const [name, entry] of docsRoot.entries()) {
+        if (entry.kind === "directory" && name.startsWith(codePrefix)) {
+          return {
+            folderName: name,
+            relativeFolderPath: `${STUDENT_DOCUMENTS_ROOT_FOLDER}/${name}`,
+          };
+        }
+      }
     }
   }
+
+  const folderName = studentId
+    ? buildStudentFolderName(studentId, studentName)
+    : sanitizeFolderName(studentName).replace(/\s+/g, "-");
+
+  await docsRoot.getDirectoryHandle(folderName, { create: true });
 
   return {
     folderName,
@@ -220,6 +270,82 @@ export async function readFileFromVault(
     return await fileHandle.getFile();
   } catch {
     return null;
+  }
+}
+
+export async function renameFileInVault(
+  root: FileSystemDirectoryHandleWithPerms,
+  relativePath: string,
+  newFileName: string
+): Promise<{ newRelativePath: string; finalFileName: string }> {
+  const existing = await readFileFromVault(root, relativePath);
+  if (!existing) {
+    throw new Error("The original file could not be found in the local folder.");
+  }
+
+  const parts = relativePath.split("/").filter(Boolean);
+  const oldFileName = parts[parts.length - 1];
+  const dirSegments = parts.slice(0, -1);
+  const parentDir = await resolveDirectoryPath(root, dirSegments, false);
+
+  const sanitized = sanitizeReadableFileName(newFileName);
+  const oldDot = oldFileName.lastIndexOf(".");
+  const oldExt = oldDot > 0 ? oldFileName.slice(oldDot) : "";
+  const hasExt = sanitized.lastIndexOf(".") > 0;
+  const targetBase = hasExt ? sanitized : `${sanitized}${oldExt}`;
+
+  const dotIdx = targetBase.lastIndexOf(".");
+  const stem = dotIdx > 0 ? targetBase.slice(0, dotIdx) : targetBase;
+  const ext = dotIdx > 0 ? targetBase.slice(dotIdx) : "";
+
+  let candidate = targetBase;
+  if (candidate.toLowerCase() !== oldFileName.toLowerCase()) {
+    let counter = 2;
+    while (counter < 100) {
+      try {
+        await parentDir.getFileHandle(candidate, { create: false });
+        candidate = `${stem} (${counter})${ext}`;
+        counter += 1;
+      } catch {
+        break;
+      }
+    }
+  }
+
+  const newHandle = await parentDir.getFileHandle(candidate, { create: true });
+  const writable = await newHandle.createWritable();
+  try {
+    await writable.write(existing);
+    await writable.close();
+  } catch (err) {
+    await writable.abort().catch(() => {});
+    throw err;
+  }
+
+  if (candidate !== oldFileName) {
+    await parentDir.removeEntry(oldFileName);
+  }
+
+  return {
+    newRelativePath: `${dirSegments.join("/")}/${candidate}`,
+    finalFileName: candidate,
+  };
+}
+
+export async function fileExistsInVault(
+  root: FileSystemDirectoryHandleWithPerms,
+  relativePath: string
+): Promise<boolean> {
+  try {
+    const parts = relativePath.split("/").filter(Boolean);
+    if (parts.length === 0) return false;
+    const fileName = parts[parts.length - 1];
+    const dirSegments = parts.slice(0, -1);
+    const targetDir = await resolveDirectoryPath(root, dirSegments, false);
+    await targetDir.getFileHandle(fileName, { create: false });
+    return true;
+  } catch {
+    return false;
   }
 }
 

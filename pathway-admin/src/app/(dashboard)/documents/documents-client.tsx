@@ -545,19 +545,19 @@ export function DocumentsClientView({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-[28px] font-bold tracking-tight text-[var(--pw-ink)]">
-              Document Vault &amp; Verification
+              Student Documents
             </h1>
             <p className="text-[14px] text-[var(--pw-ink-secondary)] mt-0.5">
-              Student files stay on your Laptop Local Vault while verification metadata syncs across devices.
+              Actual files are stored locally on the office computer. Only document details are shared across devices.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden md:flex flex-wrap items-center gap-2">
             <PwButton variant="secondary" size="sm" onClick={() => openUploadModal("request")}>
               <FilePlus2 className="h-4 w-4 text-[var(--pw-warning)]" /> Request Document
             </PwButton>
             {vaultStatus !== "unsupported" && (
               <PwButton variant="primary" size="sm" onClick={() => openUploadModal("upload")}>
-                <Upload className="h-4 w-4" /> Save to Local Vault
+                <Upload className="h-4 w-4" /> Add Documents
               </PwButton>
             )}
           </div>

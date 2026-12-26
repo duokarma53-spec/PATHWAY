@@ -20,14 +20,18 @@ import {
 } from "./vault-idb";
 import {
   buildVaultRelativePath,
+  checkStudentFolderExists,
   checkVaultPermission,
   computeFileSha256,
   ensureStudentFolder,
+  ensureStudentsRootDirectory,
+  fileExistsInVault,
   isLocalVaultSupported,
   moveFileToTrash,
   pickVaultDirectory,
   readFileFromVault,
   readOrInitVaultManifest,
+  renameFileInVault,
   resolveUniqueStudentFilePath,
   scanVaultDirectoryStats,
   writeFileToVault,
@@ -63,10 +67,21 @@ interface LocalVaultContextValue {
   unlockVault: () => Promise<boolean>;
   disconnectVault: () => Promise<void>;
   refreshStats: () => Promise<VaultStats | null>;
+  checkStudentFolderInVault: (studentId: string, studentName: string) => Promise<string | null>;
   ensureStudentFolderInVault: (studentName: string, studentId?: string) => Promise<string | null>;
   saveDocumentToVault: (input: SaveLocalDocInput) => Promise<SaveLocalDocResult>;
   readDocumentFromVault: (relativePath: string) => Promise<File | null>;
-  deleteDocumentFromVault: (docId: string, relativePath?: string | null) => Promise<boolean>;
+  checkDocumentExistsInVault: (relativePath: string) => Promise<boolean>;
+  renameDocumentInVault: (
+    docId: string,
+    relativePath: string,
+    newFileName: string
+  ) => Promise<{ success: boolean; finalFileName?: string; newRelativePath?: string; error?: string }>;
+  deleteDocumentFromVault: (
+    docId: string,
+    relativePath?: string | null,
+    metadataOnly?: boolean
+  ) => Promise<boolean>;
   reconcileVault: () => Promise<{ trashedCount: number; syncedOfflineCount: number }>;
 }
 
@@ -241,8 +256,9 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
 
       const manifest = await readOrInitVaultManifest(
         picked,
-        preferredLabel || picked.name || "Office Laptop Vault"
+        preferredLabel || picked.name || "Office Computer Documents"
       );
+      await ensureStudentsRootDirectory(picked);
       await saveVaultHandle(picked);
       setHandle(picked);
       setVaultMeta(manifest);
@@ -280,6 +296,14 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
     if (!handle || status !== "unlocked") return null;
     return refreshStatsWithHandle(handle, vaultMeta);
   }, [handle, status, vaultMeta, refreshStatsWithHandle]);
+
+  const checkStudentFolderInVault = React.useCallback(
+    async (studentId: string, studentName: string): Promise<string | null> => {
+      if (!handle || status !== "unlocked") return null;
+      return checkStudentFolderExists(handle, studentId, studentName);
+    },
+    [handle, status]
+  );
 
   const ensureStudentFolderInVault = React.useCallback(
     async (studentName: string, studentId?: string): Promise<string | null> => {
@@ -327,12 +351,13 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
       // 1. Write file atomically to laptop disk first
       await writeFileToVault(handle, relativePath, input.file);
 
+      const finalFileName = relativePath.split("/").pop() || input.file.name;
       const payload: PendingDocumentSync["payload"] = {
         id: docId,
         student_id: input.studentId,
         document_type: input.documentType,
         category: input.category,
-        file_name: input.file.name,
+        file_name: finalFileName,
         file_url: null,
         file_size_kb: sizeKb,
         mime_type: mimeType,
@@ -393,9 +418,64 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
     [handle, status]
   );
 
+  const checkDocumentExistsInVault = React.useCallback(
+    async (relativePath: string): Promise<boolean> => {
+      if (!handle || status !== "unlocked" || !relativePath) return false;
+      return fileExistsInVault(handle, relativePath);
+    },
+    [handle, status]
+  );
+
+  const renameDocumentInVault = React.useCallback(
+    async (
+      docId: string,
+      relativePath: string,
+      newFileName: string
+    ): Promise<{ success: boolean; finalFileName?: string; newRelativePath?: string; error?: string }> => {
+      if (!handle || status !== "unlocked") {
+        return { success: false, error: "Local storage is locked. Unlock it first." };
+      }
+      try {
+        const { newRelativePath, finalFileName } = await renameFileInVault(
+          handle,
+          relativePath,
+          newFileName
+        );
+        const supabase = createClient();
+        const { error } = await supabase
+          .from("documents")
+          .update({
+            file_name: finalFileName,
+            local_relative_path: newRelativePath,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", docId);
+        if (error) {
+          return { success: false, error: "File renamed locally, but record update failed." };
+        }
+        return { success: true, finalFileName, newRelativePath };
+      } catch (err) {
+        return {
+          success: false,
+          error: err instanceof Error ? err.message : "Could not rename file.",
+        };
+      }
+    },
+    [handle, status]
+  );
+
   const deleteDocumentFromVault = React.useCallback(
-    async (docId: string, relativePath?: string | null): Promise<boolean> => {
+    async (
+      docId: string,
+      relativePath?: string | null,
+      metadataOnly = false
+    ): Promise<boolean> => {
       const supabase = createClient();
+
+      if (metadataOnly) {
+        const { error } = await supabase.from("documents").delete().eq("id", docId);
+        return !error;
+      }
 
       if (handle && status === "unlocked" && relativePath) {
         await moveFileToTrash(handle, relativePath);
@@ -404,7 +484,7 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
         return true;
       }
 
-      // From mobile or when vault isn't attached: soft-flag for laptop cleanup
+      // When folder isn't attached: soft-flag for desktop cleanup
       await supabase
         .from("documents")
         .update({ pending_local_delete: true, updated_at: new Date().toISOString() })
@@ -431,9 +511,12 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
     unlockVault,
     disconnectVault,
     refreshStats,
+    checkStudentFolderInVault,
     ensureStudentFolderInVault,
     saveDocumentToVault,
     readDocumentFromVault,
+    checkDocumentExistsInVault,
+    renameDocumentInVault,
     deleteDocumentFromVault,
     reconcileVault,
   };
