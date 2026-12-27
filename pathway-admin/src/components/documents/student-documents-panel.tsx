@@ -121,6 +121,7 @@ export function StudentDocumentsPanel({
   const [addModalOpen, setAddModalOpen] = React.useState(false);
   const [pickedFiles, setPickedFiles] = React.useState<File[]>([]);
   const [addCategory, setAddCategory] = React.useState<StudentDocument["category"]>("Other");
+  const [customCategory, setCustomCategory] = React.useState("");
   const [savingFiles, setSavingFiles] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
@@ -230,12 +231,18 @@ export function StudentDocumentsPanel({
     setSavingFiles(true);
     try {
       const categoryDb = CATEGORY_UI_TO_DB[addCategory] || "other";
+      const customLabel = customCategory.trim();
+      const resolvedLabel =
+        addCategory === "Other" && customLabel ? customLabel : addCategory;
       let savedCount = 0;
       for (const file of pickedFiles) {
         const res = await saveDocumentToVault({
           studentId,
           studentName,
-          documentType: addCategory === "Other" ? file.name : addCategory,
+          documentType:
+            addCategory === "Other"
+              ? customLabel || file.name
+              : addCategory,
           category: categoryDb,
           file,
         });
@@ -243,7 +250,7 @@ export function StudentDocumentsPanel({
           savedCount += 1;
           await logDocumentAudit("document_uploaded_local", res.docId, actorName, {
             fileName: res.relativePath.split("/").pop() || file.name,
-            category: addCategory,
+            category: resolvedLabel,
           });
         }
       }
@@ -257,6 +264,7 @@ export function StudentDocumentsPanel({
           : `${savedCount} documents copied to student folder`
       );
       setPickedFiles([]);
+      setCustomCategory("");
       setAddModalOpen(false);
       onRefresh();
     } catch (err) {
@@ -529,6 +537,7 @@ export function StudentDocumentsPanel({
             onClick={() => {
               setPickedFiles([]);
               setAddCategory("Other");
+              setCustomCategory("");
               setAddModalOpen(true);
             }}
           >
@@ -596,7 +605,13 @@ export function StudentDocumentsPanel({
                       {doc.fileName}
                     </p>
                     <p className="text-[11.5px] text-[var(--pw-ink-muted)] flex flex-wrap items-center gap-2 mt-0.5">
-                      <span>{doc.category}</span>
+                      <span>
+                        {doc.category === "Other" &&
+                        doc.documentType &&
+                        doc.documentType !== doc.fileName
+                          ? doc.documentType
+                          : doc.category}
+                      </span>
                       <span>·</span>
                       <span>{doc.fileSize}</span>
                       {isMissing && (
@@ -669,7 +684,11 @@ export function StudentDocumentsPanel({
           <PwSelect
             label="Category"
             value={addCategory}
-            onChange={(e) => setAddCategory(e.target.value as StudentDocument["category"])}
+            onChange={(e) => {
+              const next = e.target.value as StudentDocument["category"];
+              setAddCategory(next);
+              if (next !== "Other") setCustomCategory("");
+            }}
           >
             <option value="Passport">Passport</option>
             <option value="Academic transcripts">Academic transcripts</option>
@@ -677,8 +696,17 @@ export function StudentDocumentsPanel({
             <option value="Financial documents">Financial documents</option>
             <option value="SOP">SOP / LOR</option>
             <option value="Visa documents">Visa documents</option>
-            <option value="Other">Other</option>
+            <option value="Other">Other / Write your own</option>
           </PwSelect>
+
+          {addCategory === "Other" && (
+            <PwInput
+              label="Custom category"
+              placeholder="e.g. Medical Certificate, Offer Letter, Experience Letter"
+              value={customCategory}
+              onChange={(e) => setCustomCategory(e.target.value)}
+            />
+          )}
 
           <div className="space-y-2">
             <input
