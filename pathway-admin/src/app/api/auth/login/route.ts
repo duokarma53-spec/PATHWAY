@@ -158,7 +158,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const okRes = NextResponse.json({ ok: true });
+    // Check if this owner has Two-Factor Authentication (TOTP) enabled
+    const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aalData?.nextLevel === "aal2" && aalData.currentLevel !== "aal2") {
+      const { data: factorsData } = await supabase.auth.mfa.listFactors();
+      const verifiedTotp = factorsData?.totp?.find((f) => f.status === "verified");
+      if (verifiedTotp) {
+        const mfaRes = NextResponse.json({
+          ok: true,
+          mfaRequired: true,
+          factorId: verifiedTotp.id,
+        });
+        mfaRes.cookies.delete("sec_login_tracker");
+        return applyPendingCookies(mfaRes);
+      }
+    }
+
+    const okRes = NextResponse.json({ ok: true, mfaRequired: false });
     okRes.cookies.delete("sec_login_tracker");
     return applyPendingCookies(okRes);
   } catch {

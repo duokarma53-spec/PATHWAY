@@ -509,6 +509,21 @@ function AdminSecurityAndPrivacyPanel() {
     await loadGovernance()
   }
 
+  const removeAuthenticatorFactor = async (factorId: string, label?: string) => {
+    const confirmed = window.confirm(
+      `Turn off two-factor authentication for "${label || "Authenticator"}"? Future logins will only require your email and password.`
+    )
+    if (!confirmed) return
+    const supabase = createClient()
+    const { error } = await supabase.auth.mfa.unenroll({ factorId })
+    if (error) {
+      pwToast.error("Could not remove authenticator app", error.message)
+      return
+    }
+    pwToast.success("Two-factor authentication turned off")
+    await loadGovernance()
+  }
+
   const saveRetention = async () => {
     const days = Math.min(1825, Math.max(30, Number(retentionDays) || 180))
     const supabase = createClient()
@@ -569,9 +584,26 @@ function AdminSecurityAndPrivacyPanel() {
         </div>
         <div className="p-6 space-y-4">
           {mfaFactors.length > 0 && (
-            <div className="text-[13px] text-[var(--pw-ink-secondary)]">
-              Active factors:{" "}
-              {mfaFactors.map((f) => `${f.friendly_name || "Authenticator"} (${f.status})`).join(", ")}
+            <div className="space-y-2">
+              {mfaFactors.map((f) => (
+                <div
+                  key={f.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[var(--pw-border)] bg-white/45 px-3.5 py-2.5 text-[13px]"
+                >
+                  <span className="text-[var(--pw-ink)] font-medium break-words">
+                    {f.friendly_name || "Authenticator"}{" "}
+                    <span className="text-[var(--pw-ink-muted)] font-normal">({f.status})</span>
+                  </span>
+                  <PwButton
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    onClick={() => removeAuthenticatorFactor(f.id, f.friendly_name)}
+                  >
+                    Turn Off
+                  </PwButton>
+                </div>
+              ))}
             </div>
           )}
 

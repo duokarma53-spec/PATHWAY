@@ -54,6 +54,7 @@ export async function updateSession(request: NextRequest) {
     isStaticAsset ||
     pathname === '/auth/callback' ||
     pathname === '/api/auth/login' ||
+    pathname === '/api/auth/mfa/verify' ||
     pathname === '/api/auth/forgot-password' ||
     pathname === '/api/auth/reset-password'
   ) {
@@ -94,6 +95,23 @@ export async function updateSession(request: NextRequest) {
       loginUrl.pathname = '/login'
       loginUrl.searchParams.set('message', 'Access restricted to authorized owners')
       return NextResponse.redirect(loginUrl)
+    }
+    return supabaseResponse
+  }
+
+  // Enforce Two-Factor Authentication (aal2) when the owner has enrolled an authenticator app
+  const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+  const needsMfa = aalData?.nextLevel === 'aal2' && aalData.currentLevel !== 'aal2'
+
+  if (needsMfa) {
+    if (isApiPath) {
+      return NextResponse.json({ error: 'Two-factor verification required' }, { status: 401 })
+    }
+    if (!isLoginPage && !isResetPasswordPage) {
+      const mfaUrl = request.nextUrl.clone()
+      mfaUrl.pathname = '/login'
+      mfaUrl.searchParams.set('mfa', 'required')
+      return NextResponse.redirect(mfaUrl)
     }
     return supabaseResponse
   }
