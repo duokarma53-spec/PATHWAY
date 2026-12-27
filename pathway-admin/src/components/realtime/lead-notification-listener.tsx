@@ -4,43 +4,11 @@ import { useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { showLocalNativeNotification } from "@/lib/notifications/push-service";
-
-// Play a pleasant 2-tone chime using Web Audio API
-function playChime() {
-  try {
-    const AudioContext =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof window.AudioContext }).webkitAudioContext;
-    if (!AudioContext) return;
-    const ctx = new AudioContext();
-    const now = ctx.currentTime;
-
-    const osc1 = ctx.createOscillator();
-    const gain1 = ctx.createGain();
-    osc1.type = "sine";
-    osc1.frequency.setValueAtTime(659.25, now);
-    gain1.gain.setValueAtTime(0.12, now);
-    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
-    osc1.connect(gain1);
-    gain1.connect(ctx.destination);
-    osc1.start(now);
-    osc1.stop(now + 0.5);
-
-    const osc2 = ctx.createOscillator();
-    const gain2 = ctx.createGain();
-    osc2.type = "sine";
-    osc2.frequency.setValueAtTime(880, now + 0.15);
-    gain2.gain.setValueAtTime(0.15, now + 0.15);
-    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
-    osc2.connect(gain2);
-    gain2.connect(ctx.destination);
-    osc2.start(now + 0.15);
-    osc2.stop(now + 0.7);
-  } catch {
-    // Quiet audio failure if autoplay not yet allowed
-  }
-}
+import {
+  initNotificationAudioUnlock,
+  playNotificationSound,
+  showLocalNativeNotification,
+} from "@/lib/notifications/push-service";
 
 // Global in-memory set to prevent duplicate popups across page transitions
 const globalNotifiedSet = new Set<string>();
@@ -76,7 +44,7 @@ export function LeadNotificationListener() {
     const course = lead.course || "Higher Education";
 
     // 1. Play chime
-    playChime();
+    playNotificationSound();
 
     // 2. In-app toast banner
     toast.success("🔔 New Website Inquiry Received!", {
@@ -103,6 +71,7 @@ export function LeadNotificationListener() {
   };
 
   useEffect(() => {
+    const cleanupAudio = initNotificationAudioUnlock();
     const supabase = createClient();
 
     // On initial mount, fetch all existing leads and mark them as already seen
@@ -160,6 +129,7 @@ export function LeadNotificationListener() {
     } catch {}
 
     return () => {
+      cleanupAudio();
       supabase.removeChannel(channel);
       if (bc) bc.close();
     };

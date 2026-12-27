@@ -149,33 +149,98 @@ export async function sendTestPhoneNotification(): Promise<void> {
   });
 }
 
+let sharedAudioCtx: AudioContext | null = null;
+let audioUnlockAttached = false;
+let lastSoundPlayedAt = 0;
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  const WebkitAudioCtx = (
+    window as Window & { webkitAudioContext?: typeof AudioContext }
+  ).webkitAudioContext;
+  const AudioCtx = window.AudioContext || WebkitAudioCtx;
+  if (!AudioCtx) return null;
+  if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
+    sharedAudioCtx = new AudioCtx();
+  }
+  return sharedAudioCtx;
+}
+
 /**
- * Play subtle audio chime for incoming leads
+ * Unlocks Web Audio on the first user click/tap/keypress so incoming
+ * notifications can play sound reliably without browser autoplay blocks.
+ */
+export function initNotificationAudioUnlock(): () => void {
+  if (typeof window === "undefined" || audioUnlockAttached) return () => {};
+  audioUnlockAttached = true;
+
+  const unlock = () => {
+    try {
+      const ctx = getAudioContext();
+      if (ctx && ctx.state === "suspended") {
+        void ctx.resume();
+      }
+    } catch {
+      // Ignore unlock errors
+    }
+    window.removeEventListener("pointerdown", unlock);
+    window.removeEventListener("keydown", unlock);
+    audioUnlockAttached = false;
+  };
+
+  window.addEventListener("pointerdown", unlock, { passive: true, once: true });
+  window.addEventListener("keydown", unlock, { passive: true, once: true });
+
+  return () => {
+    window.removeEventListener("pointerdown", unlock);
+    window.removeEventListener("keydown", unlock);
+    audioUnlockAttached = false;
+  };
+}
+
+/**
+ * Play a crisp 2-tone notification chime for incoming alerts
  */
 export function playNotificationSound(): void {
   if (typeof window === "undefined") return;
+  const nowMs = Date.now();
+  if (nowMs - lastSoundPlayedAt < 1200) return;
+  lastSoundPlayedAt = nowMs;
   try {
-    const WebkitAudioCtx = (
-      window as Window & { webkitAudioContext?: typeof AudioContext }
-    ).webkitAudioContext;
-    const AudioCtx = window.AudioContext || WebkitAudioCtx;
-    if (!AudioCtx) return;
-    const audioCtx = new AudioCtx();
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
+    const ctx = getAudioContext();
+    if (!ctx) return;
 
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(587.33, audioCtx.currentTime); // D5
-    osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.15); // A5
+    const triggerChime = () => {
+      const now = ctx.currentTime;
 
-    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.35);
+      const osc1 = ctx.createOscillator();
+      const gain1 = ctx.createGain();
+      osc1.type = "sine";
+      osc1.frequency.setValueAtTime(659.25, now); // E5
+      gain1.gain.setValueAtTime(0.14, now);
+      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      osc1.connect(gain1);
+      gain1.connect(ctx.destination);
+      osc1.start(now);
+      osc1.stop(now + 0.35);
 
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
+      const osc2 = ctx.createOscillator();
+      const gain2 = ctx.createGain();
+      osc2.type = "sine";
+      osc2.frequency.setValueAtTime(880, now + 0.14); // A5
+      gain2.gain.setValueAtTime(0.16, now + 0.14);
+      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+      osc2.connect(gain2);
+      gain2.connect(ctx.destination);
+      osc2.start(now + 0.14);
+      osc2.stop(now + 0.55);
+    };
 
-    osc.start();
-    osc.stop(audioCtx.currentTime + 0.35);
+    if (ctx.state === "suspended") {
+      void ctx.resume().then(triggerChime).catch(() => {});
+    } else {
+      triggerChime();
+    }
   } catch {
     // AudioContext might be blocked by autoplay policies until user interacts
   }

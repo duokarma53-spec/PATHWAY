@@ -28,8 +28,8 @@ function relativeTime(date: Date): string {
 
 import {
   getPushPermissionState,
+  playNotificationSound,
   requestPushPermission,
-  sendTestPhoneNotification,
   PushPermissionState,
 } from "@/lib/notifications/push-service"
 
@@ -56,10 +56,6 @@ export function NotificationDropdown({ variant = "default" }: { variant?: "defau
   const handleEnablePush = async () => {
     const granted = await requestPushPermission()
     setPushStatus(granted ? "granted" : "denied")
-  }
-
-  const handleTestPush = async () => {
-    await sendTestPhoneNotification()
   }
 
   React.useEffect(() => {
@@ -136,7 +132,11 @@ export function NotificationDropdown({ variant = "default" }: { variant?: "defau
             read: false,
             link: "/inquiries",
           }
-          setLiveNotifs((prev) => [newNotif, ...prev.filter(n => n.id !== newNotif.id)])
+          setLiveNotifs((prev) => {
+            if (prev.some(n => n.id === newNotif.id)) return prev
+            playNotificationSound()
+            return [newNotif, ...prev]
+          })
         }
       )
       .subscribe()
@@ -281,16 +281,7 @@ export function NotificationDropdown({ variant = "default" }: { variant?: "defau
                 </span>
               </div>
 
-              {pushStatus === "granted" ? (
-                <button
-                  type="button"
-                  onClick={handleTestPush}
-                  className="shrink-0 text-[11.5px] font-semibold px-3 py-1 rounded-full bg-white/55 text-[#33312E] border border-white/60 cursor-pointer"
-                  title="Send a sample notification to your phone"
-                >
-                  Send Test Alert
-                </button>
-              ) : (
+              {pushStatus !== "granted" && (
                 <button
                   type="button"
                   onClick={handleEnablePush}
