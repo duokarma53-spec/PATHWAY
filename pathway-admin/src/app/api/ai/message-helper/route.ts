@@ -39,6 +39,7 @@ export async function POST(req: NextRequest) {
 Write ready-to-send WhatsApp or Email messages to prospective students or parents.
 Rules:
 - Return ONLY the draft message text (no intro, no quotes, no markdown headings).
+- Keep it sweet, warm, natural, and crisp (short sentences, easy to read on mobile — no bloated paragraphs).
 - Use a ${tone} tone and ${length} length.
 - Never invent tuition fees, scholarship amounts, visa guarantees, or deadlines not given.
 - Never ask students to send sensitive documents over insecure links or invent fake office policies.`;

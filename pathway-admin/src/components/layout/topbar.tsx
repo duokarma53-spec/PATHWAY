@@ -162,7 +162,8 @@ export function Topbar() {
             <span className="flex items-center gap-2 min-w-0">
               <Search className="h-3.5 w-3.5 text-white/75 shrink-0" aria-hidden="true" />
               <span className="text-[12px] text-white/80 truncate">
-                Search students, enquiries, applications...
+                <span className="sm:hidden">Search...</span>
+                <span className="hidden sm:inline">Search students, enquiries, applications...</span>
               </span>
             </span>
             <kbd className="hidden sm:inline-flex h-5 items-center rounded-full bg-white/15 px-2 text-[10px] font-medium text-white/90 tabular-nums shrink-0">

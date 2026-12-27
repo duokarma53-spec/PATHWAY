@@ -143,7 +143,7 @@ export function AiMessageHelperCard({
             aria-label="Message tone"
             value={tone}
             onChange={(e) => setTone(e.target.value)}
-            className="h-9 rounded-[12px] border border-[#8F8270]/28 bg-white/75 px-3 text-[12.5px] text-[#33312E] focus:outline-none focus:ring-2 focus:ring-[#E99445]"
+            className="h-10 sm:h-9 rounded-[12px] border border-[#8F8270]/28 bg-white/75 px-3 text-[16px] sm:text-[12.5px] text-[#33312E] focus:outline-none focus:ring-2 focus:ring-[#E99445]"
           >
             {TONES.map((t) => (
               <option key={t} value={t}>
@@ -156,7 +156,7 @@ export function AiMessageHelperCard({
             aria-label="Message length"
             value={length}
             onChange={(e) => setLength(e.target.value)}
-            className="h-9 rounded-[12px] border border-[#8F8270]/28 bg-white/75 px-3 text-[12.5px] text-[#33312E] focus:outline-none focus:ring-2 focus:ring-[#E99445]"
+            className="h-10 sm:h-9 rounded-[12px] border border-[#8F8270]/28 bg-white/75 px-3 text-[16px] sm:text-[12.5px] text-[#33312E] focus:outline-none focus:ring-2 focus:ring-[#E99445]"
           >
             {LENGTHS.map((l) => (
               <option key={l} value={l}>
@@ -173,13 +173,13 @@ export function AiMessageHelperCard({
             maxLength={350}
             onChange={(e) => setCustomPrompt(e.target.value)}
             placeholder="Optional note (e.g. ask if Saturday 4 PM works for parents)..."
-            className="flex-1 min-w-0 h-9 rounded-[12px] border border-[#8F8270]/28 bg-white/75 px-3 text-[12.5px] text-[#33312E] placeholder:text-[#8F8270] focus:outline-none focus:ring-2 focus:ring-[#E99445]"
+            className="flex-1 min-w-0 h-10 sm:h-9 rounded-[12px] border border-[#8F8270]/28 bg-white/75 px-3 text-[16px] sm:text-[12.5px] text-[#33312E] placeholder:text-[#8F8270] focus:outline-none focus:ring-2 focus:ring-[#E99445]"
           />
           <button
             type="button"
             disabled={loading}
             onClick={() => void handleGenerate()}
-            className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#E99445] hover:bg-[#DF8633] px-4 h-9 text-[12.5px] font-semibold text-white shadow-[0_6px_14px_-4px_rgba(233,148,69,0.5)] cursor-pointer disabled:opacity-50"
+            className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#E99445] hover:bg-[#DF8633] px-4 h-10 sm:h-9 text-[13px] sm:text-[12.5px] font-semibold text-white shadow-[0_6px_14px_-4px_rgba(233,148,69,0.5)] cursor-pointer disabled:opacity-50"
           >
             {loading ? (
               <>

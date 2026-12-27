@@ -15,63 +15,68 @@ Verified facts about Pathway Education Consultancy (use ONLY these exact details
 - Student journey: Counselling → Shortlisting → Applications → Visa.
 - Website enquiry form: Available at /#enquiry on the homepage.
 
+Response style (VERY IMPORTANT):
+- Keep every answer short, sweet, warm, and point-to-point. NEVER write long paragraphs.
+- Prefer: 1 short intro line (optional) + 2–4 crisp bullet points (each max 12–15 words) + 1 short next-step line.
+- Keep total reply under ~80 words unless the student specifically asks for full detail.
+- Use simple "- " bullets and clean line breaks. Do NOT use nested bullets or long walls of text.
+
 Strict rules:
-- Keep replies concise, warm, clear, and practical (2–4 short sentences or up to 4 crisp bullet points).
 - NEVER invent tuition fees, scholarship amounts, specific university acceptance promises, visa approval guarantees, or office timings that are not listed above.
-- When asked about exact fees, eligibility, scholarships, or visa requirements, give brief general guidance and invite the student to speak directly with a Pathway counsellor or submit the enquiry form at /#enquiry.
-- Stay strictly focused on education, admissions, study abroad, exams, and Pathway's services. Politely decline unrelated topics.
+- When asked about exact fees, eligibility, scholarships, or visa requirements, give brief general guidance and invite the student to contact a counsellor or submit /#enquiry.
+- Stay strictly focused on education, admissions, study abroad, exams, and Pathway's services. Politely decline unrelated topics in 1–2 short lines.
 - Never ask for passports, IDs, marksheets, or financial documents in chat.`;
 
 export function buildWebsiteFallbackReply(message: string): string {
   const q = message.toLowerCase();
 
   if (/(hello|hi|hey|namaste|salam|good morning|good afternoon|good evening)\b/.test(q)) {
-    return "Hello! Welcome to Pathway Education Consultancy. I can help with study destinations (UK, Canada, USA, Australia), our services, how applications work, or how to reach our Dahod office. What would you like to know?";
+    return "Hello! Welcome to Pathway Education Consultancy.\n- Study destinations: UK, Canada, USA, Australia\n- Full guidance: Counselling to Visa\n- Reach us anytime at /#enquiry\nHow can I help you today?";
   }
 
   if (/(address|office|where|location|dahod|visit|directions)/.test(q)) {
-    return "Our office is at: 1st Floor, Yusuf Corner, Godi Road, Dahod 389151, Gujarat. You can call Ateka Chunawala at +91 75062 84722 or message Faizah Kutervadli on WhatsApp at +91 94091 61562 before visiting.";
+    return "Visit our Dahod office:\n- Address: 1st Floor, Yusuf Corner, Godi Road, Dahod 389151, Gujarat\n- Call Ateka: +91 75062 84722\n- WhatsApp Faizah: +91 94091 61562";
   }
 
   if (/(phone|number|call|whatsapp|contact|talk|counsellor|counselor|book|appointment|callback)/.test(q)) {
-    return "You can reach our counselling team directly:\n• Ateka Chunawala: +91 75062 84722\n• Faizah Kutervadli (WhatsApp): +91 94091 61562\nOr submit a short enquiry at /#enquiry on this website and our team will get back to you.";
+    return "Reach our counselling team directly:\n- Ateka Chunawala: +91 75062 84722\n- Faizah Kutervadli (WhatsApp): +91 94091 61562\n- Online form: /#enquiry";
   }
 
   if (/(service|offer|help with|what do you do|guidance)/.test(q)) {
-    return "Pathway Education Consultancy helps students with:\n• University Selection\n• Application Guidance\n• Overseas Education\n• Visa Assistance\n• Pre-departure Support\nSend an enquiry at /#enquiry if you'd like personalised counselling.";
+    return "We help students with:\n- University Selection\n- Application Guidance\n- Overseas Education\n- Visa Assistance\n- Pre-departure Support\nStart anytime at /#enquiry.";
   }
 
   if (/(process|step|how to apply|journey|start)/.test(q)) {
-    return "Our guided process follows 4 steps:\n1. Counselling — understand your goals and background.\n2. Shortlisting — explore suitable courses and countries.\n3. Applications — guidance on submitting strong applications.\n4. Visa — assistance preparing your visa file and pre-departure checklist.";
+    return "Our 4-step process:\n1. Counselling — discuss your goals\n2. Shortlisting — pick best-fit courses\n3. Applications — guided submissions\n4. Visa — file prep & pre-departure\nBook your slot at /#enquiry.";
   }
 
   if (/(uk|united kingdom|england|london|scotland)/.test(q)) {
-    return "The United Kingdom is one of our main study destinations. For up-to-date course choices, intakes, entry criteria, and visa requirements, please connect with our counsellors via WhatsApp (+91 94091 61562) or submit the enquiry form at /#enquiry.";
+    return "United Kingdom highlights:\n- One of our core study destinations\n- Support with shortlisting, applications & visa\n- Updated intakes & criteria shared during counselling\nMessage WhatsApp +91 94091 61562 or use /#enquiry.";
   }
 
   if (/(canada|toronto|vancouver)/.test(q)) {
-    return "Canada is one of our featured study destinations. Because eligibility, study permit rules, and intake timelines can change, our team recommends reviewing your profile directly with a counsellor (+91 75062 84722 or /#enquiry).";
+    return "Canada highlights:\n- Featured study destination at Pathway\n- Guided course selection & study permit prep\n- Exact eligibility reviewed with your profile\nCall +91 75062 84722 or submit /#enquiry.";
   }
 
   if (/(usa|us|united states|america)/.test(q)) {
-    return "The United States is one of our supported destinations. Our counsellors can guide you through shortlisting, applications, and visa preparation — reach us on +91 94091 61562 (WhatsApp) or at /#enquiry.";
+    return "United States highlights:\n- Supported destination for undergraduate & master's\n- Full guidance from shortlisting to visa prep\n- Personalised options via our counsellors\nWhatsApp +91 94091 61562 or visit /#enquiry.";
   }
 
   if (/(australia|melbourne|sydney)/.test(q)) {
-    return "Australia is one of our key study destinations. For current intakes, course eligibility, and visa documentation guidance, please message Faizah Kutervadli on WhatsApp (+91 94091 61562) or submit the form at /#enquiry.";
+    return "Australia highlights:\n- Key study destination at Pathway\n- Help with courses, intakes & visa file prep\n- Tailored advice based on your background\nWhatsApp +91 94091 61562 or visit /#enquiry.";
   }
 
   if (/(destination|country|countries|where can i study|abroad)/.test(q)) {
-    return "We guide students for four primary study abroad destinations: United Kingdom, Canada, United States, and Australia. You can explore more on our Study Abroad page or message our counsellors at /#enquiry.";
+    return "Our 4 study abroad destinations:\n- United Kingdom\n- Canada\n- United States\n- Australia\nMessage +91 94091 61562 or visit /#enquiry to shortlist yours.";
   }
 
   if (/(fee|cost|price|charge|scholarship|tuition|budget)/.test(q)) {
-    return "Tuition fees, living costs, and scholarships vary widely by country, university, and course. Our counsellors share accurate, current figures tailored to your profile — please contact us at +91 75062 84722 or submit an enquiry at /#enquiry.";
+    return "Fees & scholarships depend on:\n- Country & university\n- Course level & intake\n- Your academic profile\nFor exact current figures, call +91 75062 84722 or use /#enquiry.";
   }
 
   if (/(visa|passport|document|ielts|pte|toefl|exam|jee|neet|cuet|ugc)/.test(q)) {
-    return "We provide visa assistance and exam update tracking (see our Updates page for official education notices). Please don't share passports or personal documents here — our team will guide you safely during your consultation (+91 94091 61562).";
+    return "Here is how we help:\n- Complete visa preparation guidance\n- Official exam notices on our Updates page\n- Never share passports or IDs inside chat\nSpeak safely with us on +91 94091 61562.";
   }
 
-  return "Thanks for reaching out to Pathway Education Consultancy! I can help with study destinations (UK, Canada, USA, Australia), our 5 core services, the 4-step process, or our Dahod office details. For personalised guidance, call +91 75062 84722, message +91 94091 61562 on WhatsApp, or use /#enquiry.";
+  return "Happy to help with:\n- Study destinations (UK, Canada, USA, Australia)\n- Our 5 services & 4-step process\n- Office & contact details\nCall +91 75062 84722, WhatsApp +91 94091 61562, or visit /#enquiry.";
 }

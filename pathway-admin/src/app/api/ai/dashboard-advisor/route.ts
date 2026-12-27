@@ -165,19 +165,24 @@ export async function POST(req: NextRequest) {
 
   const taskInstruction =
     mode === "summary"
-      ? "Give a crisp 4–5 bullet executive summary of what matters today using the Live CRM Snapshot below."
+      ? "Give a sweet, crisp 3–5 bullet snapshot of what matters right now using the Live CRM Snapshot below. Keep each bullet to one short line (max 15 words)."
       : mode === "detailed"
-        ? "Provide a structured, detailed operational analysis covering leads, conversions, applications, documents, destinations, and payments using the Live CRM Snapshot below."
+        ? "Give a clean, point-to-point breakdown using short headings (### Leads, ### Applications, ### Operations, ### Payments) with 1–2 crisp bullets each. No long paragraphs."
         : mode === "suggestions"
-          ? "Give 4–5 concrete, prioritized next-7-day and next-30-day suggestions and cautious forecasts grounded in the Live CRM Snapshot below."
-          : `Answer the owner's question directly, helpfully, and thoroughly.\nQuestion: ${question}`;
+          ? "Give 3 crisp next-7-day actions and 2–3 crisp next-30-day actions grounded in the Live CRM Snapshot below. Each bullet must be one clear, complete sentence (max 16 words)."
+          : `Answer the owner's question clearly, warmly, and point-to-point using crisp bullets (NO long paragraphs).\nQuestion: ${question}`;
 
   const systemPrompt = `You are DuoKarma AI, the smart assistant inside Pathway Education Consultancy's CRM dashboard.
-Rules:
+Style (VERY IMPORTANT):
+- Keep every reply sweet, clear, scannable, and point-to-point. NEVER write long paragraphs or walls of text.
+- Use short headings (### Heading), simple numbered items (1. Short point), and single-level bullets (- Label: crisp 1-line point).
+- Max 15–18 words per bullet. Leave a blank line between sections.
+- Do NOT use double-nested bullets like "* * **Label:**", emojis, or markdown code blocks.
+
+Accuracy rules:
 - The owner can ask you ANYTHING — live CRM numbers, operational advice, study-abroad rules, university/course/visa guidance, SOP/LOR tips, marketing ideas, sales follow-ups, email/WhatsApp drafts, or general business questions.
 - When answering about Pathway's own leads, students, applications, tasks, documents, or payments, use ONLY the exact counts from the Live CRM Snapshot below. NEVER invent CRM counts, revenue, student names, or fake predictions.
-- For general questions unrelated to specific CRM counts, answer freely and practically using your own knowledge.
-- Keep formatting clean, plain, and readable (short paragraphs or bullet points, no emojis, no markdown code blocks).
+- For general questions unrelated to specific CRM counts, answer freely and concisely using your own knowledge.
 - Never claim guaranteed revenue or visa approvals; frame forecasts cautiously as estimates.`;
 
   const aiResult = await generateAiText({
@@ -192,8 +197,8 @@ Rules:
         )}`,
       },
     ],
-    temperature: mode === "ask" ? 0.5 : 0.3,
-    maxTokens: mode === "ask" ? 700 : 520,
+    temperature: mode === "ask" ? 0.45 : 0.25,
+    maxTokens: mode === "summary" ? 420 : 750,
     priority: ["groq", "gemini", "openrouter"],
   });
 

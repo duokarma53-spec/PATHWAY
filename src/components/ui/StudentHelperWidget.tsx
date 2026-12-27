@@ -37,95 +37,204 @@ function trimTrailingPunct(raw: string): { core: string; trailing: string } {
   return { core: m?.[1] ?? raw, trailing: m?.[2] ?? "" };
 }
 
-function renderMessageWithLinks(text: string): React.ReactNode[] {
-  const nodes: React.ReactNode[] = [];
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-  LINK_TOKEN_RE.lastIndex = 0;
+function renderInlineLinksAndBold(
+  text: string,
+  onNavigateHash?: () => void
+): React.ReactNode[] {
+  // Split inline **bold** segments safely first
+  const boldParts = text.split(/(\*\*[^*]+\*\*)/g);
+  const output: React.ReactNode[] = [];
 
-  while ((match = LINK_TOKEN_RE.exec(text)) !== null) {
-    const start = match.index;
-    const rawMatch = match[0];
+  boldParts.forEach((part, bIdx) => {
+    const isBold = part.startsWith("**") && part.endsWith("**") && part.length > 4;
+    const rawText = isBold ? part.slice(2, -2) : part;
+    // Strip stray single markdown asterisks around words/bullets
+    const cleaned = rawText.replace(/\*/g, "");
+    const nodes: React.ReactNode[] = [];
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    LINK_TOKEN_RE.lastIndex = 0;
 
-    if (start > lastIndex) {
-      nodes.push(text.slice(lastIndex, start));
-    }
+    while ((match = LINK_TOKEN_RE.exec(cleaned)) !== null) {
+      const start = match.index;
+      const rawMatch = match[0];
 
-    const { core, trailing } = trimTrailingPunct(rawMatch);
-    const lower = core.toLowerCase();
-    let href: string | null = null;
-    let isExternal = false;
-    let ariaLabel: string | undefined;
+      if (start > lastIndex) {
+        nodes.push(cleaned.slice(lastIndex, start));
+      }
 
-    if (lower.startsWith("http://") || lower.startsWith("https://")) {
-      href = core;
-      isExternal = true;
-    } else if (lower.startsWith("wa.me/")) {
-      href = `https://${core}`;
-      isExternal = true;
-      ariaLabel = "Open WhatsApp chat";
-    } else if (lower === "/#enquiry") {
-      href = "/#enquiry";
-      ariaLabel = "Go to enquiry form";
-    } else if (/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(core)) {
-      href = `mailto:${core}`;
-      ariaLabel = `Email ${core}`;
-    } else {
-      const digits = core.replace(/\D/g, "");
-      if (digits.length >= 10 && digits.length <= 13) {
-        const beforeCtx = text.slice(Math.max(0, start - 24), start);
-        const afterCtx = text.slice(
-          start + rawMatch.length,
-          Math.min(text.length, start + rawMatch.length + 20)
-        );
-        const isWhatsApp =
-          WHATSAPP_NUMBERS.has(digits) ||
-          /whatsapp[\s:()\-]*$/i.test(beforeCtx) ||
-          /^\s*[),;]?\s*(?:on\s+|via\s+)?whatsapp\b/i.test(afterCtx);
+      const { core, trailing } = trimTrailingPunct(rawMatch);
+      const lower = core.toLowerCase();
+      let href: string | null = null;
+      let isExternal = false;
+      let isHash = false;
+      let ariaLabel: string | undefined;
 
-        if (isWhatsApp) {
-          const waDigits = digits.length === 10 ? `91${digits}` : digits;
-          href = `https://wa.me/${waDigits}`;
-          isExternal = true;
-          ariaLabel = `Chat on WhatsApp (${core})`;
-        } else {
-          const telValue = core.trim().startsWith("+")
-            ? `+${digits}`
-            : digits.length === 10
-              ? `+91${digits}`
-              : `+${digits}`;
-          href = `tel:${telValue}`;
-          ariaLabel = `Call ${core}`;
+      if (lower.startsWith("http://") || lower.startsWith("https://")) {
+        href = core;
+        isExternal = true;
+      } else if (lower.startsWith("wa.me/")) {
+        href = `https://${core}`;
+        isExternal = true;
+        ariaLabel = "Open WhatsApp chat";
+      } else if (lower === "/#enquiry") {
+        href = "/#enquiry";
+        isHash = true;
+        ariaLabel = "Go to enquiry form";
+      } else if (/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(core)) {
+        href = `mailto:${core}`;
+        ariaLabel = `Email ${core}`;
+      } else {
+        const digits = core.replace(/\D/g, "");
+        if (digits.length >= 10 && digits.length <= 13) {
+          const beforeCtx = cleaned.slice(Math.max(0, start - 24), start);
+          const afterCtx = cleaned.slice(
+            start + rawMatch.length,
+            Math.min(cleaned.length, start + rawMatch.length + 20)
+          );
+          const isWhatsApp =
+            WHATSAPP_NUMBERS.has(digits) ||
+            /whatsapp[\s:()\-]*$/i.test(beforeCtx) ||
+            /^\s*[),;]?\s*(?:on\s+|via\s+)?whatsapp\b/i.test(afterCtx);
+
+          if (isWhatsApp) {
+            const waDigits = digits.length === 10 ? `91${digits}` : digits;
+            href = `https://wa.me/${waDigits}`;
+            isExternal = true;
+            ariaLabel = `Chat on WhatsApp (${core})`;
+          } else {
+            const telValue = core.trim().startsWith("+")
+              ? `+${digits}`
+              : digits.length === 10
+                ? `+91${digits}`
+                : `+${digits}`;
+            href = `tel:${telValue}`;
+            ariaLabel = `Call ${core}`;
+          }
         }
       }
+
+      if (href) {
+        nodes.push(
+          <a
+            key={`${bIdx}-${start}-${core}`}
+            href={href}
+            target={isExternal ? "_blank" : undefined}
+            rel={isExternal ? "noopener noreferrer" : undefined}
+            aria-label={ariaLabel}
+            onClick={isHash ? onNavigateHash : undefined}
+            className="pw-helper-link"
+          >
+            {core}
+          </a>
+        );
+        if (trailing) nodes.push(trailing);
+      } else {
+        nodes.push(rawMatch);
+      }
+
+      lastIndex = start + rawMatch.length;
     }
 
-    if (href) {
-      nodes.push(
-        <a
-          key={`${start}-${core}`}
-          href={href}
-          target={isExternal ? "_blank" : undefined}
-          rel={isExternal ? "noopener noreferrer" : undefined}
-          aria-label={ariaLabel}
-          className="pw-helper-link"
-        >
-          {core}
-        </a>
+    if (lastIndex < cleaned.length) {
+      nodes.push(cleaned.slice(lastIndex));
+    }
+
+    if (isBold) {
+      output.push(
+        <strong key={`b-${bIdx}`} className="pw-helper-strong">
+          {nodes}
+        </strong>
       );
-      if (trailing) nodes.push(trailing);
     } else {
-      nodes.push(rawMatch);
+      output.push(<React.Fragment key={`t-${bIdx}`}>{nodes}</React.Fragment>);
+    }
+  });
+
+  return output;
+}
+
+function renderFormattedMessage(
+  text: string,
+  onNavigateHash: () => void
+): React.ReactNode {
+  const lines = text.split(/\r?\n/);
+  const blocks: React.ReactNode[] = [];
+  let listItems: React.ReactNode[] = [];
+  let listType: "ul" | "ol" | null = null;
+
+  const flushList = (keyBase: string) => {
+    if (!listItems.length) return;
+    if (listType === "ol") {
+      blocks.push(
+        <ol key={`ol-${keyBase}`} className="pw-helper-list pw-helper-ol">
+          {listItems}
+        </ol>
+      );
+    } else {
+      blocks.push(
+        <ul key={`ul-${keyBase}`} className="pw-helper-list pw-helper-ul">
+          {listItems}
+        </ul>
+      );
+    }
+    listItems = [];
+    listType = null;
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const line = rawLine.trim();
+    if (!line) {
+      flushList(String(idx));
+      return;
     }
 
-    lastIndex = start + rawMatch.length;
-  }
+    const bulletMatch = line.match(/^(?:[*•\-–]+)\s+(.*)$/);
+    const numMatch = line.match(/^(\d+)[.)]\s+(.*)$/);
 
-  if (lastIndex < text.length) {
-    nodes.push(text.slice(lastIndex));
-  }
+    if (bulletMatch) {
+      if (listType !== "ul") flushList(`u-${idx}`);
+      listType = "ul";
+      listItems.push(
+        <li key={`li-${idx}`}>
+          {renderInlineLinksAndBold(bulletMatch[1], onNavigateHash)}
+        </li>
+      );
+      return;
+    }
 
-  return nodes;
+    if (numMatch) {
+      if (listType !== "ol") flushList(`o-${idx}`);
+      listType = "ol";
+      listItems.push(
+        <li key={`li-${idx}`}>
+          {renderInlineLinksAndBold(numMatch[2], onNavigateHash)}
+        </li>
+      );
+      return;
+    }
+
+    flushList(String(idx));
+
+    if (/^#{1,4}\s+/.test(line)) {
+      const heading = line.replace(/^#{1,4}\s+/, "");
+      blocks.push(
+        <div key={`h-${idx}`} className="pw-helper-msg-heading">
+          {renderInlineLinksAndBold(heading, onNavigateHash)}
+        </div>
+      );
+      return;
+    }
+
+    blocks.push(
+      <p key={`p-${idx}`} className="pw-helper-text">
+        {renderInlineLinksAndBold(line, onNavigateHash)}
+      </p>
+    );
+  });
+
+  flushList("end");
+  return <div className="pw-helper-msg-flow">{blocks}</div>;
 }
 
 export function StudentHelperWidget() {
@@ -146,11 +255,16 @@ export function StudentHelperWidget() {
 
   React.useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   const sendMessage = async (rawText: string) => {
@@ -222,144 +336,151 @@ export function StudentHelperWidget() {
           aria-label="Open Student Helper"
           className="pw-helper-fab"
         >
-          <span className="pw-helper-fab-icon" aria-hidden="true">
-            <GraduationCap size={17} strokeWidth={1.85} />
+          <span className="pw-helper-fab-tooltip" aria-hidden="true">
+            Student Helper
           </span>
-          <span className="pw-helper-fab-label">Student Helper</span>
+          <span className="pw-helper-fab-icon" aria-hidden="true">
+            <GraduationCap size={21} strokeWidth={1.85} />
+          </span>
         </button>
       )}
 
       {open && (
-        <section
-          role="dialog"
-          aria-label="Student Helper chat"
-          className="pw-helper-panel"
+        <div
+          className="pw-helper-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOpen(false);
+          }}
         >
-          {/* Header */}
-          <header className="pw-helper-head">
-            <div className="pw-helper-head-left">
-              <div className="pw-helper-mark" aria-hidden="true">
-                <GraduationCap size={19} strokeWidth={1.8} />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Student Helper chat"
+            className="pw-helper-panel"
+          >
+            {/* Header */}
+            <div className="pw-helper-head">
+              <div className="pw-helper-head-left">
+                <div className="pw-helper-mark" aria-hidden="true">
+                  <GraduationCap size={20} strokeWidth={1.8} />
+                </div>
+                <div className="pw-helper-head-copy">
+                  <div className="pw-helper-title">Student Helper</div>
+                  <div className="pw-helper-sub">Pathway Education Consultancy</div>
+                </div>
               </div>
-              <div className="pw-helper-head-copy">
-                <h2 className="pw-helper-title">Student Helper</h2>
-                <p className="pw-helper-sub">Pathway Education Consultancy</p>
+
+              <div className="pw-helper-head-actions">
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="Minimize Student Helper"
+                  title="Minimize"
+                  className="pw-helper-icon-btn"
+                >
+                  <Minus size={17} strokeWidth={1.9} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="Close Student Helper"
+                  title="Close"
+                  className="pw-helper-icon-btn"
+                >
+                  <X size={17} strokeWidth={1.9} />
+                </button>
               </div>
             </div>
 
-            <div className="pw-helper-head-actions">
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Minimize Student Helper"
-                title="Minimize"
-                className="pw-helper-icon-btn"
-              >
-                <Minus size={16} strokeWidth={1.8} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Close Student Helper"
-                title="Close"
-                className="pw-helper-icon-btn"
-              >
-                <X size={16} strokeWidth={1.8} />
-              </button>
+            {/* Scrollable Conversation Area */}
+            <div ref={listRef} className="pw-helper-body">
+              <div className="pw-helper-welcome">
+                <div className="pw-helper-welcome-title">Hello! 👋</div>
+                <div className="pw-helper-welcome-text">
+                  I&apos;m here to help you with courses, study abroad options, and any questions you have.
+                </div>
+              </div>
+
+              {messages.length === 0 && !sending && (
+                <div className="pw-helper-topics" aria-label="Suggested questions">
+                  {STARTER_TOPICS.map(({ label, prompt, Icon }) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => void sendMessage(prompt)}
+                      className="pw-helper-topic-row"
+                    >
+                      <span className="pw-helper-topic-left">
+                        <Icon size={17} strokeWidth={1.65} aria-hidden="true" />
+                        <span>{label}</span>
+                      </span>
+                      <ChevronRight size={16} strokeWidth={1.7} className="pw-helper-topic-arrow" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {messages.map((m) => (
+                <div
+                  key={m.id}
+                  className={
+                    m.role === "user"
+                      ? "pw-helper-bubble pw-helper-user"
+                      : "pw-helper-bubble pw-helper-bot"
+                  }
+                >
+                  {renderFormattedMessage(m.text, () => setOpen(false))}
+                </div>
+              ))}
+
+              {sending && (
+                <div className="pw-helper-bubble pw-helper-bot">
+                  <span className="pw-helper-typing" aria-label="Thinking">
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                </div>
+              )}
+
+              {error && (
+                <div role="alert" className="pw-helper-err">
+                  {error}
+                </div>
+              )}
             </div>
-          </header>
 
-          {/* Scrollable Conversation Area */}
-          <div ref={listRef} className="pw-helper-body">
-            {/* Welcome Card with subtle champagne-gold left accent */}
-            <div className="pw-helper-welcome">
-              <p className="pw-helper-welcome-title">Hello! 👋</p>
-              <p className="pw-helper-welcome-text">
-                I&apos;m here to help you with courses, study abroad options, and any questions you have.
-              </p>
-            </div>
-
-            {/* Existing starter prompts styled as subtle dark-glass rows */}
-            {messages.length === 0 && !sending && (
-              <div className="pw-helper-topics" aria-label="Suggested questions">
-                {STARTER_TOPICS.map(({ label, prompt, Icon }) => (
-                  <button
-                    key={label}
-                    type="button"
-                    onClick={() => void sendMessage(prompt)}
-                    className="pw-helper-topic-row"
-                  >
-                    <span className="pw-helper-topic-left">
-                      <Icon size={17} strokeWidth={1.6} aria-hidden="true" />
-                      <span>{label}</span>
-                    </span>
-                    <ChevronRight size={16} strokeWidth={1.6} className="pw-helper-topic-arrow" aria-hidden="true" />
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {/* Conversation Messages */}
-            {messages.map((m) => (
-              <div
-                key={m.id}
-                className={
-                  m.role === "user"
-                    ? "pw-helper-bubble pw-helper-user"
-                    : "pw-helper-bubble pw-helper-bot"
-                }
+            {/* Bottom Input Area */}
+            <div className="pw-helper-foot">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void sendMessage(input);
+                }}
+                className="pw-helper-form"
               >
-                <p className="pw-helper-text">{renderMessageWithLinks(m.text)}</p>
-              </div>
-            ))}
-
-            {sending && (
-              <div className="pw-helper-bubble pw-helper-bot">
-                <span className="pw-helper-typing" aria-label="Thinking">
-                  <span />
-                  <span />
-                  <span />
-                </span>
-              </div>
-            )}
-
-            {error && (
-              <p role="alert" className="pw-helper-err">
-                {error}
-              </p>
-            )}
+                <input
+                  type="text"
+                  value={input}
+                  maxLength={600}
+                  disabled={sending}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder="Ask a question..."
+                  aria-label="Ask a question"
+                  className="pw-helper-input"
+                />
+                <button
+                  type="submit"
+                  disabled={sending || input.trim().length < 2}
+                  aria-label="Send message"
+                  className="pw-helper-send"
+                >
+                  <Send size={15} strokeWidth={1.9} />
+                </button>
+              </form>
+            </div>
           </div>
-
-          {/* Bottom Input Area */}
-          <footer className="pw-helper-foot">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void sendMessage(input);
-              }}
-              className="pw-helper-form"
-            >
-              <input
-                type="text"
-                value={input}
-                maxLength={600}
-                disabled={sending}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask a question..."
-                aria-label="Ask a question"
-                className="pw-helper-input"
-              />
-              <button
-                type="submit"
-                disabled={sending || input.trim().length < 2}
-                aria-label="Send message"
-                className="pw-helper-send"
-              >
-                <Send size={15} strokeWidth={1.9} />
-              </button>
-            </form>
-          </footer>
-        </section>
+        </div>
       )}
     </>
   );
