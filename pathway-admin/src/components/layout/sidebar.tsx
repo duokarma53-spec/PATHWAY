@@ -18,6 +18,7 @@ import {
   ShieldAlert,
 } from "lucide-react"
 import { useState, useEffect, useRef } from "react"
+import { createPortal } from "react-dom"
 import { createClient } from "@/lib/supabase/client"
 import { clearAllCrmCache } from "@/lib/cache/crm-cache"
 import { useSidebar } from "@/contexts/sidebar-context"
@@ -273,15 +274,18 @@ export function Sidebar() {
           </button>
         </div>
 
-        {tooltip && (
-          <div
-            role="tooltip"
-            style={{ top: tooltip.top, left: tooltip.left }}
-            className="fixed -translate-y-1/2 px-3 py-1 rounded-full text-[11.5px] font-medium whitespace-nowrap pointer-events-none z-[120] bg-[#33312E]/95 text-white border border-white/20 shadow-lg"
-          >
-            {tooltip.label}
-          </div>
-        )}
+        {tooltip &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <div
+              role="tooltip"
+              style={{ top: tooltip.top, left: tooltip.left }}
+              className="fixed -translate-y-1/2 px-3 py-1 rounded-full text-[11.5px] font-medium whitespace-nowrap pointer-events-none z-[120] bg-[#33312E]/95 text-white border border-white/20 shadow-lg"
+            >
+              {tooltip.label}
+            </div>,
+            document.body
+          )}
       </aside>
 
       {/* Mobile & Tablet Drawer (< 1024px) holding ALL grouped navigation */}
