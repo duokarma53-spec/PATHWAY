@@ -731,6 +731,7 @@ export function LeadsClientView({
         if (error) throw error
       }
       invalidateCachePrefix("leads:")
+      invalidateCachePrefix("students:")
       invalidateCachePrefix("today:")
       pwToast.success(`Lead status updated to ${newStatus}`)
       fetchLiveLeads(true)
@@ -752,10 +753,61 @@ export function LeadsClientView({
     try {
       if (newStatus === "Converted to Student") {
         const selectedRecords = previous.filter((l) => targetIds.includes(l.id))
+        const convertedIds: string[] = []
+        let newlyCreated = 0
+        let alreadyLinked = 0
+        const failures: { name: string; reason: string }[] = []
+
         for (const leadItem of selectedRecords) {
-          const res = await convertLeadToStudentRecord(supabase, leadItem)
-          await ensureStudentFolderInVault(leadItem.name, res.studentId)
+          try {
+            const res = await convertLeadToStudentRecord(supabase, leadItem)
+            await ensureStudentFolderInVault(leadItem.name, res.studentId)
+            convertedIds.push(leadItem.id)
+            if (res.alreadyExisted) alreadyLinked += 1
+            else newlyCreated += 1
+          } catch (itemErr: unknown) {
+            failures.push({
+              name: leadItem.name,
+              reason:
+                itemErr instanceof Error ? itemErr.message : "Conversion failed",
+            })
+          }
         }
+
+        if (convertedIds.length > 0) {
+          setLeads((prev) =>
+            prev.map((l) =>
+              convertedIds.includes(l.id) ? { ...l, status: newStatus } : l
+            )
+          )
+        }
+        setSelectedLeads([])
+        invalidateCachePrefix("leads:")
+        invalidateCachePrefix("students:")
+        invalidateCachePrefix("today:")
+        fetchLiveLeads(true)
+
+        if (failures.length > 0) {
+          const summary = [
+            newlyCreated > 0 ? `${newlyCreated} created` : "",
+            alreadyLinked > 0 ? `${alreadyLinked} already existed` : "",
+            `${failures.length} skipped`,
+          ]
+            .filter(Boolean)
+            .join(", ")
+          const detail = failures
+            .slice(0, 2)
+            .map((f) => `${f.name}: ${f.reason}`)
+            .join(" | ")
+          pwToast.error(`Converted partially (${summary})`, detail)
+        } else {
+          const detail =
+            alreadyLinked > 0
+              ? `${newlyCreated} new student(s) created, ${alreadyLinked} already linked.`
+              : `${newlyCreated} new student profile(s) created.`
+          pwToast.success("Leads converted to Students", detail)
+        }
+        return
       } else {
         const { error } = await supabase
           .from("leads")
@@ -773,6 +825,7 @@ export function LeadsClientView({
       )
       setSelectedLeads([])
       invalidateCachePrefix("leads:")
+      invalidateCachePrefix("students:")
       invalidateCachePrefix("today:")
       pwToast.success(`Updated ${targetIds.length} lead(s) to ${newStatus}`)
       fetchLiveLeads(true)
@@ -1157,7 +1210,7 @@ export function LeadsClientView({
                       direction={sort.direction}
                       onSort={() => setSort((s) => toggleSort(s, "createdDate"))}
                     />
-                    <th className="py-3 px-4 text-right text-[12px] font-semibold text-[var(--pw-ink-secondary)]">
+                    <th className="py-3 px-3 text-right text-[12px] font-semibold text-[var(--pw-ink-secondary)] whitespace-nowrap">
                       Actions
                     </th>
                   </tr>
@@ -1176,7 +1229,7 @@ export function LeadsClientView({
                             : "hover:bg-white/45"
                         }`}
                       >
-                        <td className="py-3.5 px-4" onClick={(e) => e.stopPropagation()}>
+                        <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
                           <input
                             type="checkbox"
                             aria-label={`Select ${lead.name}`}
@@ -1186,7 +1239,7 @@ export function LeadsClientView({
                           />
                         </td>
 
-                        <td className="py-3.5 px-3 min-w-[200px]">
+                        <td className="py-3 px-2.5 min-w-[170px]">
                           <div className="flex items-center gap-2.5">
                             <div className="h-9 w-9 rounded-full bg-[#E99445] border border-white/50 text-white flex items-center justify-center font-bold text-[12px] shrink-0 shadow-sm">
                               {lead.avatar || lead.name.slice(0, 2).toUpperCase()}
@@ -1208,14 +1261,14 @@ export function LeadsClientView({
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-3 min-w-[180px]">
+                        <td className="py-3 px-2.5 min-w-[150px]">
                           <p className="font-medium text-[var(--pw-ink)]">{lead.course}</p>
                           <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-0.5">
                             {lead.preferredDestination} · {lead.intake}
                           </p>
                         </td>
 
-                        <td className="py-3.5 px-3 whitespace-nowrap text-[13px] text-[var(--pw-ink-secondary)]">
+                        <td className="py-3 px-2.5 whitespace-nowrap text-[13px] text-[var(--pw-ink-secondary)]">
                           {lead.leadSource}
                         </td>
 

@@ -150,10 +150,18 @@ export async function convertLeadToStudentRecord(
   if (!studentId) {
     const { data: existingByEmail } = await supabase
       .from("students")
-      .select("id")
+      .select("id, lead_id, first_name, last_name")
       .eq("email", cleanEmail)
       .maybeSingle();
     if (existingByEmail?.id) {
+      if (existingByEmail.lead_id && existingByEmail.lead_id !== lead.id) {
+        const existingName = `${existingByEmail.first_name || ""} ${
+          existingByEmail.last_name || ""
+        }`.trim() || "another student";
+        throw new Error(
+          `Email "${cleanEmail}" is already used by ${existingName}. Update this lead's email before converting.`
+        );
+      }
       studentId = existingByEmail.id;
       alreadyExisted = true;
     }
