@@ -9,7 +9,6 @@ import {
   MessageCircle,
   Phone,
   Search,
-  Sparkles,
   Users,
 } from "lucide-react"
 import { COMM_TEMPLATES, type Lead } from "@/lib/crm-types"
@@ -403,7 +402,7 @@ export function CommunicationsClientView() {
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[13px] font-semibold text-[var(--pw-ink)] flex items-center gap-1.5">
-                      <Sparkles className="h-4 w-4 text-[var(--pw-orange)]" /> Consultancy Templates
+                      <MessageCircle className="h-4 w-4 text-[var(--pw-orange)]" /> Consultancy Templates
                     </span>
                     <span className="text-[12px] text-[var(--pw-ink-muted)]">
                       Click a template to populate

@@ -10,7 +10,6 @@ import {
   IndianRupee,
   PanelRight,
   Search,
-  Sparkles,
   Users,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
@@ -1440,8 +1439,8 @@ export function DashboardClientView() {
                   key={ev.id}
                   className="flex items-center justify-between gap-2 px-2 py-0.5 text-[11px]"
                 >
-                  <span className="flex items-center gap-1.5 text-[#585651] min-w-0">
-                    <Sparkles className="h-3 w-3 text-[#E99445] shrink-0" aria-hidden="true" />
+                  <span className="flex items-center gap-2 text-[#585651] min-w-0">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#E99445] shrink-0" aria-hidden="true" />
                     <span className="truncate">{ev.text}</span>
                   </span>
                   <span className="text-[#8F8270] tabular-nums shrink-0">

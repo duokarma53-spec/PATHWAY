@@ -9,7 +9,6 @@ import {
   IndianRupee,
   Plus,
   ShieldCheck,
-  Sparkles,
   Trash2,
 } from "lucide-react"
 import type { Destination } from "@/lib/crm-types"
@@ -341,7 +340,7 @@ export function DestinationsClientView({ embedded = false }: { embedded?: boolea
 
                   <div className="space-y-2.5">
                     <h4 className="text-[13px] font-semibold text-[var(--pw-ink)] flex items-center gap-2">
-                      <Sparkles className="h-4 w-4 text-[var(--pw-warning)]" /> Scholarships &amp;
+                      <GraduationCap className="h-4 w-4 text-[var(--pw-warning)]" /> Scholarships &amp;
                       Bursaries
                     </h4>
                     <p className="text-[13px] text-[var(--pw-ink-secondary)] leading-relaxed p-4 rounded-[14px] bg-[var(--pw-surface-subtle)] border border-[var(--pw-border)]">

@@ -4,7 +4,6 @@ import * as React from "react"
 import { NativeSelect } from "@/components/ui/select"
 import {
   Inbox,
-  Sparkles,
   Phone,
   MessageCircle,
   CheckCircle2,
@@ -156,7 +155,7 @@ export function InquiriesClientView() {
               Website Inquiries
             </h1>
             <span className="px-2.5 py-0.5 rounded-[4px] bg-[var(--ds-accent-subtle)] text-[var(--ds-accent)] text-xs font-bold border border-[var(--ds-accent)] flex items-center gap-1">
-              <Sparkles className="h-3 w-3" /> Real-time Feed
+              <span className="h-1.5 w-1.5 rounded-full bg-current shrink-0" aria-hidden="true" /> Real-time Feed
             </span>
           </div>
           <p className="text-xs md:text-sm text-[var(--ds-text-secondary)] mt-1">
