@@ -139,6 +139,7 @@ export function StudentDocumentsPanel({
 
   // Remove confirmation dialog
   const [removeDoc, setRemoveDoc] = React.useState<StudentDocument | null>(null);
+  const [removeFromFolder, setRemoveFromFolder] = React.useState(false);
   const [removing, setRemoving] = React.useState(false);
 
   const verifyAvailability = React.useCallback(async () => {
@@ -325,10 +326,11 @@ export function StudentDocumentsPanel({
     }
   };
 
-  const handleRemove = async (metadataOnly: boolean) => {
-    if (!removeDoc) return;
+  const handleRemove = async () => {
+    if (!removeDoc || removing) return;
     setRemoving(true);
     try {
+      const metadataOnly = !removeFromFolder;
       const ok = await deleteDocumentFromVault(
         removeDoc.id,
         removeDoc.localRelativePath,
@@ -341,10 +343,11 @@ export function StudentDocumentsPanel({
       await recalculateStudentDocumentProgress(studentId);
       pwToast.success(
         metadataOnly
-          ? "Record removed (local file kept on computer)"
-          : "Document removed and local file moved to trash"
+          ? "Removed from student list (files kept safely)"
+          : "Removed from list and student folder copy (original file untouched)"
       );
       setRemoveDoc(null);
+      setRemoveFromFolder(false);
       onRefresh();
     } finally {
       setRemoving(false);
@@ -652,7 +655,10 @@ export function StudentDocumentsPanel({
                     <PwButton
                       variant="ghost"
                       size="icon"
-                      onClick={() => setRemoveDoc(doc)}
+                      onClick={() => {
+                        setRemoveFromFolder(false);
+                        setRemoveDoc(doc);
+                      }}
                       aria-label={`Remove ${doc.fileName}`}
                       title="Remove"
                     >
@@ -833,20 +839,40 @@ export function StudentDocumentsPanel({
       {/* Remove Confirmation Modal */}
       <PwModal
         open={Boolean(removeDoc)}
-        onOpenChange={(open) => !open && setRemoveDoc(null)}
+        onOpenChange={(open) => {
+          if (!open && !removing) {
+            setRemoveDoc(null);
+            setRemoveFromFolder(false);
+          }
+        }}
         title="Remove Document"
-        description="Choose whether to keep or delete the local file on this computer."
+        description="Removes this document from the student's CRM list. Your original file on this computer stays untouched at its original path."
         size="sm"
         footer={
-          <PwButton
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={removing}
-            onClick={() => setRemoveDoc(null)}
-          >
-            Cancel
-          </PwButton>
+          <>
+            <PwButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={removing}
+              onClick={() => {
+                setRemoveDoc(null);
+                setRemoveFromFolder(false);
+              }}
+            >
+              Cancel
+            </PwButton>
+            <PwButton
+              type="button"
+              variant="danger"
+              size="sm"
+              loading={removing}
+              onClick={handleRemove}
+            >
+              <Trash2 className="h-3.5 w-3.5 shrink-0" />
+              <span>Remove Document</span>
+            </PwButton>
+          </>
         }
       >
         <div className="space-y-4">
@@ -859,27 +885,23 @@ export function StudentDocumentsPanel({
             </div>
           )}
 
-          <div className="flex flex-col gap-2.5">
-            <PwButton
-              variant="secondary"
-              size="md"
-              className="w-full justify-start px-4 py-2.5 rounded-[14px] text-[13.5px]"
-              loading={removing}
-              onClick={() => handleRemove(true)}
-            >
-              Remove record only (keep file on computer)
-            </PwButton>
-            <PwButton
-              variant="danger"
-              size="md"
-              className="w-full justify-start px-4 py-2.5 rounded-[14px] text-[13.5px]"
-              loading={removing}
-              onClick={() => handleRemove(false)}
-            >
-              <Trash2 className="h-4 w-4 shrink-0" />
-              <span>Remove record &amp; delete local file</span>
-            </PwButton>
-          </div>
+          <label className="flex items-start gap-3 rounded-[12px] border border-[#8F8270]/22 bg-white/45 px-3.5 py-3 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={removeFromFolder}
+              disabled={removing}
+              onChange={(e) => setRemoveFromFolder(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[#E99445] shrink-0 cursor-pointer"
+            />
+            <span className="min-w-0">
+              <span className="block text-[13px] font-medium text-[#33312E] leading-snug">
+                Also remove the copy from this student&apos;s folder
+              </span>
+              <span className="block text-[11.5px] text-[#6B665F] leading-snug mt-0.5">
+                Leave unchecked to keep the copied file inside the student folder. Your original downloaded file is never deleted.
+              </span>
+            </span>
+          </label>
         </div>
       </PwModal>
 
