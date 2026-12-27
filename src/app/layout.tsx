@@ -6,6 +6,7 @@ import { ContactDock } from "@/components/layout/ContactDock";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { PointerLitEffect } from "@/components/layout/PointerLitEffect";
 import { CookiePreferencesBar } from "@/components/layout/CookiePreferencesBar";
+import { StudentHelperWidget } from "@/components/ui/StudentHelperWidget";
 import Script from "next/script";
 
 const manrope = localFont({
@@ -57,6 +58,7 @@ export default function RootLayout({
         <SiteFooter />
         <CookiePreferencesBar />
         <ContactDock />
+        <StudentHelperWidget />
         <PointerLitEffect />
       </body>
     </html>

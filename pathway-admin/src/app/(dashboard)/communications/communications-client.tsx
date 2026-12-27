@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react"
 import { COMM_TEMPLATES, type Lead } from "@/lib/crm-types"
+import { AiMessageHelperCard } from "@/components/communications/ai-message-helper"
 import { createClient } from "@/lib/supabase/client"
 import { mapDbLeadToLead } from "@/lib/leads/lead-mapper"
 import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error"
@@ -397,6 +398,19 @@ export function CommunicationsClientView() {
                   )}
                   </div>
                 </div>
+
+                {/* DuoKarma AI Message Helper */}
+                <AiMessageHelperCard
+                  studentName={selectedLead.name}
+                  destination={selectedLead.preferredDestination}
+                  course={selectedLead.course}
+                  intake={selectedLead.intake}
+                  onInsertDraft={(draft) => {
+                    setComposedMessage(draft)
+                    setActiveTemplateId(null)
+                    pwToast.success("Draft inserted into message box")
+                  }}
+                />
 
                 {/* Templates */}
                 <div className="space-y-2.5">

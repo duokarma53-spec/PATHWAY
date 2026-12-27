@@ -34,6 +34,7 @@ import {
   pwToast,
 } from "@/components/design-system"
 import { LiquidCompactEmpty } from "@/components/liquid/liquid-compact-empty"
+import { DashboardAiAdvisor } from "@/components/dashboard/dashboard-ai-advisor"
 import type { AnalyticsChartPoint } from "@/components/liquid/today-enquiries-chart"
 import { cn } from "@/lib/utils"
 
@@ -1565,6 +1566,9 @@ export function DashboardClientView() {
           </div>
         </div>
       </section>
+
+      {/* Dashboard-only AI Advisor (Powered by DuoKarma AI) */}
+      <DashboardAiAdvisor />
 
       {/* Modals preserved cleanly */}
       {searchOpen && (
