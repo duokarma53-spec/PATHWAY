@@ -65,7 +65,7 @@ export function PwTabs<T extends string = string>({
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        "glass-pill relative inline-flex flex-wrap items-center gap-1 rounded-full p-1",
+        "glass-pill relative flex w-full flex-wrap items-center gap-1.5 rounded-[18px] p-1.5 sm:inline-flex sm:w-auto sm:gap-1 sm:rounded-full sm:p-1",
         className
       )}
     >
@@ -75,9 +75,9 @@ export function PwTabs<T extends string = string>({
           style={{
             width: indicator.width,
             height: indicator.height,
-            transform: `translate3d(${indicator.left - 4}px, ${indicator.top - 4}px, 0)`,
+            transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`,
           }}
-          className="pw-liquid-sliding-indicator pointer-events-none absolute top-1 left-1 rounded-full bg-[#E99445] shadow-[0_4px_12px_-2px_rgba(233,148,69,0.45)]"
+          className="pw-liquid-sliding-indicator pointer-events-none absolute top-0 left-0 rounded-full bg-[#E99445] shadow-[0_4px_12px_-2px_rgba(233,148,69,0.45)]"
         />
       )}
 
@@ -94,7 +94,7 @@ export function PwTabs<T extends string = string>({
             aria-selected={active}
             onClick={() => onValueChange(item.value)}
             className={cn(
-              "relative z-[1] inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] transition-colors whitespace-nowrap cursor-pointer",
+              "relative z-[1] inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] sm:gap-2 sm:px-3.5 sm:text-[13px] transition-colors whitespace-nowrap cursor-pointer",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]",
               active
                 ? "text-white font-semibold"

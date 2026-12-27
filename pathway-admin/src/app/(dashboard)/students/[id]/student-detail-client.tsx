@@ -933,43 +933,43 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
       </div>
 
       {/* Header Profile Card */}
-      <div className="glass-card p-6 md:p-8">
-        <div className="relative z-[3]">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="flex items-start md:items-center gap-4 md:gap-5">
-            <div className="h-16 w-16 md:h-20 md:w-20 rounded-[20px] bg-[#E99445] border border-white/50 flex items-center justify-center font-bold text-[22px] text-white shrink-0 shadow-sm">
+      <div className="glass-card p-5 sm:p-6 md:p-8 min-w-0">
+        <div className="relative z-[3] min-w-0">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6 min-w-0">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 md:gap-5 min-w-0">
+            <div className="h-14 w-14 sm:h-16 sm:w-16 md:h-20 md:w-20 rounded-[18px] sm:rounded-[20px] bg-[#E99445] border border-white/50 flex items-center justify-center font-bold text-[20px] sm:text-[22px] text-white shrink-0 shadow-sm">
               {student.avatar || student.name.slice(0, 2).toUpperCase()}
             </div>
 
-            <div className="space-y-2 min-w-0">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-[24px] md:text-[28px] font-bold tracking-tight text-[var(--pw-ink)]">
+            <div className="space-y-2 min-w-0 w-full">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-[22px] sm:text-[24px] md:text-[28px] font-bold tracking-tight text-[var(--pw-ink)] break-words [overflow-wrap:anywhere]">
                   {student.name}
                 </h1>
                 <PwStatusBadge status={student.status} />
                 <span className="inline-flex items-center gap-1 rounded-full bg-[var(--pw-canvas)] border border-[var(--pw-border)] px-2.5 py-0.5 text-[12px] font-medium text-[var(--pw-ink-secondary)]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[var(--pw-success)]" /> Visa: {student.visaStatus}
+                  <ShieldCheck className="h-3.5 w-3.5 text-[var(--pw-success)] shrink-0" /> Visa: {student.visaStatus}
                 </span>
               </div>
 
-              <p className="text-[13px] text-[var(--pw-ink-secondary)] flex flex-wrap items-center gap-2">
-                <span>
+              <div className="text-[13px] text-[var(--pw-ink-secondary)] flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-1 sm:gap-2 min-w-0">
+                <span className="break-words [overflow-wrap:anywhere]">
                   Target: <strong className="text-[var(--pw-ink)] font-semibold">{student.course}</strong>
                 </span>
-                <span className="text-[var(--pw-border-strong)]">•</span>
-                <span className="inline-flex items-center gap-1 text-[var(--pw-ink)] font-medium">
-                  <Globe className="h-3.5 w-3.5 text-[var(--pw-orange-text)]" />
+                <span className="hidden sm:inline text-[var(--pw-border-strong)]">•</span>
+                <span className="inline-flex items-center gap-1 text-[var(--pw-ink)] font-medium break-words">
+                  <Globe className="h-3.5 w-3.5 text-[var(--pw-orange-text)] shrink-0" />
                   {student.destination}
                 </span>
-                <span className="text-[var(--pw-border-strong)]">•</span>
-                <span>
+                <span className="hidden sm:inline text-[var(--pw-border-strong)]">•</span>
+                <span className="break-words">
                   Intake: <strong className="text-[var(--pw-ink)] font-semibold">{student.intake}</strong>
                 </span>
-                <span className="text-[var(--pw-border-strong)]">•</span>
-                <span>
+                <span className="hidden sm:inline text-[var(--pw-border-strong)]">•</span>
+                <span className="break-words">
                   Counsellor: <strong className="text-[var(--pw-ink)] font-semibold">{student.counsellor}</strong>
                 </span>
-              </p>
+              </div>
             </div>
           </div>
 
@@ -1042,7 +1042,7 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
       </div>
 
       {/* Tabs */}
-      <div className="overflow-x-auto pb-1">
+      <div className="w-full min-w-0">
         <PwTabs
           ariaLabel="Student profile sections"
           items={tabItems}
@@ -1052,30 +1052,30 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
       </div>
 
       {activeTab === "overview" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="glass-panel overflow-hidden">
-            <div className="relative z-[3]">
-            <div className="px-6 py-4 border-b border-[#8F8270]/20">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 min-w-0">
+          <div className="glass-panel overflow-hidden min-w-0">
+            <div className="relative z-[3] min-w-0">
+            <div className="px-4 sm:px-6 py-4 border-b border-[#8F8270]/20">
               <h3 className="font-display text-[15px] font-bold text-[#33312E] flex items-center gap-2">
-                <Globe className="h-4 w-4 text-[#E99445]" /> Personal &amp; Identification
+                <Globe className="h-4 w-4 text-[#E99445] shrink-0" /> Personal &amp; Identification
               </h3>
             </div>
-            <div className="p-6 grid grid-cols-2 gap-5 text-[13px]">
-              <div>
+            <div className="p-4 sm:p-6 grid grid-cols-1 min-[360px]:grid-cols-2 gap-4 sm:gap-5 text-[13px]">
+              <div className="min-w-0">
                 <p className="text-[var(--pw-ink-muted)] text-[11px] font-medium mb-1">Passport Number</p>
-                <p className="font-semibold text-[var(--pw-ink)] tabular-nums">{student.passportNumber}</p>
+                <p className="font-semibold text-[var(--pw-ink)] tabular-nums break-words [overflow-wrap:anywhere]">{student.passportNumber}</p>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-[var(--pw-ink-muted)] text-[11px] font-medium mb-1">Date of Birth</p>
-                <p className="font-medium text-[var(--pw-ink)] tabular-nums">{student.dob}</p>
+                <p className="font-medium text-[var(--pw-ink)] tabular-nums break-words">{student.dob}</p>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-[var(--pw-ink-muted)] text-[11px] font-medium mb-1">City &amp; Country</p>
-                <p className="font-medium text-[var(--pw-ink)]">
+                <p className="font-medium text-[var(--pw-ink)] break-words [overflow-wrap:anywhere]">
                   {student.city}, {student.country}
                 </p>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-[var(--pw-ink-muted)] text-[11px] font-medium mb-1">Enrolled Since</p>
                 <p className="font-medium text-[var(--pw-ink)] tabular-nums">{student.createdAt || "—"}</p>
               </div>
@@ -1083,21 +1083,21 @@ export function StudentDetailClient({ studentId }: { studentId: string }) {
             </div>
           </div>
 
-          <div className="glass-panel overflow-hidden">
-            <div className="relative z-[3]">
-            <div className="px-6 py-4 border-b border-[#8F8270]/20">
+          <div className="glass-panel overflow-hidden min-w-0">
+            <div className="relative z-[3] min-w-0">
+            <div className="px-4 sm:px-6 py-4 border-b border-[#8F8270]/20">
               <h3 className="font-display text-[15px] font-bold text-[#33312E] flex items-center gap-2">
-                <GraduationCap className="h-4 w-4 text-[#59AD58]" /> Academic &amp; English Scores
+                <GraduationCap className="h-4 w-4 text-[#59AD58] shrink-0" /> Academic &amp; English Scores
               </h3>
             </div>
-            <div className="p-6 grid grid-cols-2 gap-5 text-[13px]">
-              <div>
+            <div className="p-4 sm:p-6 grid grid-cols-1 min-[360px]:grid-cols-2 gap-4 sm:gap-5 text-[13px]">
+              <div className="min-w-0">
                 <p className="text-[var(--pw-ink-muted)] text-[11px] font-medium mb-1">Qualification</p>
-                <p className="font-semibold text-[var(--pw-ink)]">{student.highestQualification}</p>
+                <p className="font-semibold text-[var(--pw-ink)] break-words [overflow-wrap:anywhere]">{student.highestQualification}</p>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-[var(--pw-ink-muted)] text-[11px] font-medium mb-1">Institution</p>
-                <p className="font-medium text-[var(--pw-ink)]">{student.institution}</p>
+                <p className="font-medium text-[var(--pw-ink)] break-words [overflow-wrap:anywhere]">{student.institution}</p>
               </div>
               <div>
                 <p className="text-[var(--pw-ink-muted)] text-[11px] font-medium mb-1">Academic Score</p>
