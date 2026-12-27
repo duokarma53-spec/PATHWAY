@@ -158,37 +158,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Check if this owner has Two-Factor Authentication (TOTP) enabled.
-    // Pass data.session.access_token explicitly and inspect data.user.factors directly
-    // because @supabase/ssr writes new session cookies to pendingCookies (not req.cookies).
-    const directVerifiedTotp = data.user.factors?.find(
-      (f) => f.factor_type === "totp" && f.status === "verified"
-    );
-    const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel(
-      data.session?.access_token
-    );
-    const needsMfa =
-      Boolean(directVerifiedTotp) ||
-      (aalData?.nextLevel === "aal2" && aalData.currentLevel !== "aal2");
-
-    if (needsMfa) {
-      let factorId = directVerifiedTotp?.id || "";
-      if (!factorId) {
-        const { data: factorsData } = await supabase.auth.mfa.listFactors();
-        factorId = factorsData?.totp?.find((f) => f.status === "verified")?.id || "";
-      }
-      if (factorId) {
-        const mfaRes = NextResponse.json({
-          ok: true,
-          mfaRequired: true,
-          factorId,
-        });
-        mfaRes.cookies.delete("sec_login_tracker");
-        return applyPendingCookies(mfaRes);
-      }
-    }
-
-    const okRes = NextResponse.json({ ok: true, mfaRequired: false });
+    const okRes = NextResponse.json({ ok: true });
     okRes.cookies.delete("sec_login_tracker");
     return applyPendingCookies(okRes);
   } catch {

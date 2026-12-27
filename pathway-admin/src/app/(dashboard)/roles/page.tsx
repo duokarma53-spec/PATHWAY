@@ -77,9 +77,9 @@ const ACTUAL_PERMISSION_MATRIX: PermissionRow[] = [
     staff: false,
   },
   {
-    module: "Settings, TOTP MFA & Data Retention",
+    module: "Settings & Data Retention",
     category: "Security",
-    description: "Password-gated account settings, MFA enrollment, retention purge RPC, and privacy requests.",
+    description: "Password-gated account settings, enquiry retention cleanup, and privacy requests.",
     superAdmin: true,
     admin: true,
     counsellor: false,

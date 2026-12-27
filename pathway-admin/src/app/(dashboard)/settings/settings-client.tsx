@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import Image from "next/image"
 import {
   AlertTriangle,
   Eye,
@@ -406,13 +405,6 @@ export function SettingsClientView() {
 }
 
 function AdminSecurityAndPrivacyPanel() {
-  const [mfaFactors, setMfaFactors] = React.useState<
-    { id: string; friendly_name?: string; status: string }[]
-  >([])
-  const [enrolling, setEnrolling] = React.useState(false)
-  const [qrSvg, setQrSvg] = React.useState<string | null>(null)
-  const [enrollFactorId, setEnrollFactorId] = React.useState<string | null>(null)
-  const [totpCode, setTotpCode] = React.useState("")
   const [retentionDays, setRetentionDays] = React.useState("180")
   const [privacyReqs, setPrivacyReqs] = React.useState<
     {
@@ -431,8 +423,7 @@ function AdminSecurityAndPrivacyPanel() {
 
   const loadGovernance = React.useCallback(async () => {
     const supabase = createClient()
-    const [mfaRes, retRes, reqRes, evRes] = await Promise.all([
-      supabase.auth.mfa.listFactors(),
+    const [retRes, reqRes, evRes] = await Promise.all([
       supabase
         .from("retention_settings")
         .select("enquiry_retention_days")
@@ -450,11 +441,6 @@ function AdminSecurityAndPrivacyPanel() {
         .limit(15),
     ])
 
-    if (mfaRes.data?.totp) {
-      setMfaFactors(
-        mfaRes.data.totp.map((f) => ({ id: f.id, friendly_name: f.friendly_name, status: f.status }))
-      )
-    }
     if (retRes.data?.enquiry_retention_days) {
       setRetentionDays(String(retRes.data.enquiry_retention_days))
     }
@@ -465,65 +451,6 @@ function AdminSecurityAndPrivacyPanel() {
   React.useEffect(() => {
     loadGovernance()
   }, [loadGovernance])
-
-  const startTotpEnroll = async () => {
-    setEnrolling(true)
-    const supabase = createClient()
-    const { data, error } = await supabase.auth.mfa.enroll({
-      factorType: "totp",
-      friendlyName: "Pathway Authenticator",
-    })
-    if (error || !data) {
-      pwToast.error("Unable to start authenticator app setup", error?.message)
-      setEnrolling(false)
-      return
-    }
-    setEnrollFactorId(data.id)
-    setQrSvg(data.totp.qr_code)
-    setEnrolling(false)
-  }
-
-  const verifyTotpEnroll = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!enrollFactorId || totpCode.trim().length < 6) return
-    const supabase = createClient()
-    const { data: chData, error: chErr } = await supabase.auth.mfa.challenge({
-      factorId: enrollFactorId,
-    })
-    if (chErr || !chData) {
-      pwToast.error("Challenge failed", chErr?.message)
-      return
-    }
-    const { error: verErr } = await supabase.auth.mfa.verify({
-      factorId: enrollFactorId,
-      challengeId: chData.id,
-      code: totpCode.trim(),
-    })
-    if (verErr) {
-      pwToast.error("Invalid 6-digit code", verErr.message)
-      return
-    }
-    pwToast.success("Two-factor authentication enabled")
-    setQrSvg(null)
-    setEnrollFactorId(null)
-    setTotpCode("")
-    await loadGovernance()
-  }
-
-  const removeAuthenticatorFactor = async (factorId: string, label?: string) => {
-    const confirmed = window.confirm(
-      `Turn off two-factor authentication for "${label || "Authenticator"}"? Future logins will only require your email and password.`
-    )
-    if (!confirmed) return
-    const supabase = createClient()
-    const { error } = await supabase.auth.mfa.unenroll({ factorId })
-    if (error) {
-      pwToast.error("Could not remove authenticator app", error.message)
-      return
-    }
-    pwToast.success("Two-factor authentication turned off")
-    await loadGovernance()
-  }
 
   const saveRetention = async () => {
     const days = Math.min(1825, Math.max(30, Number(retentionDays) || 180))
@@ -585,85 +512,8 @@ function AdminSecurityAndPrivacyPanel() {
     }
   }
 
-  const mfaEnabled = mfaFactors.some((f) => f.status === "verified")
-
   return (
     <>
-      <section className="glass-panel overflow-hidden">
-        <div className="relative z-[3]">
-        <div className="px-6 py-4 border-b border-[#8F8270]/20 flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-[16px] font-semibold text-[var(--pw-ink)]">
-              Two-Factor Authentication (Authenticator App)
-            </h2>
-            <p className="text-[12px] text-[var(--pw-ink-secondary)]">
-              Protect privileged owner accounts with an authenticator app.
-            </p>
-          </div>
-          <PwStatusBadge
-            status={mfaEnabled ? "Enabled" : "Not Set Up"}
-            tone={mfaEnabled ? "success" : "neutral"}
-          />
-        </div>
-        <div className="p-6 space-y-4">
-          {mfaFactors.length > 0 && (
-            <div className="space-y-2">
-              {mfaFactors.map((f) => (
-                <div
-                  key={f.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[var(--pw-border)] bg-white/45 px-3.5 py-2.5 text-[13px]"
-                >
-                  <span className="text-[var(--pw-ink)] font-medium break-words">
-                    {f.friendly_name || "Authenticator"}{" "}
-                    <span className="text-[var(--pw-ink-muted)] font-normal">({f.status})</span>
-                  </span>
-                  <PwButton
-                    type="button"
-                    variant="danger"
-                    size="sm"
-                    onClick={() => removeAuthenticatorFactor(f.id, f.friendly_name)}
-                  >
-                    Turn Off
-                  </PwButton>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {!qrSvg ? (
-            <PwButton type="button" variant="secondary" size="sm" onClick={startTotpEnroll} loading={enrolling}>
-              {enrolling ? "Starting..." : "Set Up Authenticator App"}
-            </PwButton>
-          ) : (
-            <form onSubmit={verifyTotpEnroll} className="space-y-3 max-w-sm">
-              <p className="text-[13px] text-[var(--pw-ink-secondary)]">
-                Scan this QR code in Google Authenticator or 1Password, then enter the 6-digit code.
-              </p>
-              <Image
-                unoptimized
-                src={qrSvg}
-                alt="Authenticator app QR code"
-                width={160}
-                height={160}
-                className="h-40 w-40 border border-[var(--pw-border)] rounded-[14px] bg-white p-1.5"
-              />
-              <div className="flex gap-2">
-                <PwInput
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value)}
-                  placeholder="6-digit code"
-                  maxLength={8}
-                />
-                <PwButton type="submit" variant="primary" size="md">
-                  Verify
-                </PwButton>
-              </div>
-            </form>
-          )}
-        </div>
-        </div>
-      </section>
-
       <section className="glass-panel overflow-hidden">
         <div className="relative z-[3]">
         <div className="px-6 py-4 border-b border-[#8F8270]/20">

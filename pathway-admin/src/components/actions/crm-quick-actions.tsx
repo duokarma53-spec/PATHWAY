@@ -15,6 +15,7 @@ import {
   ChevronDown,
 } from "lucide-react"
 import { PwButton } from "@/components/design-system"
+import { UniversitySearchCombobox } from "@/components/applications/university-search-combobox"
 import { Button } from "@/components/ui/button"
 import { Modal } from "@/components/ui/modal"
 import { Input, Textarea } from "@/components/ui/input"
@@ -544,29 +545,32 @@ export function CRMQuickActions({
               )}
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="qa-appUniId">University *</Label>
-              <NativeSelect
-                id="qa-appUniId"
-                value={formData.appUniId || ""}
-                onChange={(e) => updateField("appUniId", e.target.value)}
-              >
-                {universities.length === 0 ? (
-                  <option value="">No universities available</option>
-                ) : (
-                  universities.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name}
-                    </option>
-                  ))
-                )}
-              </NativeSelect>
-              {errors.appUniId && (
-                <p role="alert" className="text-[12px] text-[var(--ds-danger)]">
-                  {errors.appUniId}
-                </p>
-              )}
-            </div>
+            <UniversitySearchCombobox
+              id="qa-appUniId"
+              label="University *"
+              valueId={formData.appUniId || ""}
+              valueLabel={
+                formData.appUniLabel ||
+                universities.find((u) => u.id === formData.appUniId)?.name ||
+                ""
+              }
+              error={errors.appUniId}
+              onSelect={(uni) => {
+                if (!uni) {
+                  updateField("appUniId", "")
+                  setFormData((prev) => ({ ...prev, appUniLabel: "" }))
+                  return
+                }
+                setUniversities((prev) =>
+                  prev.some((u) => u.id === uni.id) ? prev : [...prev, { id: uni.id, name: uni.name }]
+                )
+                updateField("appUniId", uni.id)
+                setFormData((prev) => ({
+                  ...prev,
+                  appUniLabel: `${uni.name} (${uni.country})`,
+                }))
+              }}
+            />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">

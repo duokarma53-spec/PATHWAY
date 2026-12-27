@@ -48,6 +48,7 @@ import {
   PwTextarea,
   pwToast,
 } from "@/components/design-system"
+import { UniversitySearchCombobox } from "@/components/applications/university-search-combobox"
 
 const DB_STAGE_TO_UI: Record<string, ApplicationStatus> = {
   university_shortlisted: "Shortlisted",
@@ -1582,19 +1583,28 @@ export function ApplicationsClientView() {
               ))}
             </PwSelect>
 
-            <PwSelect
+            <UniversitySearchCombobox
+              id="app-university-search"
               label="University *"
-              value={formState.universityId}
-              onChange={(e) => updateFormField("universityId", e.target.value)}
+              valueId={formState.universityId}
+              valueLabel={
+                (() => {
+                  const found = universitiesList.find((u) => u.id === formState.universityId)
+                  return found ? `${found.name} (${found.country})` : ""
+                })()
+              }
               error={formErrors.universityId}
-            >
-              <option value="">Select university...</option>
-              {universitiesList.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name} ({u.country})
-                </option>
-              ))}
-            </PwSelect>
+              onSelect={(uni) => {
+                if (!uni) {
+                  updateFormField("universityId", "")
+                  return
+                }
+                setUniversitiesList((prev) =>
+                  prev.some((u) => u.id === uni.id) ? prev : [...prev, uni]
+                )
+                updateFormField("universityId", uni.id)
+              }}
+            />
 
             <PwInput
               label="Course Name *"
