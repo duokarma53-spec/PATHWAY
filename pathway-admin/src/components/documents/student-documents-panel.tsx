@@ -561,6 +561,22 @@ export function StudentDocumentsPanel({
             </PwButton>
           )}
           <PwButton
+            variant="secondary"
+            size="sm"
+            loading={busySetup}
+            onClick={async () => {
+              const confirmed = window.confirm(
+                "Choose a different main folder on this computer? Files already saved in the previous folder will NOT be moved or deleted."
+              );
+              if (!confirmed) return;
+              await handleChooseStorage();
+              void checkFolder();
+              void verifyAvailability();
+            }}
+          >
+            <HardDrive className="h-4 w-4" /> Change Folder
+          </PwButton>
+          <PwButton
             variant="ghost"
             size="icon"
             onClick={() => {
@@ -805,8 +821,13 @@ export function StudentDocumentsPanel({
           </>
         }
       >
-        <div className="rounded-[12px] border border-[#8F8270]/25 bg-white/55 px-3.5 py-3 text-[13px] font-medium text-[#33312E] break-all">
-          {folderPath || `Students/${resolvedCode}`}
+        <div className="space-y-3">
+          <div className="rounded-[12px] border border-[#8F8270]/25 bg-white/55 px-3.5 py-3 text-[13px] font-medium text-[#33312E] break-all">
+            {folderPath || `Students/${resolvedCode}`}
+          </div>
+          <p className="text-[12px] text-[#6B665F] leading-relaxed">
+            Want to switch to a different folder on this computer? Click <strong>Change Folder</strong> in the top bar. Existing files stay safely where they are.
+          </p>
         </div>
       </PwModal>
 

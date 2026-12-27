@@ -204,6 +204,16 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
                   Sync
                 </Button>
 
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setShowLinkDialog(true)}
+                  className="h-8 text-xs rounded-[9999px]"
+                >
+                  <HardDrive className="h-3.5 w-3.5 mr-1.5" /> Change Folder
+                </Button>
+
                 {documents.length > 0 && (
                   <Button
                     size="sm"
