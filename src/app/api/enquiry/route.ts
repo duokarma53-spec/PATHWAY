@@ -272,6 +272,30 @@ export async function POST(req: NextRequest) {
 
   markMemSubmission(idempotencyKey, submissionDigest);
 
+  // Fire-and-forget native push dispatch to CRM laptops & phones (never blocks enquiry response)
+  const crmBaseUrl = process.env.CRM_APP_URL?.trim().replace(/\/+$/, "");
+  const pushSecret = process.env.INTERNAL_PUSH_SECRET?.trim();
+  if (crmBaseUrl && pushSecret) {
+    try {
+      await fetch(`${crmBaseUrl}/api/notifications/webhook`, {
+        method: "POST",
+        signal: AbortSignal.timeout(2500),
+        headers: {
+          "Content-Type": "application/json",
+          "x-pathway-push-secret": pushSecret,
+        },
+        body: JSON.stringify({
+          title: `New Inquiry: ${fullName}`,
+          body: `Interested in ${serviceValue}. Tap to view and reply.`,
+          url: "/leads",
+          tag: `lead-${idempotencyKey}`,
+        }),
+      });
+    } catch {
+      // Never block or fail a student enquiry if push dispatch times out
+    }
+  }
+
   return NextResponse.json({
     ok: true,
     message: "Your enquiry has been received. A counsellor will contact you.",

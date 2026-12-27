@@ -1,7 +1,5 @@
 "use client";
 
-// Declaration merging for standard W3C Web Notification specification properties
-// supported by modern Service Workers but omitted in standard lib.dom.d.ts
 declare global {
   interface NotificationOptions {
     renotify?: boolean;
@@ -32,8 +30,97 @@ export function getPushPermissionState(): PushPermissionState {
   return Notification.permission as PushPermissionState;
 }
 
+export function isIosNonStandalone(): boolean {
+  if (typeof window === "undefined" || typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  const isIos = /iPhone|iPad|iPod/i.test(ua);
+  const isStandalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+  return isIos && !isStandalone;
+}
+
+function getDeviceLabel(): string {
+  if (typeof navigator === "undefined") return "Browser Device";
+  const ua = (navigator.userAgent || "").toLowerCase();
+  if (/iphone/.test(ua)) return "iPhone";
+  if (/ipad/.test(ua)) return "iPad";
+  if (/android/.test(ua)) return "Android Phone";
+  if (/mac os x|macintosh/.test(ua)) return "Mac Laptop";
+  if (/windows/.test(ua)) return "Windows Laptop";
+  if (/linux/.test(ua)) return "Linux Device";
+  return "Browser Device";
+}
+
+async function resolvePublicVapidKey(): Promise<string> {
+  if (VAPID_PUBLIC_KEY) return VAPID_PUBLIC_KEY;
+  try {
+    const res = await fetch("/api/notifications/subscribe", { method: "GET" });
+    if (!res.ok) return "";
+    const data = (await res.json()) as { vapidPublicKey?: string };
+    return data.vapidPublicKey || "";
+  } catch {
+    return "";
+  }
+}
+
+async function saveSubscriptionToServer(sub: PushSubscription): Promise<number | null> {
+  const json = sub.toJSON();
+  const res = await fetch("/api/notifications/subscribe", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      endpoint: json.endpoint,
+      expirationTime: json.expirationTime ?? null,
+      keys: json.keys,
+      deviceLabel: getDeviceLabel(),
+    }),
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as { total?: number };
+  return typeof data.total === "number" ? data.total : null;
+}
+
 /**
- * Request native notification permission and subscribe device to PushManager
+ * Ensures an already-granted device is actively subscribed and stored in DB.
+ * Safe to call silently on mount after login or deploy.
+ */
+export async function syncExistingPushSubscription(): Promise<{
+  subscribed: boolean;
+  total: number | null;
+}> {
+  if (typeof window === "undefined" || !("Notification" in window)) {
+    return { subscribed: false, total: null };
+  }
+  if (Notification.permission !== "granted" || !("serviceWorker" in navigator)) {
+    return { subscribed: false, total: null };
+  }
+
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    if (!("pushManager" in registration)) {
+      return { subscribed: false, total: null };
+    }
+
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      const vapidKey = await resolvePublicVapidKey();
+      if (!vapidKey) return { subscribed: false, total: null };
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidKey),
+      });
+    }
+
+    const total = await saveSubscriptionToServer(subscription);
+    return { subscribed: true, total };
+  } catch {
+    return { subscribed: false, total: null };
+  }
+}
+
+/**
+ * Request native notification permission and subscribe this laptop/phone to Web Push.
  */
 export async function requestPushPermission(): Promise<boolean> {
   if (typeof window === "undefined" || !("Notification" in window)) {
@@ -46,40 +133,17 @@ export async function requestPushPermission(): Promise<boolean> {
       return false;
     }
 
-    // Register with PushManager if service worker is active
     if ("serviceWorker" in navigator) {
-      const registration = await navigator.serviceWorker.ready;
-      
-      try {
-        let subscription = await registration.pushManager.getSubscription();
-        if (!subscription && VAPID_PUBLIC_KEY) {
-          const convertedVapidKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
-          subscription = await registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: convertedVapidKey,
-          });
-        }
-
-        // Send subscription to server
-        if (subscription) {
-          await fetch("/api/notifications/subscribe", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(subscription),
-          }).catch(() => {});
-        }
-      } catch (pushErr) {
-        console.debug("PushManager subscription note:", pushErr);
-      }
-
-      // Show immediate welcome notification on the phone
+      await syncExistingPushSubscription();
       await showLocalNativeNotification({
-        title: "🔔 Pathway Mobile Alerts Activated!",
-        body: "You will now receive instant push alerts on this phone whenever a new inquiry or student activity arrives.",
-        url: "/inquiries",
+        title: "Pathway Alerts Activated",
+        body: "This device will now receive real-time alerts with sound for new enquiries and CRM updates.",
+        url: "/leads",
+        tag: "pathway-welcome",
       });
     }
 
+    playNotificationSound();
     return true;
   } catch (err) {
     console.error("Error requesting notification permission:", err);
@@ -88,12 +152,37 @@ export async function requestPushPermission(): Promise<boolean> {
 }
 
 /**
- * Trigger an immediate native phone notification (appears in phone's lock screen & notification shade)
+ * Unsubscribe this device from receiving background push alerts.
+ */
+export async function disablePushNotifications(): Promise<boolean> {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+    return false;
+  }
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager?.getSubscription();
+    if (subscription) {
+      const endpoint = subscription.endpoint;
+      await subscription.unsubscribe().catch(() => {});
+      await fetch("/api/notifications/subscribe", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint }),
+      }).catch(() => {});
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Trigger an immediate native OS/device notification (Windows, Mac, Android, iOS PWA).
  */
 export async function showLocalNativeNotification({
   title,
   body,
-  url = "/inquiries",
+  url = "/leads",
   tag = "pathway-alert",
 }: {
   title: string;
@@ -104,7 +193,6 @@ export async function showLocalNativeNotification({
   if (typeof window === "undefined" || !("Notification" in window)) {
     return;
   }
-
   if (Notification.permission !== "granted") {
     return;
   }
@@ -115,9 +203,10 @@ export async function showLocalNativeNotification({
       if (registration && registration.showNotification) {
         await registration.showNotification(title, {
           body,
-          icon: "/icon.svg",
-          badge: "/icon.svg",
+          icon: "/images/logo.png",
+          badge: "/images/logo.png",
           tag,
+          silent: false,
           renotify: true,
           vibrate: [250, 100, 250, 100, 250],
           data: { url },
@@ -126,27 +215,15 @@ export async function showLocalNativeNotification({
       }
     }
 
-    // Fallback for regular desktop browser tabs
     new Notification(title, {
       body,
-      icon: "/icon.svg",
+      icon: "/images/logo.png",
       tag,
+      silent: false,
     });
   } catch (err) {
     console.error("Failed to show native notification:", err);
   }
-}
-
-/**
- * Trigger a simulated sample inquiry notification for testing on mobile
- */
-export async function sendTestPhoneNotification(): Promise<void> {
-  await showLocalNativeNotification({
-    title: "⚡ New Website Inquiry Received!",
-    body: "Harpreet Kaur (+91 98140...) inquired about UK Master's in Artificial Intelligence.",
-    url: "/inquiries",
-    tag: `test-inquiry-${Date.now()}`,
-  });
 }
 
 let sharedAudioCtx: AudioContext | null = null;
@@ -199,7 +276,7 @@ export function initNotificationAudioUnlock(): () => void {
 }
 
 /**
- * Play a crisp 2-tone notification chime for incoming alerts
+ * Play a crisp 2-tone notification chime for incoming alerts.
  */
 export function playNotificationSound(): void {
   if (typeof window === "undefined") return;
@@ -217,7 +294,7 @@ export function playNotificationSound(): void {
       const gain1 = ctx.createGain();
       osc1.type = "sine";
       osc1.frequency.setValueAtTime(659.25, now); // E5
-      gain1.gain.setValueAtTime(0.14, now);
+      gain1.gain.setValueAtTime(0.16, now);
       gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
       osc1.connect(gain1);
       gain1.connect(ctx.destination);
@@ -228,7 +305,7 @@ export function playNotificationSound(): void {
       const gain2 = ctx.createGain();
       osc2.type = "sine";
       osc2.frequency.setValueAtTime(880, now + 0.14); // A5
-      gain2.gain.setValueAtTime(0.16, now + 0.14);
+      gain2.gain.setValueAtTime(0.18, now + 0.14);
       gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
       osc2.connect(gain2);
       gain2.connect(ctx.destination);
@@ -242,6 +319,6 @@ export function playNotificationSound(): void {
       triggerChime();
     }
   } catch {
-    // AudioContext might be blocked by autoplay policies until user interacts
+    // AudioContext may be blocked until first user interaction
   }
 }

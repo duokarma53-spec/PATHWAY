@@ -1,6 +1,6 @@
 // Pathway Admin CRM Service Worker
-// Bump SW_VERSION whenever caching behavior changes so clients drop stale workers
-const SW_VERSION = 'v2026-12-25-api-login-fix';
+// Bump SW_VERSION whenever caching or push behavior changes so clients drop stale workers
+const SW_VERSION = 'v2026-12-28-push-v2';
 
 const CACHE_NAME = `pathway-admin-${SW_VERSION}`;
 
@@ -8,6 +8,7 @@ const CACHE_NAME = `pathway-admin-${SW_VERSION}`;
 const STATIC_ASSETS = [
   '/icon.svg',
   '/icon-maskable.svg',
+  '/images/logo.png',
   '/manifest.webmanifest'
 ];
 
@@ -15,13 +16,12 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS);
+      return cache.addAll(STATIC_ASSETS).catch(() => {});
     })
   );
 });
 
 self.addEventListener('activate', (event) => {
-  // Purge ALL previous caches unconditionally
   event.waitUntil(
     caches.keys().then((keys) => {
       return Promise.all(
@@ -40,11 +40,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // Never intercept cross-origin requests (e.g. Supabase Auth/REST)
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept navigation, RSC payloads, auth pages, or API routes —
-  // let the browser handle Server Action redirects and auth cookies directly.
   if (
     event.request.mode === 'navigate' ||
     url.pathname.startsWith('/api/') ||
@@ -58,7 +55,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Only serve known static PWA assets from cache; never throw an unhandled rejection
   if (STATIC_ASSETS.includes(url.pathname)) {
     event.respondWith(
       caches.match(event.request).then((cachedResponse) => {
@@ -68,13 +64,14 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-// ── Native Phone Push & Real Inquiry Notification Support ───────────────
+// ── Native Laptop & Mobile Push Notifications (with OS sound + vibration) ──
 
 self.addEventListener('push', (event) => {
   let payload = {
-    title: '🔔 New Student Inquiry',
-    body: 'A prospective student submitted an inquiry to Pathway CRM.',
-    url: '/inquiries'
+    title: 'Pathway CRM Alert',
+    body: 'New activity arrived in Pathway CRM.',
+    url: '/leads',
+    tag: `pathway-${Date.now()}`
   };
 
   if (event.data) {
@@ -87,39 +84,58 @@ self.addEventListener('push', (event) => {
 
   const notificationOptions = {
     body: payload.body,
-    icon: '/icon.svg',
-    badge: '/icon.svg',
+    icon: '/images/logo.png',
+    badge: '/images/logo.png',
+    silent: false,
     vibrate: [250, 100, 250, 100, 250],
-    tag: payload.tag || `inquiry-${Date.now()}`,
+    tag: payload.tag || `pathway-${Date.now()}`,
     renotify: true,
     data: {
-      url: payload.url || '/inquiries',
+      url: payload.url || '/leads',
       timestamp: Date.now()
     }
   };
 
+  const notifyClients = self.clients
+    .matchAll({ type: 'window', includeUncontrolled: true })
+    .then((clientList) => {
+      for (const client of clientList) {
+        try {
+          client.postMessage({
+            type: 'PUSH_RECEIVED',
+            payload
+          });
+        } catch {}
+      }
+    });
+
   event.waitUntil(
-    self.registration.showNotification(payload.title, notificationOptions)
+    Promise.all([
+      self.registration.showNotification(payload.title, notificationOptions),
+      notifyClients
+    ])
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
-  const targetUrl = (event.notification.data && event.notification.data.url)
-    ? event.notification.data.url
-    : '/inquiries';
+  const rawUrl =
+    (event.notification.data && event.notification.data.url) || '/leads';
+  const targetUrl = rawUrl.startsWith('http')
+    ? rawUrl
+    : new URL(rawUrl, self.location.origin).href;
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
-        if (client.url && client.url.includes(targetUrl) && 'focus' in client) {
-          return client.focus();
+        if (client.url && client.url.startsWith(self.location.origin) && 'focus' in client) {
+          client.focus();
+          if ('navigate' in client && client.url !== targetUrl) {
+            return client.navigate(targetUrl);
+          }
+          return client;
         }
-      }
-      if (clientList.length > 0 && 'navigate' in clientList[0] && 'focus' in clientList[0]) {
-        clientList[0].focus();
-        return clientList[0].navigate(targetUrl);
       }
       if (clients.openWindow) {
         return clients.openWindow(targetUrl);
@@ -134,14 +150,15 @@ self.addEventListener('message', (event) => {
   }
   if (event.data && event.data.type === 'SHOW_NATIVE_NOTIFICATION') {
     const { title, body, url, tag } = event.data;
-    self.registration.showNotification(title || '🔔 Pathway CRM Notification', {
+    self.registration.showNotification(title || 'Pathway CRM Alert', {
       body: body || 'New student activity detected.',
-      icon: '/icon.svg',
-      badge: '/icon.svg',
+      icon: '/images/logo.png',
+      badge: '/images/logo.png',
+      silent: false,
       vibrate: [250, 100, 250, 100, 250],
       tag: tag || `pathway-${Date.now()}`,
       renotify: true,
-      data: { url: url || '/inquiries' }
+      data: { url: url || '/leads' }
     });
   }
 });
