@@ -237,42 +237,43 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
       </div>
 
       <Dialog open={showLinkDialog} onOpenChange={setShowLinkDialog}>
-        <DialogContent className="sm:max-w-[440px]">
+        <DialogContent className="sm:max-w-[460px]">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold flex items-center gap-2">
-              <HardDrive className="h-4 w-4 text-[var(--ds-accent)]" /> Link Laptop Vault Folder
+            <DialogTitle className="text-[18px] font-bold flex items-center gap-2">
+              <HardDrive className="h-4 w-4 text-[#B45D14] shrink-0" />
+              <span>Link Storage Folder</span>
             </DialogTitle>
-            <DialogDescription className="text-xs text-[var(--ds-text-secondary)]">
-              Choose a dedicated folder on your laptop (e.g., D:\PathwayVault). Only lightweight metadata is stored in Supabase.
+            <DialogDescription className="text-[13px] text-[#6B665F]">
+              Choose a dedicated folder on this computer (for example, D:\Pathway CRM Documents). Actual files stay strictly on this computer.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleLinkSubmit} className="space-y-4 py-2">
+          <form onSubmit={handleLinkSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <Label className="text-xs text-[var(--ds-text-secondary)]">Device / Vault Label</Label>
+              <Label className="text-[12.5px] font-medium text-[#33312E]">Computer Label</Label>
               <Input
                 value={deviceLabel}
                 onChange={(e) => setDeviceLabel(e.target.value)}
-                placeholder="e.g. Hatim Office Laptop"
+                placeholder="e.g. Office Computer"
                 required
-                className="bg-[var(--ds-bg)] border-[var(--ds-border)] text-xs text-[var(--ds-text)] rounded-[8px] h-9"
+                className="rounded-[12px] h-10 text-[13.5px]"
               />
-              <p className="text-[11px] text-[var(--ds-text-secondary)]">
-                Mobile users will see this label showing which laptop holds the raw files.
+              <p className="text-[11.5px] text-[#77736C]">
+                Shown on mobile so staff know which computer holds the student files.
               </p>
             </div>
             <DialogFooter>
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 onClick={() => setShowLinkDialog(false)}
-                className="text-xs text-[var(--ds-text-secondary)]"
+                className="rounded-full text-[13px]"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={busy}
-                className="bg-[var(--ds-accent)] hover:bg-[var(--ds-accent-hover)] text-white text-xs font-semibold rounded-[8px]"
+                className="bg-[#E99445] hover:bg-[#DF8633] text-white rounded-full text-[13px] font-semibold"
               >
                 {busy ? "Opening Folder Picker..." : "Choose Folder"}
               </Button>

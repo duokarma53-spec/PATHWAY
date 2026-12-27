@@ -224,14 +224,14 @@
 
 /* 8. Modals, Drawers, Dropdowns, Chart Tooltips & Toasts */
 .pw-liquid-scope .glass-overlay {
-  background: linear-gradient(145deg, rgba(252, 246, 236, 0.86), rgba(226, 217, 203, 0.72));
+  background: linear-gradient(150deg, rgba(252, 247, 239, 0.94), rgba(235, 227, 214, 0.88));
   backdrop-filter: blur(28px) saturate(140%);
   -webkit-backdrop-filter: blur(28px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.64);
+  border: 1px solid rgba(143, 130, 112, 0.28);
   box-shadow:
-    0 24px 60px rgba(45, 37, 28, 0.24),
-    0 4px 14px rgba(45, 37, 28, 0.10),
-    inset 0 1px 0 rgba(255, 255, 255, 0.68);
+    0 24px 64px rgba(45, 37, 28, 0.28),
+    0 6px 18px rgba(45, 37, 28, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
   color: #33312E;
 }
 
@@ -340,15 +340,16 @@
 
 .pw-liquid-scope button[data-pw-variant="secondary"],
 .pw-liquid-scope a[data-pw-variant="secondary"] {
-  background: linear-gradient(145deg, rgba(255, 249, 238, 0.68), rgba(224, 215, 200, 0.42));
+  background: linear-gradient(145deg, rgba(255, 251, 244, 0.88), rgba(235, 227, 214, 0.72));
   color: #33312E;
-  border: 1px solid rgba(255, 255, 255, 0.62);
-  box-shadow: 0 4px 12px -4px rgba(55, 45, 35, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(143, 130, 112, 0.30);
+  box-shadow: 0 3px 10px -4px rgba(55, 45, 35, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.78);
 }
 
 .pw-liquid-scope button[data-pw-variant="secondary"]:hover,
 .pw-liquid-scope a[data-pw-variant="secondary"]:hover {
-  background: linear-gradient(145deg, rgba(255, 252, 245, 0.85), rgba(232, 223, 209, 0.62));
+  background: linear-gradient(145deg, rgba(255, 253, 249, 0.96), rgba(240, 232, 220, 0.86));
+  border-color: rgba(143, 130, 112, 0.44);
 }
 
 .pw-liquid-scope button[data-pw-variant="dark"],
@@ -365,14 +366,16 @@
 
 .pw-liquid-scope button[data-pw-variant="danger"],
 .pw-liquid-scope a[data-pw-variant="danger"] {
-  background: rgba(200, 73, 121, 0.14);
-  color: #9E2955;
-  border: 1px solid rgba(200, 73, 121, 0.36);
+  background: rgba(200, 73, 121, 0.12);
+  color: #8F2049;
+  border: 1px solid rgba(200, 73, 121, 0.34);
+  box-shadow: 0 3px 10px -4px rgba(158, 41, 85, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.52);
 }
 
 .pw-liquid-scope button[data-pw-variant="danger"]:hover,
 .pw-liquid-scope a[data-pw-variant="danger"]:hover {
-  background: #C84979;
+  background: #B83D6B;
+  border-color: #B83D6B;
   color: #FFFFFF;
 }
 

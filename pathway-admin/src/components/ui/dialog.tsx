@@ -21,7 +21,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50 bg-[#33312E]/30 backdrop-blur-[4px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      "fixed inset-0 z-50 bg-[#2B251F]/40 backdrop-blur-[6px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className
     )}
     {...props}
@@ -38,7 +38,7 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "glass-overlay fixed left-[50%] top-[50%] z-50 grid w-[calc(100vw-32px)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-[24px] p-6 text-[#33312E] duration-150",
+        "glass-overlay fixed left-[50%] top-[50%] z-50 grid w-[calc(100vw-32px)] max-w-lg min-w-0 max-h-[90vh] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-[24px] p-5 sm:p-6 text-[#33312E] duration-150",
         className
       )}
       {...props}
@@ -60,7 +60,7 @@ const DialogHeader = ({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("flex flex-col space-y-1.5 text-left pr-8", className)}
+    className={cn("flex flex-col space-y-1.5 text-left pr-10 min-w-0", className)}
     {...props}
   />
 )
@@ -71,7 +71,7 @@ const DialogFooter = ({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2", className)}
+    className={cn("flex flex-col-reverse flex-wrap sm:flex-row sm:justify-end gap-2 pt-3 border-t border-[#8F8270]/15", className)}
     {...props}
   />
 )
@@ -83,7 +83,7 @@ const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("text-[20px] font-semibold leading-7 text-[var(--ds-text)]", className)}
+    className={cn("text-[19px] font-bold leading-snug text-[var(--ds-text)] break-words [overflow-wrap:anywhere]", className)}
     {...props}
   />
 ))
@@ -95,7 +95,7 @@ const DialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn("text-[14px] text-[var(--ds-text-secondary)] leading-5", className)}
+    className={cn("text-[13.5px] text-[var(--ds-text-secondary)] leading-relaxed break-words [overflow-wrap:anywhere]", className)}
     {...props}
   />
 ))

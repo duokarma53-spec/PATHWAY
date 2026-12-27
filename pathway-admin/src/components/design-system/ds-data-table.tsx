@@ -99,10 +99,10 @@ export function PwDataTable<T>({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 px-6 py-4 border-b border-[#8F8270]/20">
           <div className="min-w-0">
             {title && (
-              <h3 className="font-display text-[16px] font-bold text-[#33312E] truncate">{title}</h3>
+              <h3 className="font-display text-[16px] font-bold text-[#33312E] break-words [overflow-wrap:anywhere]">{title}</h3>
             )}
             {subtitle && (
-              <p className="text-[12px] text-[#77736C] mt-0.5 truncate">
+              <p className="text-[12px] text-[#77736C] mt-0.5 break-words [overflow-wrap:anywhere]">
                 {subtitle}
               </p>
             )}

@@ -1429,7 +1429,7 @@ export function ApplicationsClientView() {
                         key={t.id}
                         className="flex items-center justify-between gap-2 rounded-[12px] border border-[var(--pw-border)] px-3 py-2 text-[12px]"
                       >
-                        <span className="font-medium text-[var(--pw-ink)] truncate">{t.title}</span>
+                        <span className="font-medium text-[var(--pw-ink)] break-words [overflow-wrap:anywhere] min-w-0">{t.title}</span>
                         <span className="text-[var(--pw-ink-muted)] tabular-nums shrink-0">
                           {t.dueDate}
                         </span>

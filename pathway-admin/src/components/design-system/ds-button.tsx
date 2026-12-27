@@ -26,9 +26,9 @@ const pwButtonVariants = cva(
           "bg-[#C2531C] text-[#FBF3EA] border border-[rgba(246,215,176,0.36)] hover:bg-[#E8742C]",
       },
       size: {
-        sm: "min-h-8 py-1.5 px-3.5 text-[12px] sm:h-8 sm:py-0",
-        md: "min-h-10 py-2 px-5 text-[14px] sm:h-10 sm:py-0",
-        lg: "min-h-11 py-2.5 px-6 text-[15px] sm:h-11 sm:py-0",
+        sm: "min-h-8 py-1.5 px-3.5 text-[12px]",
+        md: "min-h-10 py-2 px-5 text-[14px]",
+        lg: "min-h-11 py-2.5 px-6 text-[15px]",
         icon: "h-10 w-10 shrink-0 p-0",
       },
     },

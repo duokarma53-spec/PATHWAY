@@ -1224,7 +1224,7 @@ export function StudentsClientView({
                       key={t.id}
                       className="flex items-center justify-between gap-2 rounded-[12px] border border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] px-3 py-2 text-[12px]"
                     >
-                      <span className="font-medium text-[var(--pw-ink)] truncate">{t.title}</span>
+                      <span className="font-medium text-[var(--pw-ink)] break-words [overflow-wrap:anywhere] min-w-0">{t.title}</span>
                       <span className="text-[var(--pw-ink-secondary)] tabular-nums shrink-0 flex items-center gap-1">
                         <Clock className="h-3 w-3" aria-hidden="true" />
                         {t.dueDate}

@@ -391,7 +391,7 @@ export function StudentDocumentsPanel({
               return (
                 <div key={doc.id} className="px-4 py-3 flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-[14px] font-semibold text-[var(--pw-ink)] break-words">
+                    <p className="text-[14px] font-semibold text-[var(--pw-ink)] break-words [overflow-wrap:anywhere]">
                       {doc.fileName}
                     </p>
                     <p className="text-[12px] text-[var(--pw-ink-muted)] mt-0.5">
@@ -601,7 +601,7 @@ export function StudentDocumentsPanel({
                   className="px-4 py-3 flex flex-col sm:grid sm:grid-cols-[1fr_90px_90px_210px] sm:items-center gap-2 sm:gap-3 hover:bg-[var(--pw-surface-subtle)]/50 transition-colors"
                 >
                   <div className="min-w-0">
-                    <p className="text-[14px] font-semibold text-[var(--pw-ink)] break-words">
+                    <p className="text-[14px] font-semibold text-[var(--pw-ink)] break-words [overflow-wrap:anywhere]">
                       {doc.fileName}
                     </p>
                     <p className="text-[11.5px] text-[var(--pw-ink-muted)] flex flex-wrap items-center gap-2 mt-0.5">
@@ -734,8 +734,8 @@ export function StudentDocumentsPanel({
           {pickedFiles.length > 0 && (
             <div className="rounded-[12px] border border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] divide-y divide-[var(--pw-border)] max-h-52 overflow-y-auto">
               {pickedFiles.map((f, idx) => (
-                <div key={`${f.name}-${idx}`} className="px-3 py-2 flex items-center justify-between gap-3 text-[12.5px]">
-                  <span className="font-medium text-[var(--pw-ink)] break-words min-w-0">
+                <div key={`${f.name}-${idx}`} className="px-3 py-2 flex items-start justify-between gap-3 text-[12.5px]">
+                  <span className="font-medium text-[var(--pw-ink)] break-words [overflow-wrap:anywhere] min-w-0">
                     {f.name}
                   </span>
                   <span className="text-[var(--pw-ink-muted)] shrink-0 tabular-nums">
@@ -778,12 +778,11 @@ export function StudentDocumentsPanel({
         title="Student Folder Location"
         description="Web browsers cannot open Windows File Explorer directly for security reasons. Use this folder path inside your selected storage location."
         size="sm"
-      >
-        <div className="space-y-4">
-          <div className="rounded-[12px] border border-[var(--pw-border)] bg-[var(--pw-surface-subtle)] p-3 text-[13px] font-medium text-[var(--pw-ink)] break-all">
-            {folderPath || `Students/${resolvedCode}`}
-          </div>
-          <div className="flex justify-end gap-2">
+        footer={
+          <>
+            <PwButton variant="secondary" size="sm" onClick={() => setFolderGuideOpen(false)}>
+              Close
+            </PwButton>
             <PwButton
               variant="primary"
               size="sm"
@@ -797,7 +796,11 @@ export function StudentDocumentsPanel({
             >
               <Copy className="h-3.5 w-3.5" /> Copy Path
             </PwButton>
-          </div>
+          </>
+        }
+      >
+        <div className="rounded-[12px] border border-[#8F8270]/25 bg-white/55 px-3.5 py-3 text-[13px] font-medium text-[#33312E] break-all">
+          {folderPath || `Students/${resolvedCode}`}
         </div>
       </PwModal>
 
@@ -816,11 +819,11 @@ export function StudentDocumentsPanel({
             onChange={(e) => setRenameValue(e.target.value)}
             required
           />
-          <div className="flex justify-end gap-2">
-            <PwButton type="button" variant="secondary" onClick={() => setRenameDoc(null)}>
+          <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-[#8F8270]/18">
+            <PwButton type="button" variant="secondary" size="sm" onClick={() => setRenameDoc(null)}>
               Cancel
             </PwButton>
-            <PwButton type="submit" variant="primary" loading={renaming}>
+            <PwButton type="submit" variant="primary" size="sm" loading={renaming}>
               Rename
             </PwButton>
           </div>
@@ -832,30 +835,51 @@ export function StudentDocumentsPanel({
         open={Boolean(removeDoc)}
         onOpenChange={(open) => !open && setRemoveDoc(null)}
         title="Remove Document"
-        description={
-          removeDoc
-            ? `Choose how to remove "${removeDoc.fileName}".`
-            : ""
-        }
+        description="Choose whether to keep or delete the local file on this computer."
         size="sm"
+        footer={
+          <PwButton
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={removing}
+            onClick={() => setRemoveDoc(null)}
+          >
+            Cancel
+          </PwButton>
+        }
       >
-        <div className="space-y-3">
-          <PwButton
-            variant="secondary"
-            className="w-full justify-start"
-            loading={removing}
-            onClick={() => handleRemove(true)}
-          >
-            Remove record only (keep file on computer)
-          </PwButton>
-          <PwButton
-            variant="danger"
-            className="w-full justify-start"
-            loading={removing}
-            onClick={() => handleRemove(false)}
-          >
-            <Trash2 className="h-4 w-4" /> Remove record &amp; delete local file
-          </PwButton>
+        <div className="space-y-4">
+          {removeDoc && (
+            <div className="rounded-[12px] border border-[#8F8270]/22 bg-white/55 px-3.5 py-2.5 flex items-start gap-2.5 min-w-0">
+              <FileText className="h-4 w-4 text-[#B45D14] shrink-0 mt-0.5" aria-hidden="true" />
+              <span className="text-[13px] font-medium text-[#33312E] leading-snug break-all min-w-0">
+                {removeDoc.fileName}
+              </span>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2.5">
+            <PwButton
+              variant="secondary"
+              size="md"
+              className="w-full justify-start px-4 py-2.5 rounded-[14px] text-[13.5px]"
+              loading={removing}
+              onClick={() => handleRemove(true)}
+            >
+              Remove record only (keep file on computer)
+            </PwButton>
+            <PwButton
+              variant="danger"
+              size="md"
+              className="w-full justify-start px-4 py-2.5 rounded-[14px] text-[13.5px]"
+              loading={removing}
+              onClick={() => handleRemove(false)}
+            >
+              <Trash2 className="h-4 w-4 shrink-0" />
+              <span>Remove record &amp; delete local file</span>
+            </PwButton>
+          </div>
         </div>
       </PwModal>
 
