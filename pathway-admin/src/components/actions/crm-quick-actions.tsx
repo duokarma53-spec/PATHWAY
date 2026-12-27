@@ -26,6 +26,7 @@ import { combineIstDateTimeToIso, toIstDateKey } from "@/lib/date-time"
 import { toast } from "sonner"
 import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error"
 import { invalidateCachePrefix } from "@/lib/cache/crm-cache"
+import { triggerRemotePush } from "@/lib/notifications/push-service"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 
@@ -212,6 +213,12 @@ export function CRMQuickActions({
         if (error) throw error
         invalidateCachePrefix("leads:")
         invalidateCachePrefix("today:")
+        void triggerRemotePush({
+          title: `New Inquiry: ${fullName}`,
+          body: `Added for ${formData.destination || "Counselling"}${formData.course?.trim() ? ` (${formData.course.trim()})` : ""}.`,
+          url: "/leads",
+          tag: `lead-${Date.now()}`,
+        })
         toast.success("Enquiry saved")
       } else if (activeModal === "application") {
         const appRef = `APP-${Date.now().toString().slice(-6)}`
@@ -251,6 +258,12 @@ export function CRMQuickActions({
         if (error) throw error
         invalidateCachePrefix("tasks:")
         invalidateCachePrefix("today:")
+        void triggerRemotePush({
+          title: "New Task Added",
+          body: formData.taskTitle.trim(),
+          url: "/tasks",
+          tag: `task-${Date.now()}`,
+        })
         toast.success("Follow-up scheduled")
       }
 

@@ -16,6 +16,7 @@ import {
 } from "lucide-react"
 import type { CRMTask } from "@/lib/crm-types"
 import { createClient } from "@/lib/supabase/client"
+import { triggerRemotePush } from "@/lib/notifications/push-service"
 import {
   getCachedAuthUser,
   getCachedQuery,
@@ -569,6 +570,12 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
         setTasks((prev) => [mapDbTask(data), ...prev])
         invalidateCachePrefix("tasks:")
         invalidateCachePrefix("today:")
+        void triggerRemotePush({
+          title: "New Task Added",
+          body: String(payload.title || "Follow-up scheduled"),
+          url: "/tasks",
+          tag: `task-${data.id || Date.now()}`,
+        })
         pwToast.success("Task scheduled")
       }
       setTaskDirty(false)

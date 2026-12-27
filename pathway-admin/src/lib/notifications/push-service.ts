@@ -64,7 +64,9 @@ async function resolvePublicVapidKey(): Promise<string> {
   }
 }
 
-async function saveSubscriptionToServer(sub: PushSubscription): Promise<number | null> {
+async function saveSubscriptionToServer(
+  sub: PushSubscription
+): Promise<{ total: number | null; persistent: boolean | null }> {
   const json = sub.toJSON();
   const res = await fetch("/api/notifications/subscribe", {
     method: "POST",
@@ -76,9 +78,12 @@ async function saveSubscriptionToServer(sub: PushSubscription): Promise<number |
       deviceLabel: getDeviceLabel(),
     }),
   });
-  if (!res.ok) return null;
-  const data = (await res.json()) as { total?: number };
-  return typeof data.total === "number" ? data.total : null;
+  if (!res.ok) return { total: null, persistent: null };
+  const data = (await res.json()) as { total?: number; persistent?: boolean };
+  return {
+    total: typeof data.total === "number" ? data.total : null,
+    persistent: typeof data.persistent === "boolean" ? data.persistent : null,
+  };
 }
 
 /**
@@ -88,34 +93,57 @@ async function saveSubscriptionToServer(sub: PushSubscription): Promise<number |
 export async function syncExistingPushSubscription(): Promise<{
   subscribed: boolean;
   total: number | null;
+  persistent: boolean | null;
 }> {
   if (typeof window === "undefined" || !("Notification" in window)) {
-    return { subscribed: false, total: null };
+    return { subscribed: false, total: null, persistent: null };
   }
   if (Notification.permission !== "granted" || !("serviceWorker" in navigator)) {
-    return { subscribed: false, total: null };
+    return { subscribed: false, total: null, persistent: null };
   }
 
   try {
     const registration = await navigator.serviceWorker.ready;
     if (!("pushManager" in registration)) {
-      return { subscribed: false, total: null };
+      return { subscribed: false, total: null, persistent: null };
     }
 
     let subscription = await registration.pushManager.getSubscription();
     if (!subscription) {
       const vapidKey = await resolvePublicVapidKey();
-      if (!vapidKey) return { subscribed: false, total: null };
+      if (!vapidKey) return { subscribed: false, total: null, persistent: null };
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(vapidKey),
       });
     }
 
-    const total = await saveSubscriptionToServer(subscription);
-    return { subscribed: true, total };
+    const saved = await saveSubscriptionToServer(subscription);
+    return { subscribed: true, total: saved.total, persistent: saved.persistent };
   } catch {
-    return { subscribed: false, total: null };
+    return { subscribed: false, total: null, persistent: null };
+  }
+}
+
+/**
+ * Send a real Web Push notification to all subscribed laptops & phones
+ * (delivers outside the app / on lock screen even when CRM is closed).
+ */
+export async function triggerRemotePush(input: {
+  title: string;
+  body: string;
+  url?: string;
+  tag?: string;
+}): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    await fetch("/api/notifications/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  } catch {
+    // Non-blocking best-effort alert dispatch
   }
 }
 

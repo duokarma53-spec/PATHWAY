@@ -58,6 +58,7 @@ export function NotificationDropdown({
   const [readIds, setReadIds] = React.useState<Set<string>>(new Set())
   const [pushStatus, setPushStatus] = React.useState<PushPermissionState>("default")
   const [deviceCount, setDeviceCount] = React.useState<number | null>(null)
+  const [pushPersistent, setPushPersistent] = React.useState<boolean | null>(null)
   const [pushBusy, setPushBusy] = React.useState(false)
   const [iosNeedsInstall, setIosNeedsInstall] = React.useState(false)
   const [, setTick] = React.useState(0)
@@ -73,6 +74,7 @@ export function NotificationDropdown({
     if (isOpen && status === "granted") {
       void syncExistingPushSubscription().then((r) => {
         if (typeof r.total === "number") setDeviceCount(r.total)
+        if (typeof r.persistent === "boolean") setPushPersistent(r.persistent)
       })
     }
   }, [isOpen])
@@ -85,8 +87,9 @@ export function NotificationDropdown({
       if (granted) {
         const res = await fetch("/api/notifications/subscribe").catch(() => null)
         if (res && res.ok) {
-          const data = (await res.json()) as { total?: number }
+          const data = (await res.json()) as { total?: number; persistent?: boolean }
           if (typeof data.total === "number") setDeviceCount(data.total)
+          if (typeof data.persistent === "boolean") setPushPersistent(data.persistent)
         }
       }
     } finally {
@@ -379,6 +382,12 @@ export function NotificationDropdown({
                 {iosNeedsInstall && (
                   <p className="text-[11px] leading-snug text-[#6B665F]">
                     On iPhone, tap Share → Add to Home Screen, then open Pathway and tap Turn On.
+                  </p>
+                )}
+
+                {pushStatus === "granted" && pushPersistent === false && (
+                  <p className="text-[11px] leading-snug text-[#9E2955]">
+                    Phone sync table is not set up yet. Run supabase-push-subscriptions-migration.sql in Supabase once to deliver alerts across devices.
                   </p>
                 )}
               </div>

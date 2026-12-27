@@ -35,6 +35,7 @@ import {
   LEAD_STATUS_UI_TO_DB,
   mapDbLeadToLead,
 } from "@/lib/leads/lead-mapper"
+import { triggerRemotePush } from "@/lib/notifications/push-service"
 import { useLocalVault } from "@/lib/local-vault/vault-context"
 import {
   ListPagination,
@@ -245,6 +246,12 @@ export function LeadsClientView({
   const [destFilter, setDestFilter] = React.useState("ALL")
   const [sourceFilter, setSourceFilter] = React.useState("ALL")
   const [selectedLeads, setSelectedLeads] = React.useState<string[]>([])
+  const [bulkBusy, setBulkBusy] = React.useState<
+    "contacted" | "counselling" | "convert" | "delete" | null
+  >(null)
+  const bulkBusyRef = React.useRef(false)
+  const fetchSeqRef = React.useRef(0)
+  const realtimeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const [sort, setSort] = React.useState<SortState<LeadSortKey>>({
     key: "createdDate",
     direction: "desc",
@@ -307,6 +314,7 @@ export function LeadsClientView({
           }
         }
 
+        const reqSeq = ++fetchSeqRef.current
         if (leads.length === 0) setLoading(true)
         const supabase = createClient()
         const from = (page - 1) * PAGE_SIZE
@@ -340,6 +348,7 @@ export function LeadsClientView({
           supabase.from("leads").select("destination").not("destination", "is", null).limit(100),
         ])
 
+        if (reqSeq !== fetchSeqRef.current) return
         if (listRes.error) {
           setLoadError(listRes.error.message)
           return
@@ -402,13 +411,20 @@ export function LeadsClientView({
     const channel = supabase
       .channel("leads_client_sync")
       .on("postgres_changes", { event: "*", schema: "public", table: "leads" }, () => {
+        if (bulkBusyRef.current) return
         invalidateCachePrefix("leads:")
         invalidateCachePrefix("today:")
-        fetchLiveLeads(true)
+        if (realtimeTimerRef.current) clearTimeout(realtimeTimerRef.current)
+        realtimeTimerRef.current = setTimeout(() => {
+          if (!bulkBusyRef.current) {
+            fetchLiveLeads(true)
+          }
+        }, 400)
       })
       .subscribe()
 
     return () => {
+      if (realtimeTimerRef.current) clearTimeout(realtimeTimerRef.current)
       supabase.removeChannel(channel)
     }
   }, [fetchLiveLeads])
@@ -604,6 +620,12 @@ export function LeadsClientView({
         ])
         invalidateCachePrefix("leads:")
         invalidateCachePrefix("today:")
+        void triggerRemotePush({
+          title: `New Inquiry: ${created.name}`,
+          body: `Added for ${created.preferredDestination} (${created.course}).`,
+          url: "/leads",
+          tag: `lead-${created.id}`,
+        })
         pwToast.success("Enquiry saved")
         fetchLiveLeads(true)
       }
@@ -745,15 +767,25 @@ export function LeadsClientView({
   }
 
   const handleBulkStatus = async (newStatus: Lead["status"]) => {
-    if (selectedLeads.length === 0) return
+    if (selectedLeads.length === 0 || bulkBusyRef.current) return
     const targetIds = [...selectedLeads]
     const previous = leads
     const supabase = createClient()
+    const busyKey =
+      newStatus === "Converted to Student"
+        ? "convert"
+        : newStatus === "Contacted"
+          ? "contacted"
+          : "counselling"
+
+    bulkBusyRef.current = true
+    setBulkBusy(busyKey)
 
     try {
       if (newStatus === "Converted to Student") {
         const selectedRecords = previous.filter((l) => targetIds.includes(l.id))
         const convertedIds: string[] = []
+        const folderTasks: { name: string; studentId: string }[] = []
         let newlyCreated = 0
         let alreadyLinked = 0
         const failures: { name: string; reason: string }[] = []
@@ -761,8 +793,8 @@ export function LeadsClientView({
         for (const leadItem of selectedRecords) {
           try {
             const res = await convertLeadToStudentRecord(supabase, leadItem)
-            await ensureStudentFolderInVault(leadItem.name, res.studentId)
             convertedIds.push(leadItem.id)
+            folderTasks.push({ name: leadItem.name, studentId: res.studentId })
             if (res.alreadyExisted) alreadyLinked += 1
             else newlyCreated += 1
           } catch (itemErr: unknown) {
@@ -785,7 +817,11 @@ export function LeadsClientView({
         invalidateCachePrefix("leads:")
         invalidateCachePrefix("students:")
         invalidateCachePrefix("today:")
-        fetchLiveLeads(true)
+
+        // Create local vault folders after DB state settles (non-blocking)
+        void Promise.allSettled(
+          folderTasks.map((t) => ensureStudentFolderInVault(t.name, t.studentId))
+        )
 
         if (failures.length > 0) {
           const summary = [
@@ -807,6 +843,7 @@ export function LeadsClientView({
               : `${newlyCreated} new student profile(s) created.`
           pwToast.success("Leads converted to Students", detail)
         }
+        await fetchLiveLeads(true)
         return
       } else {
         const { error } = await supabase
@@ -828,13 +865,16 @@ export function LeadsClientView({
       invalidateCachePrefix("students:")
       invalidateCachePrefix("today:")
       pwToast.success(`Updated ${targetIds.length} lead(s) to ${newStatus}`)
-      fetchLiveLeads(true)
+      await fetchLiveLeads(true)
     } catch (err: unknown) {
       setLeads(previous)
       pwToast.error(
         "Failed to update selected leads",
         err instanceof Error ? err.message : undefined
       )
+    } finally {
+      bulkBusyRef.current = false
+      setBulkBusy(null)
     }
   }
 
@@ -860,11 +900,14 @@ export function LeadsClientView({
   }
 
   const handleBulkDelete = async () => {
+    if (selectedLeads.length === 0 || bulkBusyRef.current) return
     if (!window.confirm(`Are you sure you want to delete ${selectedLeads.length} selected leads?`)) {
       return
     }
     const toDelete = [...selectedLeads]
     const snapshots = leads.filter((l) => toDelete.includes(l.id))
+    bulkBusyRef.current = true
+    setBulkBusy("delete")
     setLeads((prev) => prev.filter((l) => !toDelete.includes(l.id)))
     setSelectedLeads([])
 
@@ -875,11 +918,14 @@ export function LeadsClientView({
       invalidateCachePrefix("leads:")
       invalidateCachePrefix("today:")
       pwToast.success(`Deleted ${toDelete.length} leads`)
-      fetchLiveLeads(true)
+      await fetchLiveLeads(true)
     } catch (err: unknown) {
       setLeads((prev) => [...snapshots, ...prev])
       setSelectedLeads(toDelete)
       pwToast.error("Failed to delete leads", err instanceof Error ? err.message : undefined)
+    } finally {
+      bulkBusyRef.current = false
+      setBulkBusy(null)
     }
   }
 
@@ -1086,29 +1132,38 @@ export function LeadsClientView({
                 type="button"
                 size="sm"
                 variant="secondary"
+                disabled={Boolean(bulkBusy)}
                 onClick={() => handleBulkStatus("Contacted")}
               >
-                Mark Contacted
+                {bulkBusy === "contacted" ? "Updating..." : "Mark Contacted"}
               </PwButton>
               <PwButton
                 type="button"
                 size="sm"
                 variant="secondary"
+                disabled={Boolean(bulkBusy)}
                 onClick={() => handleBulkStatus("Counselling Scheduled")}
               >
-                Schedule Counselling
+                {bulkBusy === "counselling" ? "Updating..." : "Schedule Counselling"}
               </PwButton>
               <PwButton
                 type="button"
                 size="sm"
                 variant="primary"
+                disabled={Boolean(bulkBusy)}
                 onClick={() => handleBulkStatus("Converted to Student")}
               >
-                Convert to Student
+                {bulkBusy === "convert" ? "Converting..." : "Convert to Student"}
               </PwButton>
-              <PwButton type="button" size="sm" variant="danger" onClick={handleBulkDelete}>
+              <PwButton
+                type="button"
+                size="sm"
+                variant="danger"
+                disabled={Boolean(bulkBusy)}
+                onClick={handleBulkDelete}
+              >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Delete</span>
+                <span>{bulkBusy === "delete" ? "Deleting..." : "Delete"}</span>
               </PwButton>
             </div>
           </div>

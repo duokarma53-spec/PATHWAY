@@ -16,6 +16,7 @@ import {
 } from "lucide-react"
 import type { PaymentRecord } from "@/lib/crm-types"
 import { createClient } from "@/lib/supabase/client"
+import { triggerRemotePush } from "@/lib/notifications/push-service"
 import {
   getCachedAuthUser,
   getCachedQuery,
@@ -463,6 +464,12 @@ export function PaymentsClientView() {
       }
       const created = mapDbPayment(data)
       setPayments((prev) => [created, ...prev])
+      void triggerRemotePush({
+        title: "Payment Recorded",
+        body: `Invoice ${invoiceRef} — ₹${Math.round(paid || amt).toLocaleString("en-IN")}.`,
+        url: "/payments",
+        tag: `pay-${data.id || Date.now()}`,
+      })
       setPayDirty(false)
       setFormOpen(false)
       pwToast.success(`Invoice ${invoiceRef} saved`)

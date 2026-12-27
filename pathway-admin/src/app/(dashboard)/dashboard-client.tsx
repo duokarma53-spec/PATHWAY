@@ -17,6 +17,7 @@ import { useAdminProfile } from "@/lib/profile/use-admin-profile"
 import { useRightSidebar, type SidebarDateEventSummary } from "@/contexts/right-sidebar-context"
 import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error"
 import { LEAD_STATUS_DB_TO_UI, LEAD_STATUS_UI_TO_DB } from "@/lib/leads/lead-mapper"
+import { triggerRemotePush } from "@/lib/notifications/push-service"
 import {
   getCachedAuthUser,
   getCachedQuery,
@@ -1057,6 +1058,12 @@ export function DashboardClientView() {
       if (err) throw new Error(err.message)
       invalidateCachePrefix("today:")
       invalidateCachePrefix("leads:")
+      void triggerRemotePush({
+        title: `New Inquiry: ${leadForm.full_name.trim()}`,
+        body: `Added for ${leadForm.destination.trim() || "Counselling"}${leadForm.course.trim() ? ` (${leadForm.course.trim()})` : ""}.`,
+        url: "/leads",
+        tag: `lead-${Date.now()}`,
+      })
       pwToast.success("New enquiry created.")
       setLeadModalOpen(false)
       setLeadForm({

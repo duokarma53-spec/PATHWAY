@@ -4,6 +4,7 @@ import * as React from "react"
 import { AlertTriangle, ChevronDown, Search, UserPlus } from "lucide-react"
 import { toast } from "sonner"
 import { createClient } from "@/lib/supabase/client"
+import { triggerRemotePush } from "@/lib/notifications/push-service"
 import { Button } from "@/components/ui/button"
 import { Input, Textarea } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -337,6 +338,12 @@ export function AppointmentFormModal({
         return
       }
 
+      void triggerRemotePush({
+        title: "New Session Scheduled",
+        body: `${selectedPersonObj.name} on ${formatIstDate(dateVal)} at ${formatIstTime(timeVal)}.`,
+        url: "/appointments",
+        tag: `appt-${data.id || Date.now()}`,
+      })
       toast.success(
         `Appointment booked for ${selectedPersonObj.name} on ${formatIstDate(dateVal)} at ${formatIstTime(timeVal)}`
       )
