@@ -30,7 +30,7 @@ const STARTER_TOPICS = [
 const WHATSAPP_NUMBERS = new Set(["919409161562"]);
 
 const LINK_TOKEN_RE =
-  /(https?:\/\/[^\s<>()]+|(?<!\w)wa\.me\/[0-9]+[^\s<>()]*|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}|\/#enquiry\b|\+?\d[\d\s()-]{8,16}\d)/gi;
+  /(https?:\/\/[^\s<>()]+|(?<!\w)wa\.me\/[0-9]+[^\s<>()]*|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}|\/(?:#enquiry|study-abroad|why-pathway|updates)\b|\+?\d[\d\s()-]{8,16}\d)/gi;
 
 function trimTrailingPunct(raw: string): { core: string; trailing: string } {
   const m = raw.match(/^(.*?)([.,;:!?)\]]*)$/);
@@ -70,17 +70,33 @@ function renderInlineLinksAndBold(
       let isHash = false;
       let ariaLabel: string | undefined;
 
+      let displayLabel = core;
       if (lower.startsWith("http://") || lower.startsWith("https://")) {
         href = core;
         isExternal = true;
+        if (lower.includes("instagram.com/pathwayeduconsultancy")) {
+          displayLabel = "@pathwayeduconsultancy (Instagram)";
+          ariaLabel = "Open Pathway Instagram profile";
+        } else if (lower.includes("facebook.com/p/pathway-education-consultancy")) {
+          displayLabel = "Pathway on Facebook";
+          ariaLabel = "Open Pathway Facebook page";
+        } else if (lower.includes("maps.google.com")) {
+          displayLabel = "Open on Google Maps";
+          ariaLabel = "Open Pathway office on Google Maps";
+        }
       } else if (lower.startsWith("wa.me/")) {
         href = `https://${core}`;
         isExternal = true;
         ariaLabel = "Open WhatsApp chat";
-      } else if (lower === "/#enquiry") {
-        href = "/#enquiry";
-        isHash = true;
-        ariaLabel = "Go to enquiry form";
+      } else if (
+        lower === "/#enquiry" ||
+        lower === "/study-abroad" ||
+        lower === "/why-pathway" ||
+        lower === "/updates"
+      ) {
+        href = core;
+        isHash = lower === "/#enquiry";
+        ariaLabel = `Go to ${core}`;
       } else if (/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(core)) {
         href = `mailto:${core}`;
         ariaLabel = `Email ${core}`;
@@ -125,7 +141,7 @@ function renderInlineLinksAndBold(
             onClick={isHash ? onNavigateHash : undefined}
             className="pw-helper-link"
           >
-            {core}
+            {displayLabel}
           </a>
         );
         if (trailing) nodes.push(trailing);
