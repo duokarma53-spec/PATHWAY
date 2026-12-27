@@ -17,10 +17,10 @@ export interface GenerateAiOptions {
   priority?: ("groq" | "gemini" | "openrouter")[];
 }
 
-const DEFAULT_GROQ_MODEL = process.env.GROQ_MODEL || "llama-3.1-8b-instant";
-const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.0-flash";
+const DEFAULT_GROQ_MODEL = process.env.GROQ_MODEL || "qwen/qwen3.8-27b";
+const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-flash-lite-latest";
 const DEFAULT_OPENROUTER_MODEL =
-  process.env.OPENROUTER_MODEL || "meta-llama/llama-3.3-70b-instruct:free";
+  process.env.OPENROUTER_MODEL || "nvidia/nemotron-3.5-lightning:free";
 
 async function callGroq(
   messages: AiChatMessage[],
@@ -118,7 +118,7 @@ async function callOpenRouter(
   // Enforce free-tier model suffix so accidental billing never happens
   const model = DEFAULT_OPENROUTER_MODEL.endsWith(":free")
     ? DEFAULT_OPENROUTER_MODEL
-    : "meta-llama/llama-3.3-70b-instruct:free";
+    : "nvidia/nemotron-3.5-lightning:free";
 
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",

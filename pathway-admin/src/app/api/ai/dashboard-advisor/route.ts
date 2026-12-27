@@ -165,18 +165,20 @@ export async function POST(req: NextRequest) {
 
   const taskInstruction =
     mode === "summary"
-      ? "Give a crisp 4–5 bullet executive summary of what matters today."
+      ? "Give a crisp 4–5 bullet executive summary of what matters today using the Live CRM Snapshot below."
       : mode === "detailed"
-        ? "Provide a structured, detailed operational analysis covering leads, conversions, applications, documents, destinations, and payments."
+        ? "Provide a structured, detailed operational analysis covering leads, conversions, applications, documents, destinations, and payments using the Live CRM Snapshot below."
         : mode === "suggestions"
-          ? "Give 4–5 concrete, prioritized next-7-day and next-30-day suggestions and cautious forecasts grounded strictly in the provided metrics."
-          : `Answer the owner's question concisely and practically using ONLY the metrics below.\nQuestion: ${question}`;
+          ? "Give 4–5 concrete, prioritized next-7-day and next-30-day suggestions and cautious forecasts grounded in the Live CRM Snapshot below."
+          : `Answer the owner's question directly, helpfully, and thoroughly.\nQuestion: ${question}`;
 
-  const systemPrompt = `You are DuoKarma AI, the operational advisor inside Pathway Education Consultancy's CRM dashboard.
+  const systemPrompt = `You are DuoKarma AI, the smart assistant inside Pathway Education Consultancy's CRM dashboard.
 Rules:
-- Use ONLY the exact numbers provided below. NEVER invent counts, percentages, names, or fake predictions.
-- Keep formatting clean, plain, and readable (short bullet points or numbered list, no emojis, no markdown code blocks).
-- Never claim guaranteed revenue or visa approvals; frame forecasts cautiously as estimates based on current pipeline numbers.`;
+- The owner can ask you ANYTHING — live CRM numbers, operational advice, study-abroad rules, university/course/visa guidance, SOP/LOR tips, marketing ideas, sales follow-ups, email/WhatsApp drafts, or general business questions.
+- When answering about Pathway's own leads, students, applications, tasks, documents, or payments, use ONLY the exact counts from the Live CRM Snapshot below. NEVER invent CRM counts, revenue, student names, or fake predictions.
+- For general questions unrelated to specific CRM counts, answer freely and practically using your own knowledge.
+- Keep formatting clean, plain, and readable (short paragraphs or bullet points, no emojis, no markdown code blocks).
+- Never claim guaranteed revenue or visa approvals; frame forecasts cautiously as estimates.`;
 
   const aiResult = await generateAiText({
     messages: [
@@ -190,9 +192,9 @@ Rules:
         )}`,
       },
     ],
-    temperature: 0.3,
-    maxTokens: 480,
-    priority: ["gemini", "groq", "openrouter"],
+    temperature: mode === "ask" ? 0.5 : 0.3,
+    maxTokens: mode === "ask" ? 700 : 520,
+    priority: ["groq", "gemini", "openrouter"],
   });
 
   if (aiResult) {

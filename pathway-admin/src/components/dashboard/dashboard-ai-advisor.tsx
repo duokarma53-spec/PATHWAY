@@ -173,7 +173,7 @@ export function DashboardAiAdvisor() {
                 maxLength={400}
                 disabled={loading}
                 onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Ask about leads, pending payments, or priorities..."
+                placeholder="Ask anything — CRM stats, strategy, study abroad, or counselling..."
                 aria-label="Ask DuoKarma AI"
                 className="flex-1 min-w-0 bg-transparent text-[13px] text-[#33312E] placeholder:text-[#8F8270] focus:outline-none"
               />
@@ -188,7 +188,7 @@ export function DashboardAiAdvisor() {
             </form>
 
             <p className="text-[11px] text-[#77736C]">
-              Analyzes summary counts only — never shares student passports or local documents.
+              Ask anything freely — CRM stats use live summary counts only, never student passports or local documents.
             </p>
           </div>
         )}
