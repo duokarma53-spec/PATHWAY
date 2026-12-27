@@ -148,7 +148,7 @@ export function AuditLogsClientView() {
             Audit Logs
           </h1>
           <p className="text-[14px] text-[var(--pw-ink-secondary)] mt-0.5">
-            Append-only operational activity trail synced from Supabase.
+            Append-only activity history kept for accountability.
           </p>
         </div>
 

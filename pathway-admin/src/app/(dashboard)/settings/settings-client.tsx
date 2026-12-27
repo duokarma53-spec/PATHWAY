@@ -427,6 +427,7 @@ function AdminSecurityAndPrivacyPanel() {
   const [secEvents, setSecEvents] = React.useState<
     { id: string; event_type: string; severity: string; route: string; created_at: string }[]
   >([])
+  const [clearingSecEvents, setClearingSecEvents] = React.useState(false)
 
   const loadGovernance = React.useCallback(async () => {
     const supabase = createClient()
@@ -560,6 +561,28 @@ function AdminSecurityAndPrivacyPanel() {
     }
     setPrivacyReqs((prev) => prev.map((r) => (r.id === id ? { ...r, status: "completed" } : r)))
     pwToast.success("Privacy request marked completed")
+  }
+
+  const clearSecurityEvents = async () => {
+    if (secEvents.length === 0 || clearingSecEvents) return
+    const confirmed = window.confirm(
+      `Clear all ${secEvents.length} recent security event log(s)? This cannot be undone.`
+    )
+    if (!confirmed) return
+    setClearingSecEvents(true)
+    try {
+      const supabase = createClient()
+      const ids = secEvents.map((ev) => ev.id)
+      const { error } = await supabase.from("security_events").delete().in("id", ids)
+      if (error) {
+        pwToast.error("Could not clear security logs", error.message)
+        return
+      }
+      setSecEvents([])
+      pwToast.success("Security logs cleared")
+    } finally {
+      setClearingSecEvents(false)
+    }
   }
 
   const mfaEnabled = mfaFactors.some((f) => f.status === "verified")
@@ -710,9 +733,22 @@ function AdminSecurityAndPrivacyPanel() {
           </div>
 
           <div className="pt-4 border-t border-[var(--pw-border)]">
-            <h3 className="text-[14px] font-semibold text-[var(--pw-ink)] mb-2.5">
-              Recent Security Events ({secEvents.length})
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <h3 className="text-[14px] font-semibold text-[var(--pw-ink)]">
+                Recent Security Events ({secEvents.length})
+              </h3>
+              {secEvents.length > 0 && (
+                <PwButton
+                  type="button"
+                  size="sm"
+                  variant="danger"
+                  loading={clearingSecEvents}
+                  onClick={clearSecurityEvents}
+                >
+                  Clear Logs
+                </PwButton>
+              )}
+            </div>
             {secEvents.length === 0 ? (
               <p className="text-[13px] text-[var(--pw-ink-muted)]">No security events logged yet.</p>
             ) : (
