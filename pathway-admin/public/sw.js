@@ -1,13 +1,16 @@
 // Pathway Admin CRM Service Worker
 // Bump SW_VERSION whenever caching or push behavior changes so clients drop stale workers
-const SW_VERSION = 'v2026-12-28-push-v2';
+const SW_VERSION = 'v2026-12-28-pwa-icons-v3';
 
 const CACHE_NAME = `pathway-admin-${SW_VERSION}`;
 
 // DO NOT cache HTML, RSC payloads, auth routes, or APIs.
 const STATIC_ASSETS = [
-  '/icon.svg',
-  '/icon-maskable.svg',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-192.png',
+  '/icons/icon-maskable-512.png',
+  '/icons/apple-touch-icon.png',
   '/images/logo.png',
   '/manifest.webmanifest'
 ];

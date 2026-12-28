@@ -20,16 +20,8 @@ export function PwaRegister() {
     const notifDismissed = localStorage.getItem(NOTIF_DISMISSED_KEY) === "1";
 
     if ("serviceWorker" in navigator) {
-      if ("caches" in window) {
-        caches.keys().then((keys) => {
-          keys.forEach((key) => {
-            if (!key.includes("v2026-12-23-pass-through-auth-fix")) caches.delete(key);
-          });
-        });
-      }
-
       navigator.serviceWorker
-        .register("/sw.js", { updateViaCache: "none" })
+        .register("/sw.js", { scope: "/", updateViaCache: "none" })
         .then((reg) => {
           reg.update();
           reg.addEventListener("updatefound", () => {

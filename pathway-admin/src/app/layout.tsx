@@ -33,23 +33,24 @@ export const metadata: Metadata = {
     capable: true,
     statusBarStyle: "default",
     title: "Pathway CRM",
-    startupImage: "/images/logo.png",
+    startupImage: "/icons/icon-512.png",
   },
   formatDetection: {
     telephone: false,
   },
   icons: {
     icon: [
-      { url: "/images/logo.png", type: "image/png", sizes: "512x512" },
+      { url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icons/icon-512.png", type: "image/png", sizes: "512x512" },
     ],
     apple: [
-      { url: "/images/logo.png", type: "image/png", sizes: "512x512" },
+      { url: "/icons/apple-touch-icon.png", type: "image/png", sizes: "180x180" },
     ],
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F6F7F8",
+  themeColor: "#FAF8F5",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,

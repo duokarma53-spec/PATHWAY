@@ -55,7 +55,7 @@ function FlipMatrixDigit({ digit }: { digit: string }) {
   return (
     <div
       key={digit}
-      className="pw-clock-tile relative shrink-0 rounded-[7px] sm:rounded-[8px] border border-white/15 bg-gradient-to-b from-black/48 via-black/34 to-black/52 px-[3.5px] py-[4px] sm:px-[5px] sm:py-[5px] shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_3px_10px_rgba(0,0,0,0.28)]"
+      className="pw-clock-tile relative shrink-0 rounded-[7px] sm:rounded-[8px] border border-white/15 bg-gradient-to-b from-black/50 via-black/35 to-black/55 px-[3.5px] py-[4px] sm:px-[5px] sm:py-[5px] shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_3px_10px_rgba(0,0,0,0.28)]"
     >
       <span
         aria-hidden="true"
@@ -136,7 +136,7 @@ export function LiquidFlipClock() {
       role="timer"
       aria-live="off"
       aria-label={snap ? `Live India Time: ${snap.fullAria}` : "Live India Time"}
-      className="shrink-0 inline-flex items-center gap-2 sm:gap-3 rounded-[16px] sm:rounded-[18px] px-2.5 sm:px-3 py-1.5 sm:py-2 border border-white/45 bg-gradient-to-br from-[#342E28]/90 via-[#25201B]/92 to-[#1D1915]/95 backdrop-blur-xl shadow-[0_12px_28px_-10px_rgba(32,25,18,0.45),inset_0_1px_0_rgba(255,250,240,0.28)] select-none max-w-full"
+      className="shrink-0 inline-flex items-center gap-2 sm:gap-3 rounded-[16px] sm:rounded-[18px] px-2.5 sm:px-3 py-1.5 sm:py-2 border border-white/45 bg-gradient-to-br from-[#342E28]/90 via-[#25201B]/95 to-[#1D1915]/95 backdrop-blur-xl shadow-[0_12px_28px_-10px_rgba(32,25,18,0.45),inset_0_1px_0_rgba(255,250,240,0.28)] select-none max-w-full"
     >
       {/* Dot-matrix Flip Digits HH:MM */}
       <div className="flex items-center gap-[3px] sm:gap-1 shrink-0">
@@ -165,9 +165,9 @@ export function LiquidFlipClock() {
       </div>
 
       {/* AM/PM + Seconds + Live Date */}
-      <div className="flex flex-col justify-center gap-1 min-w-0 pl-2 sm:pl-2.5 border-l border-white/14">
+      <div className="flex flex-col justify-center gap-1 min-w-0 pl-2 sm:pl-2.5 border-l border-white/15">
         <div className="flex items-center gap-1.5">
-          <span className="inline-flex items-center gap-[2.5px] rounded-[5px] bg-black/35 border border-white/12 px-1.5 py-[2.5px] shrink-0">
+          <span className="inline-flex items-center gap-[2.5px] rounded-[5px] bg-black/35 border border-white/15 px-1.5 py-[2.5px] shrink-0">
             <MatrixGlyph
               pattern={LETTER_PATTERNS[period[0]]}
               dotSize="h-[1.8px] w-[1.8px] sm:h-[2px] sm:w-[2px]"
@@ -188,7 +188,7 @@ export function LiquidFlipClock() {
           </span>
         </div>
 
-        <span className="text-[9px] sm:text-[10px] font-semibold tracking-[0.03em] sm:tracking-[0.04em] text-white/88 tabular-nums whitespace-nowrap">
+        <span className="text-[9.5px] sm:text-[10px] font-semibold tracking-[0.03em] sm:tracking-[0.04em] text-[#FAF6EE]/90 tabular-nums whitespace-nowrap">
           {snap?.dateLabel ?? "—"}
         </span>
       </div>
