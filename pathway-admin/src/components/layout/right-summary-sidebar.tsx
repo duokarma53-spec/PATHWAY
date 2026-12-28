@@ -20,6 +20,7 @@ import {
   useRightSidebar,
   useRightSidebarSummary,
 } from "@/contexts/right-sidebar-context"
+import { LiquidFlipClock } from "./liquid-flip-clock"
 
 function toIstKey(date: Date): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -506,6 +507,9 @@ function SmokedSidebarContent({ onNavigate, onCloseDrawer }: SidebarContentProps
           )}
         </div>
       </div>
+
+      {/* 6. Live India Dot-Matrix Flip Clock */}
+      <LiquidFlipClock />
     </div>
   )
 }
