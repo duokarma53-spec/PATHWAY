@@ -65,6 +65,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" style={{ colorScheme: "light" }} suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){window.__pathwayDeferredPrompt=null;window.__pathwayAppInstalled=false;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__pathwayDeferredPrompt=e;window.dispatchEvent(new Event('pathway:installprompt'));});window.addEventListener('appinstalled',function(){window.__pathwayDeferredPrompt=null;window.__pathwayAppInstalled=true;window.dispatchEvent(new Event('pathway:appinstalled'));});})();`,
+          }}
+        />
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${manrope.variable} ${inter.variable} antialiased bg-[var(--ds-bg)] text-[var(--ds-text)] tabular-nums selection:bg-[var(--ds-accent-subtle)] selection:text-[var(--ds-text)]`}
         suppressHydrationWarning

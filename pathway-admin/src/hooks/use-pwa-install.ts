@@ -9,8 +9,15 @@ export interface BeforeInstallPromptEvent extends Event {
 }
 
 declare global {
+  interface Window {
+    __pathwayDeferredPrompt?: BeforeInstallPromptEvent | null;
+    __pathwayAppInstalled?: boolean;
+  }
   interface WindowEventMap {
     beforeinstallprompt: BeforeInstallPromptEvent;
+  }
+  interface Navigator {
+    getInstalledRelatedApps?: () => Promise<Array<{ id?: string; platform: string; url?: string }>>;
   }
 }
 
@@ -36,6 +43,7 @@ function notifySubscribers() {
 function checkIsStandalone(): boolean {
   if (typeof window === "undefined") return false;
   return (
+    window.__pathwayAppInstalled === true ||
     window.matchMedia("(display-mode: standalone)").matches ||
     window.matchMedia("(display-mode: fullscreen)").matches ||
     window.matchMedia("(display-mode: window-controls-overlay)").matches ||
@@ -43,6 +51,56 @@ function checkIsStandalone(): boolean {
       (window.navigator as { standalone?: boolean }).standalone === true) ||
     document.referrer.includes("android-app://")
   );
+}
+
+function syncFromEarlyCapture() {
+  if (typeof window === "undefined") return;
+  if (window.__pathwayAppInstalled) {
+    snapshot = {
+      deferredPrompt: null,
+      isInstallable: false,
+      isInstalled: true,
+    };
+    return;
+  }
+  if (window.__pathwayDeferredPrompt) {
+    snapshot = {
+      ...snapshot,
+      deferredPrompt: window.__pathwayDeferredPrompt,
+      isInstallable: true,
+      isInstalled: false,
+    };
+  }
+}
+
+async function checkInstalledRelatedApps() {
+  if (typeof window === "undefined" || typeof navigator.getInstalledRelatedApps !== "function") {
+    return;
+  }
+  try {
+    const apps = await navigator.getInstalledRelatedApps();
+    const isInstalledHere = apps.some(
+      (app) =>
+        app.platform === "webapp" &&
+        (!app.url || app.url.startsWith(window.location.origin))
+    );
+    if (isInstalledHere && !snapshot.isInstalled) {
+      snapshot = {
+        deferredPrompt: null,
+        isInstallable: false,
+        isInstalled: true,
+      };
+      notifySubscribers();
+    } else if (!isInstalledHere && !checkIsStandalone() && snapshot.isInstalled) {
+      snapshot = {
+        ...snapshot,
+        isInstalled: false,
+      };
+      notifySubscribers();
+    }
+  } catch {
+    // Ignore unsupported browsers / permission restrictions
+  }
 }
 
 function ensureGlobalListeners() {
@@ -53,11 +111,31 @@ function ensureGlobalListeners() {
     ...snapshot,
     isInstalled: checkIsStandalone(),
   };
+  syncFromEarlyCapture();
+  void checkInstalledRelatedApps();
+
+  const onPromptCaptured = () => {
+    syncFromEarlyCapture();
+    notifySubscribers();
+  };
+
+  window.addEventListener("pathway:installprompt", onPromptCaptured);
+  window.addEventListener("pathway:appinstalled", () => {
+    window.__pathwayDeferredPrompt = null;
+    window.__pathwayAppInstalled = true;
+    snapshot = {
+      deferredPrompt: null,
+      isInstallable: false,
+      isInstalled: true,
+    };
+    notifySubscribers();
+  });
 
   window.addEventListener("beforeinstallprompt", (e: Event) => {
-    // Capture the prompt once so every component (banner & sidebar) can trigger it
+    // Fallback capture if the event fires after React mounts
     e.preventDefault();
     const event = e as BeforeInstallPromptEvent;
+    window.__pathwayDeferredPrompt = event;
     snapshot = {
       ...snapshot,
       deferredPrompt: event,
@@ -68,6 +146,8 @@ function ensureGlobalListeners() {
   });
 
   window.addEventListener("appinstalled", () => {
+    window.__pathwayDeferredPrompt = null;
+    window.__pathwayAppInstalled = true;
     snapshot = {
       deferredPrompt: null,
       isInstallable: false,
@@ -104,6 +184,7 @@ export function usePWAInstall() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     ensureGlobalListeners();
+    syncFromEarlyCapture();
 
     const userAgent = window.navigator.userAgent.toLowerCase();
     const isIosDevice =
@@ -116,7 +197,7 @@ export function usePWAInstall() {
     setIsIOS(isIosDevice);
     setIsAndroid(isAndroidDevice);
     setIsMobile(isMobileDevice);
-    setState({ ...snapshot, isInstalled: checkIsStandalone() });
+    setState({ ...snapshot, isInstalled: snapshot.isInstalled || checkIsStandalone() });
     setIsHydrated(true);
 
     const handleUpdate = () => setState({ ...snapshot });
@@ -128,7 +209,7 @@ export function usePWAInstall() {
   }, []);
 
   const installApp = useCallback(async (): Promise<boolean> => {
-    const prompt = snapshot.deferredPrompt;
+    const prompt = snapshot.deferredPrompt || (typeof window !== "undefined" ? window.__pathwayDeferredPrompt : null);
     if (!prompt) {
       return false;
     }
@@ -136,7 +217,13 @@ export function usePWAInstall() {
       await prompt.prompt();
       const choiceResult = await prompt.userChoice;
       // Chromium consumes a BeforeInstallPromptEvent once used, whether accepted or dismissed
+      if (typeof window !== "undefined") {
+        window.__pathwayDeferredPrompt = null;
+      }
       if (choiceResult.outcome === "accepted") {
+        if (typeof window !== "undefined") {
+          window.__pathwayAppInstalled = true;
+        }
         snapshot = {
           deferredPrompt: null,
           isInstallable: false,
@@ -154,6 +241,9 @@ export function usePWAInstall() {
       return false;
     } catch (err) {
       console.debug("Installation prompt unavailable:", err);
+      if (typeof window !== "undefined") {
+        window.__pathwayDeferredPrompt = null;
+      }
       snapshot = {
         ...snapshot,
         deferredPrompt: null,
