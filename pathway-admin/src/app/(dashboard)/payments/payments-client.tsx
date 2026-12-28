@@ -7,6 +7,8 @@ import {
   CheckCircle2,
   Clock,
   Download,
+  FileText,
+  IndianRupee,
   Pencil,
   Plus,
   Receipt,
@@ -14,6 +16,10 @@ import {
   Trash2,
   Wallet,
 } from "lucide-react"
+import {
+  InvoicePdfModal,
+  type InvoicePreviewData,
+} from "@/components/payments/invoice-pdf-modal"
 import type { PaymentRecord } from "@/lib/crm-types"
 import { createClient } from "@/lib/supabase/client"
 import { triggerRemotePush } from "@/lib/notifications/push-service"
@@ -45,7 +51,7 @@ import {
 } from "@/components/design-system"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function mapDbPayment(row: any): PaymentRecord {
+function mapDbPayment(row: any): InvoicePreviewData {
   const amt = Number(row.total_amount || 0)
   const paid = Number(row.paid_amount || 0)
   const studentName = row.students
@@ -56,6 +62,8 @@ function mapDbPayment(row: any): PaymentRecord {
     invoiceRef: row.invoice_ref || `INV-${String(row.id).slice(0, 6).toUpperCase()}`,
     studentId: row.student_id || "",
     studentName,
+    studentEmail: row.students?.email || "",
+    studentPhone: row.students?.phone || "",
     service: row.service_description || "Consultancy Advisory",
     amount: amt,
     amountPaid: paid,
@@ -122,11 +130,11 @@ type PaymentSortKey =
 const PAGE_SIZE = 25
 
 const PAYMENT_LIST_COLUMNS =
-  "id, invoice_ref, student_id, service_description, total_amount, paid_amount, payment_method, payment_date, status, created_at, students(first_name, last_name)"
+  "id, invoice_ref, student_id, service_description, total_amount, paid_amount, payment_method, payment_date, status, created_at, students(first_name, last_name, email, phone)"
 
 export function PaymentsClientView() {
   const searchParams = useSearchParams()
-  const [payments, setPayments] = React.useState<PaymentRecord[]>([])
+  const [payments, setPayments] = React.useState<InvoicePreviewData[]>([])
   const [students, setStudents] = React.useState<StudentOption[]>([])
   const [loading, setLoading] = React.useState(true)
   const [fetchError, setFetchError] = React.useState<string | null>(null)
@@ -150,6 +158,16 @@ export function PaymentsClientView() {
   // Confirmation Modal for any change to an existing payment record
   const [pendingConfirm, setPendingConfirm] = React.useState<PendingConfirmAction | null>(null)
   const [confirmBusy, setConfirmBusy] = React.useState(false)
+
+  // Official Branded Invoice PDF Modal
+  const [invoicePreview, setInvoicePreview] = React.useState<InvoicePreviewData | null>(null)
+
+  // Quick Update Dues / Record Payment Modal
+  const [duesTarget, setDuesTarget] = React.useState<InvoicePreviewData | null>(null)
+  const [duesAmountInput, setDuesAmountInput] = React.useState("")
+  const [duesMethod, setDuesMethod] = React.useState<PaymentRecord["method"]>("UPI / Card")
+  const [duesDate, setDuesDate] = React.useState(toIstDateKey(new Date()))
+  const [duesError, setDuesError] = React.useState<string | null>(null)
 
   React.useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(search), 300)
@@ -476,6 +494,81 @@ export function PaymentsClientView() {
     } finally {
       setSavingPay(false)
     }
+  }
+
+  const openDuesModal = (p: InvoicePreviewData) => {
+    setDuesTarget(p)
+    setDuesAmountInput(p.remaining > 0 ? String(p.remaining) : "")
+    setDuesMethod(p.method || "UPI / Card")
+    setDuesDate(toIstDateKey(new Date()))
+    setDuesError(null)
+  }
+
+  const handleSubmitDuesUpdate = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!duesTarget) return
+    const received = Number(duesAmountInput)
+    if (!duesAmountInput || Number.isNaN(received) || received <= 0) {
+      setDuesError("Enter a valid payment amount greater than ₹0.")
+      return
+    }
+    if (received > duesTarget.remaining) {
+      setDuesError(
+        `Amount cannot exceed pending balance of ₹${duesTarget.remaining.toLocaleString("en-IN")}.`
+      )
+      return
+    }
+    setDuesError(null)
+
+    const newPaid = duesTarget.amountPaid + received
+    const newRemaining = Math.max(0, duesTarget.amount - newPaid)
+    const newStatusDb = newRemaining === 0 ? "paid" : "partial"
+    const newStatusLabel = newRemaining === 0 ? "Paid" : "Partial"
+    const targetRef = duesTarget
+
+    setPendingConfirm({
+      title: `Confirm Payment for ${targetRef.invoiceRef}`,
+      summary: "This updates the paid amount and remaining due balance.",
+      details: [
+        `Student: ${targetRef.studentName}`,
+        `Received Now: ₹${received.toLocaleString("en-IN")} (${duesMethod})`,
+        `Total Paid: ₹${targetRef.amountPaid.toLocaleString("en-IN")} → ₹${newPaid.toLocaleString("en-IN")}`,
+        `Pending Due: ₹${targetRef.remaining.toLocaleString("en-IN")} → ₹${newRemaining.toLocaleString("en-IN")}`,
+        `Status: ${targetRef.status} → ${newStatusLabel}`,
+      ],
+      confirmLabel: "Confirm Payment",
+      variant: "primary",
+      onConfirm: async () => {
+        const supabase = createClient()
+        const { data, error } = await supabase
+          .from("payments")
+          .update({
+            paid_amount: newPaid,
+            payment_method: duesMethod,
+            payment_date: duesDate || toIstDateKey(new Date()),
+            status: newStatusDb,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", targetRef.id)
+          .select(PAYMENT_LIST_COLUMNS)
+          .single()
+
+        if (error || !data) {
+          pwToast.error("Failed to update dues", error?.message)
+          return
+        }
+        const updated = mapDbPayment(data)
+        setPayments((prev) => prev.map((row) => (row.id === updated.id ? updated : row)))
+        invalidateCachePrefix("payments:")
+        invalidateCachePrefix("today:")
+        setDuesTarget(null)
+        pwToast.success(
+          newRemaining === 0
+            ? `${updated.invoiceRef} marked fully Paid`
+            : `Dues updated — ₹${newRemaining.toLocaleString("en-IN")} remaining`
+        )
+      },
+    })
   }
 
   const requestLinkStudent = (p: PaymentRecord, studentId: string) => {
@@ -843,12 +936,33 @@ export function PaymentsClientView() {
 
                     <td className="py-3.5 px-5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1">
+                        {p.remaining > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => openDuesModal(p)}
+                            className="inline-flex items-center gap-1 rounded-full bg-[#E99445]/16 hover:bg-[#E99445]/28 border border-[#E99445]/35 px-2.5 py-1 text-[11px] font-semibold text-[#9A4E10] cursor-pointer transition-colors"
+                            title="Record payment or clear pending due"
+                          >
+                            <IndianRupee className="h-3 w-3" aria-hidden="true" />
+                            <span>Update Due</span>
+                          </button>
+                        )}
+                        <PwButton
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => setInvoicePreview(p)}
+                          title="Generate Invoice PDF"
+                          aria-label={`Invoice PDF for ${p.invoiceRef}`}
+                        >
+                          <FileText className="h-3.5 w-3.5 text-[#33312E]" />
+                        </PwButton>
                         <PwButton
                           type="button"
                           size="icon"
                           variant="ghost"
                           onClick={() => openEditModal(p)}
-                          title="Edit / Record Payment"
+                          title="Edit Invoice"
                           aria-label={`Edit invoice ${p.invoiceRef}`}
                         >
                           <Pencil className="h-3.5 w-3.5" />
@@ -963,6 +1077,30 @@ export function PaymentsClientView() {
             />
           </div>
 
+          {Number(formState.amount) > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#8F8270]/22 bg-[#F6EFE4]/75 px-3.5 py-2.5 text-[12.5px] tabular-nums">
+              <span className="text-[#585651]">
+                Pending Due:{" "}
+                <strong className="text-[#1C1B17]">
+                  ₹
+                  {Math.max(
+                    0,
+                    Number(formState.amount || 0) - Number(formState.amountPaid || 0)
+                  ).toLocaleString("en-IN")}
+                </strong>
+              </span>
+              {Number(formState.amountPaid || 0) < Number(formState.amount || 0) && (
+                <button
+                  type="button"
+                  onClick={() => updateField("amountPaid", String(formState.amount))}
+                  className="rounded-full bg-[#33312E] hover:bg-[#E99445] px-3 py-1 text-[11px] font-semibold text-white cursor-pointer transition-colors"
+                >
+                  Mark Full Paid
+                </button>
+              )}
+            </div>
+          )}
+
           {formState.id && (
             <PwSelect
               label="Status override (when unpaid)"
@@ -995,6 +1133,122 @@ export function PaymentsClientView() {
           </div>
         </form>
       </PwModal>
+
+      {/* Quick Update Dues / Record Payment Modal */}
+      <PwModal
+        open={Boolean(duesTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDuesTarget(null)
+            setDuesError(null)
+          }
+        }}
+        title={duesTarget ? `Update Dues — ${duesTarget.invoiceRef}` : "Update Dues"}
+        description={
+          duesTarget
+            ? `Record a partial or full payment for ${duesTarget.studentName}.`
+            : undefined
+        }
+        size="sm"
+      >
+        {duesTarget && (
+          <form noValidate onSubmit={handleSubmitDuesUpdate} className="space-y-4">
+            <div className="grid grid-cols-3 gap-2 rounded-[14px] border border-[#8F8270]/22 bg-[#F6EFE4]/75 p-3 text-center tabular-nums">
+              <div>
+                <p className="text-[10.5px] uppercase tracking-wider text-[#77736C]">Total</p>
+                <p className="text-[13.5px] font-bold text-[#1C1B17]">
+                  ₹{duesTarget.amount.toLocaleString("en-IN")}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10.5px] uppercase tracking-wider text-[#77736C]">Paid</p>
+                <p className="text-[13.5px] font-bold text-[#1F6D2E]">
+                  ₹{duesTarget.amountPaid.toLocaleString("en-IN")}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10.5px] uppercase tracking-wider text-[#77736C]">Due</p>
+                <p className="text-[13.5px] font-bold text-[#9A4E10]">
+                  ₹{duesTarget.remaining.toLocaleString("en-IN")}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <PwInput
+                label="Payment received now (₹) *"
+                type="number"
+                placeholder={String(duesTarget.remaining)}
+                value={duesAmountInput}
+                onChange={(e) => {
+                  setDuesAmountInput(e.target.value)
+                  if (duesError) setDuesError(null)
+                }}
+                error={duesError || undefined}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setDuesAmountInput(String(duesTarget.remaining))
+                  setDuesError(null)
+                }}
+                className="rounded-full border border-[#E99445]/40 bg-[#E99445]/14 hover:bg-[#E99445]/24 px-3 py-1 text-[11.5px] font-semibold text-[#9A4E10] cursor-pointer transition-colors"
+              >
+                Pay Full Due (₹{duesTarget.remaining.toLocaleString("en-IN")})
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <PwSelect
+                label="Method"
+                value={duesMethod}
+                onChange={(e) => setDuesMethod(e.target.value as PaymentRecord["method"])}
+              >
+                <option value="UPI / Card">UPI / Card</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="Online Portal">Online Portal</option>
+                <option value="Cheque">Cheque</option>
+              </PwSelect>
+
+              <PwInput
+                label="Payment Date (IST)"
+                type="date"
+                value={duesDate}
+                onChange={(e) => setDuesDate(e.target.value)}
+              />
+            </div>
+
+            <div className="rounded-[12px] bg-[#FAF8F4] border border-[#E6E1D8] px-3 py-2 text-[12px] text-[#585651] tabular-nums">
+              New Balance Due:{" "}
+              <strong className="text-[#1C1B17]">
+                ₹
+                {Math.max(
+                  0,
+                  duesTarget.remaining - (Number(duesAmountInput) > 0 ? Number(duesAmountInput) : 0)
+                ).toLocaleString("en-IN")}
+              </strong>
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t border-[var(--pw-border)]">
+              <PwButton type="button" variant="secondary" onClick={() => setDuesTarget(null)}>
+                Cancel
+              </PwButton>
+              <PwButton type="submit" variant="primary">
+                Review &amp; Record Payment
+              </PwButton>
+            </div>
+          </form>
+        )}
+      </PwModal>
+
+      {/* Official Pathway Branded Invoice PDF Modal */}
+      <InvoicePdfModal
+        invoice={invoicePreview}
+        open={Boolean(invoicePreview)}
+        onOpenChange={(open) => {
+          if (!open) setInvoicePreview(null)
+        }}
+      />
 
       {/* Mandatory Confirmation Dialog Before Changing Any Payment Record */}
       <PwModal
