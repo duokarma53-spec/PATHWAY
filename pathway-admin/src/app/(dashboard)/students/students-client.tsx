@@ -23,6 +23,7 @@ import {
   Calendar,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { CountrySearchCombobox } from "@/components/ui/country-search-combobox"
 import {
   getCachedAuthUser,
   getCachedQuery,
@@ -1349,20 +1350,15 @@ export function StudentsClientView({
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-              <PwSelect
+              <CountrySearchCombobox
+                id="student-target-country"
                 label="Target country"
                 value={editForm.targetCountry}
-                onChange={(e) =>
-                  setEditForm((p) => (p ? { ...p, targetCountry: e.target.value } : p))
+                onChange={(val) =>
+                  setEditForm((p) => (p ? { ...p, targetCountry: val } : p))
                 }
-              >
-                <option value="United Kingdom">United Kingdom</option>
-                <option value="Canada">Canada</option>
-                <option value="United States">United States</option>
-                <option value="Australia">Australia</option>
-                <option value="Germany">Germany</option>
-                <option value="Ireland">Ireland</option>
-              </PwSelect>
+                placeholder="Search any country..."
+              />
               <PwInput
                 label="Course goals"
                 value={editForm.careerGoals}

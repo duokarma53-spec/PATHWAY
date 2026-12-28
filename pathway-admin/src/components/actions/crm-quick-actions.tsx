@@ -27,6 +27,7 @@ import { toast } from "sonner"
 import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error"
 import { invalidateCachePrefix } from "@/lib/cache/crm-cache"
 import { triggerRemotePush } from "@/lib/notifications/push-service"
+import { CountrySearchCombobox } from "@/components/ui/country-search-combobox"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 
@@ -466,20 +467,13 @@ export function CRMQuickActions({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="qa-destination">Target destination</Label>
-                <NativeSelect
-                  id="qa-destination"
-                  value={formData.destination || "United Kingdom"}
-                  onChange={(e) => updateField("destination", e.target.value)}
-                >
-                  <option value="United Kingdom">United Kingdom</option>
-                  <option value="United States">United States</option>
-                  <option value="Canada">Canada</option>
-                  <option value="Australia">Australia</option>
-                  <option value="Germany">Germany</option>
-                </NativeSelect>
-              </div>
+              <CountrySearchCombobox
+                id="qa-destination"
+                label="Target destination"
+                value={formData.destination || "United Kingdom"}
+                onChange={(val) => updateField("destination", val)}
+                placeholder="Search any country..."
+              />
               <div className="space-y-1.5">
                 <Label htmlFor="qa-course">Intended course</Label>
                 <Input

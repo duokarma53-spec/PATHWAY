@@ -107,13 +107,8 @@ export function buildStudentCode(studentId: string): string {
   return clean ? `STU-${clean}` : "STU-0000";
 }
 
-export function buildStudentFolderName(studentId: string, studentName: string): string {
-  const code = buildStudentCode(studentId);
-  const slug = sanitizeFolderName(studentName)
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-  return slug ? `${code}_${slug}` : code;
+export function buildStudentFolderName(_studentId: string, studentName: string): string {
+  return sanitizeFolderName(studentName);
 }
 
 export async function ensureStudentsRootDirectory(
@@ -127,19 +122,25 @@ export async function checkStudentFolderExists(
   studentId: string,
   studentName: string
 ): Promise<string | null> {
+  const cleanName = sanitizeFolderName(studentName);
   const codePrefix = `${buildStudentCode(studentId)}_`;
   try {
     const docsRoot = await resolveDirectoryPath(root, [STUDENT_DOCUMENTS_ROOT_FOLDER], false);
-    if (docsRoot.entries) {
+    // 1. Prefer clean full-name folder (e.g. Students/Hatim Suttar)
+    try {
+      await docsRoot.getDirectoryHandle(cleanName, { create: false });
+      return `${STUDENT_DOCUMENTS_ROOT_FOLDER}/${cleanName}`;
+    } catch {
+      // Check legacy STU-XXXX_Name folder for backwards compatibility
+    }
+    if (studentId && docsRoot.entries) {
       for await (const [name, entry] of docsRoot.entries()) {
         if (entry.kind === "directory" && name.startsWith(codePrefix)) {
           return `${STUDENT_DOCUMENTS_ROOT_FOLDER}/${name}`;
         }
       }
     }
-    const expected = buildStudentFolderName(studentId, studentName);
-    await docsRoot.getDirectoryHandle(expected, { create: false });
-    return `${STUDENT_DOCUMENTS_ROOT_FOLDER}/${expected}`;
+    return null;
   } catch {
     return null;
   }
@@ -151,8 +152,20 @@ export async function ensureStudentFolder(
   studentId?: string
 ): Promise<{ folderName: string; relativeFolderPath: string }> {
   const docsRoot = await ensureStudentsRootDirectory(root);
+  const cleanName = sanitizeFolderName(studentName);
 
-  // If a folder already exists for this permanent student ID, reuse it (prevents duplicates)
+  // 1. Reuse existing clean full-name folder if present
+  try {
+    await docsRoot.getDirectoryHandle(cleanName, { create: false });
+    return {
+      folderName: cleanName,
+      relativeFolderPath: `${STUDENT_DOCUMENTS_ROOT_FOLDER}/${cleanName}`,
+    };
+  } catch {
+    // Continue to check legacy folder or create new clean full-name folder
+  }
+
+  // 2. Reuse legacy STU-XXXX_Name folder if already on disk (no broken links)
   if (studentId) {
     const codePrefix = `${buildStudentCode(studentId)}_`;
     if (docsRoot.entries) {
@@ -167,15 +180,12 @@ export async function ensureStudentFolder(
     }
   }
 
-  const folderName = studentId
-    ? buildStudentFolderName(studentId, studentName)
-    : sanitizeFolderName(studentName).replace(/\s+/g, "-");
-
-  await docsRoot.getDirectoryHandle(folderName, { create: true });
+  // 3. Create new folder using clean student full name
+  await docsRoot.getDirectoryHandle(cleanName, { create: true });
 
   return {
-    folderName,
-    relativeFolderPath: `${STUDENT_DOCUMENTS_ROOT_FOLDER}/${folderName}`,
+    folderName: cleanName,
+    relativeFolderPath: `${STUDENT_DOCUMENTS_ROOT_FOLDER}/${cleanName}`,
   };
 }
 

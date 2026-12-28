@@ -12,6 +12,7 @@ import {
   Inbox,
   CheckCircle2,
   AlertTriangle,
+  Send,
   X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -21,9 +22,12 @@ import { formatDistanceToNow } from "date-fns"
 import {
   disablePushNotifications,
   getPushPermissionState,
+  isCurrentDevicePushSubscribed,
   isIosNonStandalone,
+  playNotificationSound,
   requestPushPermission,
   syncExistingPushSubscription,
+  triggerRemotePush,
   PushPermissionState,
 } from "@/lib/notifications/push-service"
 
@@ -57,9 +61,12 @@ export function NotificationDropdown({
   const [liveNotifs, setLiveNotifs] = React.useState<LiveNotification[]>([])
   const [readIds, setReadIds] = React.useState<Set<string>>(new Set())
   const [pushStatus, setPushStatus] = React.useState<PushPermissionState>("default")
+  const [isSubscribed, setIsSubscribed] = React.useState(false)
   const [deviceCount, setDeviceCount] = React.useState<number | null>(null)
   const [pushPersistent, setPushPersistent] = React.useState<boolean | null>(null)
   const [pushBusy, setPushBusy] = React.useState(false)
+  const [testingAlert, setTestingAlert] = React.useState(false)
+  const [testFeedback, setTestFeedback] = React.useState<{ ok: boolean; text: string } | null>(null)
   const [iosNeedsInstall, setIosNeedsInstall] = React.useState(false)
   const [, setTick] = React.useState(0)
 
@@ -68,29 +75,59 @@ export function NotificationDropdown({
     setIosNeedsInstall(isIosNonStandalone())
   }, [])
 
-  React.useEffect(() => {
+  const refreshPushState = React.useCallback(async () => {
     const status = getPushPermissionState()
     setPushStatus(status)
-    if (isOpen && status === "granted") {
-      void syncExistingPushSubscription().then((r) => {
-        if (typeof r.total === "number") setDeviceCount(r.total)
-        if (typeof r.persistent === "boolean") setPushPersistent(r.persistent)
-      })
+    const active = await isCurrentDevicePushSubscribed()
+    setIsSubscribed(active)
+    if (status === "granted" && active) {
+      const r = await syncExistingPushSubscription()
+      setIsSubscribed(r.subscribed)
+      if (typeof r.total === "number") setDeviceCount(r.total)
+      if (typeof r.persistent === "boolean") setPushPersistent(r.persistent)
+    } else if (status === "granted") {
+      const res = await fetch("/api/notifications/subscribe").catch(() => null)
+      if (res && res.ok) {
+        const data = (await res.json()) as { total?: number; persistent?: boolean }
+        if (typeof data.total === "number") setDeviceCount(data.total)
+        if (typeof data.persistent === "boolean") setPushPersistent(data.persistent)
+      }
     }
-  }, [isOpen])
+  }, [])
+
+  React.useEffect(() => {
+    if (isOpen) {
+      setTestFeedback(null)
+      void refreshPushState()
+    }
+  }, [isOpen, refreshPushState])
 
   const handleEnablePush = async () => {
     setPushBusy(true)
+    setTestFeedback(null)
     try {
       const granted = await requestPushPermission()
-      setPushStatus(getPushPermissionState())
+      const status = getPushPermissionState()
+      setPushStatus(status)
       if (granted) {
+        const active = await isCurrentDevicePushSubscribed()
+        setIsSubscribed(active)
         const res = await fetch("/api/notifications/subscribe").catch(() => null)
         if (res && res.ok) {
           const data = (await res.json()) as { total?: number; persistent?: boolean }
           if (typeof data.total === "number") setDeviceCount(data.total)
           if (typeof data.persistent === "boolean") setPushPersistent(data.persistent)
         }
+        setTestFeedback({ ok: true, text: "Alerts turned ON for this device." })
+      } else {
+        setIsSubscribed(false)
+        setTestFeedback({
+          ok: false,
+          text:
+            status === "denied"
+              ? "Blocked by browser. Allow notifications in site settings."
+              : "Permission was not granted.",
+        })
       }
     } finally {
       setPushBusy(false)
@@ -99,11 +136,51 @@ export function NotificationDropdown({
 
   const handleDisablePush = async () => {
     setPushBusy(true)
+    setTestFeedback(null)
     try {
       await disablePushNotifications()
-      setDeviceCount((c) => (typeof c === "number" && c > 0 ? c - 1 : 0))
+      setIsSubscribed(false)
+      const res = await fetch("/api/notifications/subscribe").catch(() => null)
+      if (res && res.ok) {
+        const data = (await res.json()) as { total?: number; persistent?: boolean }
+        if (typeof data.total === "number") setDeviceCount(data.total)
+      } else {
+        setDeviceCount((c) => (typeof c === "number" && c > 0 ? c - 1 : 0))
+      }
+      setTestFeedback({ ok: true, text: "Alerts turned OFF on this device." })
     } finally {
       setPushBusy(false)
+    }
+  }
+
+  const handleSendTestAlert = async () => {
+    setTestingAlert(true)
+    setTestFeedback(null)
+    try {
+      playNotificationSound()
+      const result = await triggerRemotePush({
+        title: "Pathway CRM Test Alert",
+        body: "Push notifications with sound are working on this device.",
+        url: "/leads",
+        tag: `test-${Date.now()}`,
+      })
+      if (!result.ok) {
+        setTestFeedback({ ok: false, text: result.error || "Could not send test alert." })
+      } else if (result.totalSubscribers === 0) {
+        setTestFeedback({
+          ok: false,
+          text: "No devices registered yet. Tap Turn On on your phone first.",
+        })
+      } else {
+        setTestFeedback({
+          ok: result.delivered > 0,
+          text: `Sent to ${result.delivered} of ${result.totalSubscribers} device(s)${
+            result.failed > 0 ? ` (${result.failed} failed)` : ""
+          }.`,
+        })
+      }
+    } finally {
+      setTestingAlert(false)
     }
   }
 
@@ -186,7 +263,9 @@ export function NotificationDropdown({
         read: false,
         link: detail.url || "/leads",
       }
-      setLiveNotifs((prev) => [newNotif, ...prev.filter((n) => n.id !== newNotif.id)].slice(0, 20))
+      setLiveNotifs((prev) =>
+        [newNotif, ...prev.filter((n) => n.id !== newNotif.id)].slice(0, 20)
+      )
     }
 
     const onNewLead = (e: Event) => {
@@ -201,7 +280,9 @@ export function NotificationDropdown({
         read: false,
         link: "/leads",
       }
-      setLiveNotifs((prev) => [newNotif, ...prev.filter((n) => n.id !== newNotif.id)].slice(0, 20))
+      setLiveNotifs((prev) =>
+        [newNotif, ...prev.filter((n) => n.id !== newNotif.id)].slice(0, 20)
+      )
     }
 
     window.addEventListener("pathway_new_notification", onRealtimeNotif)
@@ -246,21 +327,30 @@ export function NotificationDropdown({
   const getIcon = (type: LiveNotification["type"]) => {
     switch (type) {
       case "inquiry":
-        return <Inbox className="h-4 w-4 text-[var(--ds-warning)]" />
+        return <Inbox className="h-4 w-4 text-[#B45D14]" />
       case "lead":
-        return <UserPlus className="h-4 w-4 text-primary" />
+        return <UserPlus className="h-4 w-4 text-[#33312E]" />
       case "followup":
-        return <Clock className="h-4 w-4 text-destructive" />
+        return <Clock className="h-4 w-4 text-[#B83249]" />
       case "document":
-        return <FileText className="h-4 w-4 text-[var(--ds-accent)]" />
+        return <FileText className="h-4 w-4 text-[#2876C5]" />
       case "deadline":
-        return <CheckCircle2 className="h-4 w-4 text-[var(--ds-success)]" />
+        return <CheckCircle2 className="h-4 w-4 text-[#3B8E3A]" />
       case "payment":
-        return <AlertTriangle className="h-4 w-4 text-[var(--ds-accent)]" />
+        return <AlertTriangle className="h-4 w-4 text-[#B45D14]" />
       default:
-        return <Bell className="h-4 w-4 text-muted-foreground" />
+        return <Bell className="h-4 w-4 text-[#77736C]" />
     }
   }
+
+  const statusTone =
+    pushStatus === "denied"
+      ? "blocked"
+      : pushStatus === "unsupported"
+        ? "unsupported"
+        : isSubscribed
+          ? "on"
+          : "off"
 
   return (
     <>
@@ -296,18 +386,18 @@ export function NotificationDropdown({
 
             <div
               ref={dropdownRef}
-              className="glass-overlay fixed top-16 right-3 sm:right-6 w-[calc(100vw-1.5rem)] sm:w-[400px] max-w-[400px] rounded-[24px] text-[#33312E] z-[9999] overflow-hidden"
+              className="glass-overlay fixed top-16 right-3 sm:right-6 w-[calc(100vw-1.5rem)] sm:w-[410px] max-w-[410px] rounded-[24px] text-[#33312E] z-[9999] overflow-hidden"
               role="dialog"
               aria-label="Notifications panel"
             >
               {/* Header */}
-              <div className="flex items-center justify-between px-5 py-4 border-b border-[#8F8270]/20 bg-white/25">
+              <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#8F8270]/20 bg-white/30">
                 <div className="flex items-center gap-2">
-                  <span className="text-[14px] font-semibold text-[#33312E]">
+                  <span className="text-[14.5px] font-semibold text-[#33312E]">
                     Notifications
                   </span>
                   {unreadCount > 0 && (
-                    <span className="text-[11.5px] font-semibold px-2 py-0.5 rounded-full bg-[#E99445]/18 text-[#B45D14] border border-[#E99445]/35 tabular-nums">
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#E99445]/18 text-[#9A4E10] border border-[#E99445]/35 tabular-nums">
                       {unreadCount} new
                     </span>
                   )}
@@ -315,6 +405,7 @@ export function NotificationDropdown({
                 <div className="flex items-center gap-2">
                   {unreadCount > 0 && (
                     <button
+                      type="button"
                       onClick={markAllRead}
                       className="text-[12px] text-[#B45D14] hover:text-[#E99445] font-semibold flex items-center gap-1 cursor-pointer"
                     >
@@ -322,8 +413,9 @@ export function NotificationDropdown({
                     </button>
                   )}
                   <button
+                    type="button"
                     onClick={() => setIsOpen(false)}
-                    className="h-7 w-7 rounded-full bg-white/55 border border-[#8F8270]/25 text-[#77736C] hover:text-[#33312E] flex items-center justify-center ml-1 cursor-pointer"
+                    className="h-7 w-7 rounded-full bg-white/60 border border-[#8F8270]/25 text-[#77736C] hover:text-[#33312E] flex items-center justify-center cursor-pointer"
                     aria-label="Close notifications"
                   >
                     <X className="h-4 w-4" />
@@ -331,72 +423,113 @@ export function NotificationDropdown({
                 </div>
               </div>
 
-              {/* Laptop & Phone Push Alert Control Bar */}
-              <div className="px-4 py-2.5 bg-white/20 border-b border-[#8F8270]/15 space-y-1.5">
+              {/* Clear ON / OFF Device Alert Control Card */}
+              <div className="px-4 py-3 bg-[#F6EFE4]/70 border-b border-[#8F8270]/18 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <span
                       className={cn(
-                        "h-2 w-2 rounded-full shrink-0",
-                        pushStatus === "granted"
-                          ? "bg-[#59AD58]"
-                          : pushStatus === "denied"
-                            ? "bg-[#9E2955]"
-                            : "bg-[#E99445]"
+                        "h-2.5 w-2.5 rounded-full shrink-0",
+                        statusTone === "on"
+                          ? "bg-[#3B8E3A] ring-4 ring-[#59AD58]/20"
+                          : statusTone === "blocked"
+                            ? "bg-[#B83249] ring-4 ring-[#B83249]/15"
+                            : "bg-[#8F8270]/70"
                       )}
                     />
-                    <span className="text-[12px] font-medium text-[#33312E] truncate">
-                      {pushStatus === "granted"
-                        ? deviceCount && deviceCount > 0
-                          ? `Device Alerts Active (${deviceCount} ${deviceCount === 1 ? "device" : "devices"})`
-                          : "Device Alerts Active"
-                        : pushStatus === "denied"
-                          ? "Blocked in Browser Settings"
-                          : pushStatus === "unsupported"
-                            ? "Alerts Not Supported Here"
-                            : "Turn On Laptop & Phone Alerts"}
-                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[12.5px] font-semibold text-[#33312E] leading-tight">
+                        {statusTone === "on"
+                          ? "Alerts ON (This Device)"
+                          : statusTone === "off"
+                            ? "Alerts OFF (This Device)"
+                            : statusTone === "blocked"
+                              ? "Alerts Blocked in Browser"
+                              : "Alerts Not Supported"}
+                      </p>
+                      <p className="text-[11px] text-[#6B665F] leading-tight mt-0.5">
+                        {deviceCount !== null && deviceCount > 0
+                          ? `${deviceCount} total ${deviceCount === 1 ? "device" : "devices"} subscribed`
+                          : "Tap Turn On on each laptop or phone"}
+                      </p>
+                    </div>
                   </div>
 
-                  {pushStatus === "granted" ? (
-                    <button
-                      type="button"
-                      disabled={pushBusy}
-                      onClick={() => void handleDisablePush()}
-                      className="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/60 border border-[#8F8270]/25 text-[#585651] hover:text-[#33312E] cursor-pointer disabled:opacity-50"
-                    >
-                      <BellOff className="h-3 w-3" /> Off
-                    </button>
-                  ) : pushStatus === "default" ? (
-                    <button
-                      type="button"
-                      disabled={pushBusy}
-                      onClick={() => void handleEnablePush()}
-                      className="shrink-0 text-[11.5px] font-semibold px-3 py-1 rounded-full bg-[#E99445] text-white cursor-pointer disabled:opacity-50"
-                    >
-                      {pushBusy ? "Enabling..." : "Turn On"}
-                    </button>
-                  ) : null}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {statusTone === "on" && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={testingAlert || pushBusy}
+                          onClick={() => void handleSendTestAlert()}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#33312E] hover:bg-[#4A4640] text-white cursor-pointer disabled:opacity-50"
+                        >
+                          <Send className="h-3 w-3" />
+                          {testingAlert ? "Sending..." : "Test Alert"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={pushBusy}
+                          onClick={() => void handleDisablePush()}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/80 border border-[#8F8270]/30 text-[#585651] hover:text-[#33312E] cursor-pointer disabled:opacity-50"
+                        >
+                          <BellOff className="h-3 w-3" />
+                          Turn Off
+                        </button>
+                      </>
+                    )}
+
+                    {statusTone === "off" && (
+                      <button
+                        type="button"
+                        disabled={pushBusy}
+                        onClick={() => void handleEnablePush()}
+                        className="inline-flex items-center gap-1 text-[11.5px] font-semibold px-3 py-1 rounded-full bg-[#E99445] hover:bg-[#DF8633] text-white cursor-pointer disabled:opacity-50"
+                      >
+                        <Bell className="h-3 w-3" />
+                        {pushBusy ? "Turning On..." : "Turn On"}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
-                {iosNeedsInstall && (
-                  <p className="text-[11px] leading-snug text-[#6B665F]">
-                    On iPhone, tap Share → Add to Home Screen, then open Pathway and tap Turn On.
+                {testFeedback && (
+                  <p
+                    className={cn(
+                      "text-[11px] font-medium rounded-[10px] px-2.5 py-1.5",
+                      testFeedback.ok
+                        ? "bg-[#59AD58]/14 text-[#256D24]"
+                        : "bg-[#B83249]/12 text-[#8F2035]"
+                    )}
+                  >
+                    {testFeedback.text}
                   </p>
                 )}
 
-                {pushStatus === "granted" && pushPersistent === false && (
-                  <p className="text-[11px] leading-snug text-[#9E2955]">
-                    Phone sync table is not set up yet. Run supabase-push-subscriptions-migration.sql in Supabase once to deliver alerts across devices.
+                {iosNeedsInstall && (
+                  <p className="text-[11px] leading-snug text-[#6B665F]">
+                    On iPhone: tap Share → Add to Home Screen, open Pathway from your Home Screen, then tap Turn On.
+                  </p>
+                )}
+
+                {statusTone === "blocked" && (
+                  <p className="text-[11px] leading-snug text-[#8F2035]">
+                    Open browser site settings (lock icon near URL) and set Notifications to Allow.
+                  </p>
+                )}
+
+                {statusTone === "on" && pushPersistent === false && (
+                  <p className="text-[11px] leading-snug text-[#8F2035]">
+                    Phone sync table is not ready yet. Run supabase-push-subscriptions-migration.sql in Supabase SQL Editor.
                   </p>
                 )}
               </div>
 
-              {/* Notifications List */}
-              <div className="max-h-[380px] overflow-y-auto custom-scrollbar divide-y divide-[#8F8270]/15">
+              {/* Notifications List (fixed horizontal flex layout — no overlapping block override) */}
+              <div className="max-h-[360px] overflow-y-auto custom-scrollbar divide-y divide-[#8F8270]/15">
                 {allNotifications.length === 0 ? (
                   <div className="py-10 px-4 text-center flex flex-col items-center justify-center space-y-2">
-                    <div className="h-10 w-10 rounded-full bg-white/50 border border-white/60 flex items-center justify-center text-[#77736C]">
+                    <div className="h-10 w-10 rounded-full bg-white/60 border border-white/70 flex items-center justify-center text-[#77736C]">
                       <Inbox className="h-5 w-5" />
                     </div>
                     <p className="text-xs font-semibold text-[#33312E]">
@@ -416,38 +549,44 @@ export function NotificationDropdown({
                         setIsOpen(false)
                       }}
                       className={cn(
-                        "flex items-start gap-3 p-3.5 transition-all text-left block relative group",
+                        "flex items-start gap-3 px-4 py-3.5 transition-colors text-left relative group",
                         !notif.read
-                          ? "bg-[#E99445]/10 hover:bg-[#E99445]/15"
-                          : "hover:bg-white/40"
+                          ? "bg-[#E99445]/10 hover:bg-[#E99445]/16"
+                          : "hover:bg-white/50"
                       )}
                     >
                       {!notif.read && (
-                        <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-[#E99445]" />
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 top-0 bottom-0 w-1 bg-[#E99445]"
+                        />
                       )}
-                      <div className="p-2 rounded-[12px] bg-white/60 border border-white/70 shrink-0 mt-0.5 group-hover:border-[#E99445] transition-colors">
+                      <div className="h-9 w-9 rounded-[12px] bg-white/75 border border-[#8F8270]/20 flex items-center justify-center shrink-0 mt-0.5 group-hover:border-[#E99445] transition-colors">
                         {getIcon(notif.type)}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-1">
+                        <div className="flex items-center justify-between gap-2">
                           <p
                             className={cn(
-                              "text-xs font-semibold truncate",
-                              !notif.read ? "text-[#33312E]" : "text-[#585651]"
+                              "text-[12.5px] font-semibold truncate",
+                              !notif.read ? "text-[#262420]" : "text-[#585651]"
                             )}
                           >
                             {notif.title}
                           </p>
-                          <span className="text-[11px] text-[#77736C] shrink-0 whitespace-nowrap">
+                          <span className="text-[10.5px] text-[#77736C] shrink-0 whitespace-nowrap">
                             {relativeTime(notif.createdAt)}
                           </span>
                         </div>
-                        <p className="text-[12px] text-[#77736C] mt-0.5 leading-relaxed line-clamp-2">
+                        <p className="text-[12px] text-[#6B665F] mt-0.5 leading-snug line-clamp-2 break-words">
                           {notif.message}
                         </p>
                       </div>
                       {!notif.read && (
-                        <div className="h-2 w-2 rounded-full bg-[#E99445] shrink-0 self-center" />
+                        <span
+                          aria-hidden="true"
+                          className="h-2 w-2 rounded-full bg-[#E99445] shrink-0 self-center"
+                        />
                       )}
                     </Link>
                   ))

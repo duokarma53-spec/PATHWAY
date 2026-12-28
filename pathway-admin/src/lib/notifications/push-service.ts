@@ -86,16 +86,45 @@ async function saveSubscriptionToServer(
   };
 }
 
+const PUSH_OPT_OUT_KEY = "pathway_push_opted_out";
+
+export function isPushOptedOut(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return localStorage.getItem(PUSH_OPT_OUT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export async function isCurrentDevicePushSubscribed(): Promise<boolean> {
+  if (typeof window === "undefined" || !("Notification" in window)) return false;
+  if (Notification.permission !== "granted" || isPushOptedOut()) return false;
+  if (!("serviceWorker" in navigator)) return false;
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const sub = await registration.pushManager?.getSubscription();
+    return Boolean(sub);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Ensures an already-granted device is actively subscribed and stored in DB.
  * Safe to call silently on mount after login or deploy.
  */
-export async function syncExistingPushSubscription(): Promise<{
+export async function syncExistingPushSubscription(options?: {
+  force?: boolean;
+}): Promise<{
   subscribed: boolean;
   total: number | null;
   persistent: boolean | null;
 }> {
   if (typeof window === "undefined" || !("Notification" in window)) {
+    return { subscribed: false, total: null, persistent: null };
+  }
+  if (!options?.force && isPushOptedOut()) {
     return { subscribed: false, total: null, persistent: null };
   }
   if (Notification.permission !== "granted" || !("serviceWorker" in navigator)) {
@@ -139,6 +168,15 @@ export async function syncExistingPushSubscription(): Promise<{
   }
 }
 
+export interface RemotePushResult {
+  ok: boolean;
+  delivered: number;
+  failed: number;
+  totalSubscribers: number;
+  persistent?: boolean;
+  error?: string;
+}
+
 /**
  * Send a real Web Push notification to all subscribed laptops & phones
  * (delivers outside the app / on lock screen even when CRM is closed).
@@ -148,16 +186,47 @@ export async function triggerRemotePush(input: {
   body: string;
   url?: string;
   tag?: string;
-}): Promise<void> {
-  if (typeof window === "undefined") return;
+}): Promise<RemotePushResult> {
+  if (typeof window === "undefined") {
+    return { ok: false, delivered: 0, failed: 0, totalSubscribers: 0 };
+  }
   try {
-    await fetch("/api/notifications/send", {
+    const res = await fetch("/api/notifications/send", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
     });
+    const data = (await res.json().catch(() => ({}))) as {
+      delivered?: number;
+      failed?: number;
+      totalSubscribers?: number;
+      persistent?: boolean;
+      error?: string;
+    };
+    if (!res.ok) {
+      return {
+        ok: false,
+        delivered: 0,
+        failed: 0,
+        totalSubscribers: 0,
+        error: data.error || "Could not send alert.",
+      };
+    }
+    return {
+      ok: true,
+      delivered: data.delivered ?? 0,
+      failed: data.failed ?? 0,
+      totalSubscribers: data.totalSubscribers ?? 0,
+      persistent: data.persistent,
+    };
   } catch {
-    // Non-blocking best-effort alert dispatch
+    return {
+      ok: false,
+      delivered: 0,
+      failed: 0,
+      totalSubscribers: 0,
+      error: "Network error sending alert.",
+    };
   }
 }
 
@@ -170,16 +239,19 @@ export async function requestPushPermission(): Promise<boolean> {
   }
 
   try {
+    try {
+      localStorage.removeItem(PUSH_OPT_OUT_KEY);
+    } catch {}
     const permission = await Notification.requestPermission();
     if (permission !== "granted") {
       return false;
     }
 
     if ("serviceWorker" in navigator) {
-      await syncExistingPushSubscription();
+      await syncExistingPushSubscription({ force: true });
       await showLocalNativeNotification({
-        title: "Pathway Alerts Activated",
-        body: "This device will now receive real-time alerts with sound for new enquiries and CRM updates.",
+        title: "Pathway Alerts Turned ON",
+        body: "This device will now receive real-time alerts with sound.",
         url: "/leads",
         tag: "pathway-welcome",
       });
@@ -197,9 +269,11 @@ export async function requestPushPermission(): Promise<boolean> {
  * Unsubscribe this device from receiving background push alerts.
  */
 export async function disablePushNotifications(): Promise<boolean> {
-  if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
-    return false;
-  }
+  if (typeof window === "undefined") return false;
+  try {
+    localStorage.setItem(PUSH_OPT_OUT_KEY, "1");
+  } catch {}
+  if (!("serviceWorker" in navigator)) return true;
   try {
     const registration = await navigator.serviceWorker.ready;
     const subscription = await registration.pushManager?.getSubscription();

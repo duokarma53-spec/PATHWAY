@@ -5,6 +5,7 @@ import { AlertTriangle, ChevronDown, Search, UserPlus } from "lucide-react"
 import { toast } from "sonner"
 import { createClient } from "@/lib/supabase/client"
 import { triggerRemotePush } from "@/lib/notifications/push-service"
+import { CountrySearchCombobox } from "@/components/ui/country-search-combobox"
 import { Button } from "@/components/ui/button"
 import { Input, Textarea } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -497,20 +498,13 @@ export function AppointmentFormModal({
                   />
                 </div>
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="quick-lead-dest">Destination</Label>
-                <NativeSelect
-                  id="quick-lead-dest"
-                  value={newLeadDest}
-                  onChange={(e) => setNewLeadDest(e.target.value)}
-                >
-                  <option value="United Kingdom">United Kingdom</option>
-                  <option value="United States">United States</option>
-                  <option value="Canada">Canada</option>
-                  <option value="Australia">Australia</option>
-                  <option value="Germany">Germany</option>
-                </NativeSelect>
-              </div>
+              <CountrySearchCombobox
+                id="quick-lead-dest"
+                label="Destination"
+                value={newLeadDest}
+                onChange={setNewLeadDest}
+                placeholder="Search any country..."
+              />
               {newLeadError && (
                 <p role="alert" className="text-[12px] text-[var(--ds-danger)]">
                   {newLeadError}

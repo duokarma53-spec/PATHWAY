@@ -41,6 +41,7 @@ import {
   type DuplicateReason,
 } from "@/lib/leads/duplicate-utils"
 import { triggerRemotePush } from "@/lib/notifications/push-service"
+import { CountrySearchCombobox } from "@/components/ui/country-search-combobox"
 import { formatIstDate, toIstDateKey } from "@/lib/date-time"
 import { useLocalVault } from "@/lib/local-vault/vault-context"
 import {
@@ -1869,19 +1870,13 @@ export function LeadsClientView({
                 if (formErrors.email) setFormErrors((er) => ({ ...er, email: "" }))
               }}
             />
-            <PwSelect
+            <CountrySearchCombobox
+              id="lead-destination-search"
               label="Preferred destination"
               value={leadForm.destination}
-              onChange={(e) => setLeadForm((p) => ({ ...p, destination: e.target.value }))}
-            >
-              <option value="United Kingdom">United Kingdom</option>
-              <option value="Canada">Canada</option>
-              <option value="United States">United States</option>
-              <option value="Australia">Australia</option>
-              <option value="Germany">Germany</option>
-              <option value="Ireland">Ireland</option>
-              <option value="New Zealand">New Zealand</option>
-            </PwSelect>
+              onChange={(val) => setLeadForm((p) => ({ ...p, destination: val }))}
+              placeholder="Search any country..."
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">

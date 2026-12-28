@@ -29,6 +29,7 @@ import {
   syncLeadFollowupTask,
 } from "@/lib/leads/lead-mapper"
 import { invalidateCachePrefix } from "@/lib/cache/crm-cache"
+import { CountrySearchCombobox } from "@/components/ui/country-search-combobox"
 import { useLocalVault } from "@/lib/local-vault/vault-context"
 import {
   PwButton,
@@ -998,18 +999,13 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
                 if (editErrors.email) setEditErrors((er) => ({ ...er, email: "" }))
               }}
             />
-            <PwSelect
+            <CountrySearchCombobox
+              id="lead-detail-destination"
               label="Destination"
               value={editForm.destination}
-              onChange={(e) => setEditForm((p) => ({ ...p, destination: e.target.value }))}
-            >
-              <option value="United Kingdom">United Kingdom</option>
-              <option value="Canada">Canada</option>
-              <option value="United States">United States</option>
-              <option value="Australia">Australia</option>
-              <option value="Germany">Germany</option>
-              <option value="Ireland">Ireland</option>
-            </PwSelect>
+              onChange={(val) => setEditForm((p) => ({ ...p, destination: val }))}
+              placeholder="Search any country..."
+            />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <PwInput

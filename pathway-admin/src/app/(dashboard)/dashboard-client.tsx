@@ -19,6 +19,7 @@ import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error"
 import { LEAD_STATUS_DB_TO_UI, LEAD_STATUS_UI_TO_DB } from "@/lib/leads/lead-mapper"
 import { detectDuplicateLeads } from "@/lib/leads/duplicate-utils"
 import { triggerRemotePush } from "@/lib/notifications/push-service"
+import { CountrySearchCombobox } from "@/components/ui/country-search-combobox"
 import {
   getCachedAuthUser,
   getCachedQuery,
@@ -1735,17 +1736,13 @@ export function DashboardClientView() {
               value={leadForm.email}
               onChange={(e) => setLeadForm((p) => ({ ...p, email: e.target.value }))}
             />
-            <PwSelect
+            <CountrySearchCombobox
+              id="today-lead-destination"
               label="Preferred destination"
               value={leadForm.destination}
-              onChange={(e) => setLeadForm((p) => ({ ...p, destination: e.target.value }))}
-            >
-              {LEAD_DESTINATIONS.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </PwSelect>
+              onChange={(val) => setLeadForm((p) => ({ ...p, destination: val }))}
+              placeholder="Search any country..."
+            />
           </div>
 
           <PwInput
