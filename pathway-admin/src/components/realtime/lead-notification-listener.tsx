@@ -85,6 +85,12 @@ export function LeadNotificationListener() {
   useEffect(() => {
     const cleanupAudio = initNotificationAudioUnlock();
     void syncExistingPushSubscription();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void syncExistingPushSubscription();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     const supabase = createClient();
 
     // Seed existing row IDs on mount so historical rows never trigger alerts
@@ -239,6 +245,7 @@ export function LeadNotificationListener() {
 
     return () => {
       cleanupAudio();
+      document.removeEventListener("visibilitychange", onVisibility);
       supabase.removeChannel(channel);
       if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
         navigator.serviceWorker.removeEventListener("message", onSwMessage);

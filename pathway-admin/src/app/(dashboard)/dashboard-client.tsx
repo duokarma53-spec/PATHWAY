@@ -17,6 +17,7 @@ import { useAdminProfile } from "@/lib/profile/use-admin-profile"
 import { useRightSidebar, type SidebarDateEventSummary } from "@/contexts/right-sidebar-context"
 import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error"
 import { LEAD_STATUS_DB_TO_UI, LEAD_STATUS_UI_TO_DB } from "@/lib/leads/lead-mapper"
+import { detectDuplicateLeads } from "@/lib/leads/duplicate-utils"
 import { triggerRemotePush } from "@/lib/notifications/push-service"
 import {
   getCachedAuthUser,
@@ -101,6 +102,8 @@ interface LeadRow {
   destination: string | null
   course: string | null
   phone: string | null
+  email?: string | null
+  next_followup_at?: string | null
   status: string
   assigned_counsellor: string | null
   created_at: string
@@ -487,7 +490,7 @@ export function DashboardClientView() {
           supabase
             .from("leads")
             .select(
-              "id, full_name, destination, course, phone, status, assigned_counsellor, created_at, profiles(full_name)"
+              "id, full_name, destination, course, phone, email, next_followup_at, status, assigned_counsellor, created_at, profiles(full_name)"
             )
             .order("created_at", { ascending: false })
             .limit(250),
@@ -825,33 +828,88 @@ export function DashboardClientView() {
     ].slice(0, 2)
 
     const calendarByDate: Record<string, SidebarDateEventSummary> = {}
-    const bump = (key: string, color: "green" | "orange" | "pink") => {
+    const bump = (
+      key: string,
+      color: "green" | "orange" | "pink",
+      event?: { label: string; href: string; tone: "green" | "orange" | "pink" }
+    ) => {
       if (!key) return
       if (!calendarByDate[key]) {
-        calendarByDate[key] = { greenCount: 0, orangeCount: 0, pinkCount: 0, summaryText: "" }
+        calendarByDate[key] = {
+          greenCount: 0,
+          orangeCount: 0,
+          pinkCount: 0,
+          summaryText: "",
+          events: [],
+        }
       }
       if (color === "green") calendarByDate[key].greenCount += 1
       if (color === "orange") calendarByDate[key].orangeCount += 1
       if (color === "pink") calendarByDate[key].pinkCount += 1
+      if (event) calendarByDate[key].events!.push(event)
     }
 
+    const taskLeadDateSet = new Set<string>()
     for (const t of filteredTasks) {
       const k = toIstDateKey(t.due_date)
-      if (k && k < todayKey) bump(k, "pink")
-      else if (k) bump(k, "orange")
+      const tone = k && k < todayKey ? "pink" : "orange"
+      if (t.lead_id && k) taskLeadDateSet.add(`${t.lead_id}:${k}`)
+      bump(k, tone, {
+        label: t.title || "Follow-up task",
+        href: t.lead_id ? `/leads/${t.lead_id}` : "/tasks",
+        tone,
+      })
+    }
+    for (const l of filteredLeads) {
+      if (!l.next_followup_at) continue
+      const k = toIstDateKey(l.next_followup_at)
+      if (!k || taskLeadDateSet.has(`${l.id}:${k}`)) continue
+      const tone = k < todayKey ? "pink" : "orange"
+      bump(k, tone, {
+        label: `Follow up: ${l.full_name || "Lead"}`,
+        href: `/leads/${l.id}`,
+        tone,
+      })
     }
     for (const a of filteredAppointments) {
       const k = toIstDateKey(a.scheduled_at)
-      if (a.status === "completed") bump(k, "green")
-      else if (a.status === "scheduled") bump(k, "orange")
+      const who = personDisplayName(a.students, a.leads, "Session")
+      if (a.status === "completed") {
+        bump(k, "green", { label: `Session: ${who}`, href: "/appointments", tone: "green" })
+      } else if (a.status === "scheduled") {
+        bump(k, "orange", { label: `Session: ${who}`, href: "/appointments", tone: "orange" })
+      }
     }
     for (const app of filteredApps) {
-      if (app.deadline) bump(toIstDateKey(app.deadline), "orange")
-      if (app.offer_date) bump(toIstDateKey(app.offer_date), "green")
+      if (app.deadline) {
+        bump(toIstDateKey(app.deadline), "orange", {
+          label: `Deadline: ${app.application_ref || "Application"}`,
+          href: `/applications/${app.id}`,
+          tone: "orange",
+        })
+      }
+      if (app.offer_date) {
+        bump(toIstDateKey(app.offer_date), "green", {
+          label: `Offer: ${app.application_ref || "Application"}`,
+          href: `/applications/${app.id}`,
+          tone: "green",
+        })
+      }
     }
     for (const p of filteredPayments) {
-      if (p.status === "overdue") bump(toIstDateKey(p.due_date || p.created_at), "pink")
-      else if (p.status === "paid") bump(toIstDateKey(p.payment_date || p.created_at), "green")
+      if (p.status === "overdue") {
+        bump(toIstDateKey(p.due_date || p.created_at), "pink", {
+          label: `Overdue: ${p.invoice_ref}`,
+          href: "/payments",
+          tone: "pink",
+        })
+      } else if (p.status === "paid") {
+        bump(toIstDateKey(p.payment_date || p.created_at), "green", {
+          label: `Paid: ${p.invoice_ref}`,
+          href: "/payments",
+          tone: "green",
+        })
+      }
     }
     for (const [k, info] of Object.entries(calendarByDate)) {
       const parts: string[] = []
@@ -1090,6 +1148,17 @@ export function DashboardClientView() {
   const orgDisplayName = profile.company || "Pathway Education"
   const formattedToday = React.useMemo(() => formatFullIstDate(new Date()), [])
 
+  const duplicateLeadCount = React.useMemo(() => {
+    return detectDuplicateLeads(
+      leads.map((l) => ({
+        id: l.id,
+        fullName: l.full_name,
+        phone: l.phone,
+        email: l.email,
+      }))
+    ).duplicateLeadIds.size
+  }, [leads])
+
   return (
     <div className="space-y-4">
       {/* 1. Welcome Header */}
@@ -1300,6 +1369,27 @@ export function DashboardClientView() {
           </>
         )}
       </section>
+
+      {!loading && duplicateLeadCount > 0 && (
+        <div className="glass-pill rounded-[16px] px-4 py-3 border border-[#E99445]/40 bg-[#E99445]/12 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold text-[#6B3E0E]">
+              {duplicateLeadCount} possible duplicate{" "}
+              {duplicateLeadCount === 1 ? "enquiry" : "enquiries"} detected
+            </p>
+            <p className="text-[11.5px] text-[#7D5728]">
+              Matching phone number, email address, or full name — review and remove redundant entries.
+            </p>
+          </div>
+          <Link
+            href="/leads?tab=duplicates"
+            className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#33312E] hover:bg-[#E99445] px-3.5 py-1.5 text-[12px] font-semibold text-white transition-colors"
+          >
+            <span>Review Duplicates</span>
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+      )}
 
       {/* 3. Middle 12-Col Grid: Main Analytics AreaChart (7) + Live Activity Feed (5) */}
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">

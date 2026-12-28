@@ -58,8 +58,7 @@ CREATE POLICY "push_subs_owner_update"
   FOR UPDATE
   TO authenticated
   USING (
-    user_id = auth.uid()
-    AND EXISTS (
+    EXISTS (
       SELECT 1
       FROM public.profiles p
       WHERE (p.auth_user_id = auth.uid() OR p.id = auth.uid())

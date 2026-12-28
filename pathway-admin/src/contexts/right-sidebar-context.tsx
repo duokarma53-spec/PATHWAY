@@ -25,11 +25,18 @@ export interface SidebarAlertItem {
   kind: "task" | "payment" | "document"
 }
 
+export interface SidebarDateEventLink {
+  label: string
+  href: string
+  tone: "green" | "orange" | "pink"
+}
+
 export interface SidebarDateEventSummary {
   greenCount: number
   orangeCount: number
   pinkCount: number
   summaryText: string
+  events?: SidebarDateEventLink[]
 }
 
 export interface RightSidebarSummaryData {
@@ -109,13 +116,15 @@ export function useRightSidebarSummary(enabled: boolean) {
     if (!enabled || summaryOverride) return
     let cancelled = false
 
-    async function loadSummary() {
+    async function loadSummary(force = false) {
       const todayKey = toIstDateKeySafe(new Date())
-      const cacheKey = `sidebar:summary:v1:${todayKey}`
-      const cached = getCachedQuery<RightSidebarSummaryData>(cacheKey, 90_000)
-      if (cached) {
-        if (!cancelled) setFetched(cached.data)
-        if (!cached.isStale) return
+      const cacheKey = `sidebar:summary:v2:${todayKey}`
+      if (!force) {
+        const cached = getCachedQuery<RightSidebarSummaryData>(cacheKey, 60_000)
+        if (cached) {
+          if (!cancelled) setFetched(cached.data)
+          if (!cached.isStale) return
+        }
       }
 
       try {
@@ -127,15 +136,15 @@ export function useRightSidebarSummary(enabled: boolean) {
           await Promise.all([
             supabase
               .from("leads")
-              .select("id, status, full_name, created_at")
-              .limit(120),
+              .select("id, status, full_name, next_followup_at, created_at")
+              .limit(200),
             supabase
               .from("tasks")
-              .select("id, title, due_date, status, students(first_name, last_name), leads(full_name)")
+              .select("id, title, due_date, status, lead_id, students(first_name, last_name), leads(full_name)")
               .neq("status", "completed")
               .neq("status", "cancelled")
               .order("due_date", { ascending: true })
-              .limit(40),
+              .limit(60),
             supabase
               .from("applications")
               .select("id, status, deadline, offer_date, application_ref, students(first_name, last_name), universities(name)")
@@ -254,33 +263,96 @@ export function useRightSidebarSummary(enabled: boolean) {
         }
 
         const calendarByDate: Record<string, SidebarDateEventSummary> = {}
-        const bump = (key: string, color: "green" | "orange" | "pink") => {
+        const bump = (
+          key: string,
+          color: "green" | "orange" | "pink",
+          event?: SidebarDateEventLink
+        ) => {
           if (!key) return
           if (!calendarByDate[key]) {
-            calendarByDate[key] = { greenCount: 0, orangeCount: 0, pinkCount: 0, summaryText: "" }
+            calendarByDate[key] = {
+              greenCount: 0,
+              orangeCount: 0,
+              pinkCount: 0,
+              summaryText: "",
+              events: [],
+            }
           }
           if (color === "green") calendarByDate[key].greenCount += 1
           if (color === "orange") calendarByDate[key].orangeCount += 1
           if (color === "pink") calendarByDate[key].pinkCount += 1
+          if (event) {
+            calendarByDate[key].events!.push(event)
+          }
         }
 
+        const taskLeadDateSet = new Set<string>()
         for (const t of tasks) {
           const k = toIstDateKeySafe(t.due_date)
-          if (k && k < todayKey) bump(k, "pink")
-          else if (k) bump(k, "orange")
+          const tone = k && k < todayKey ? "pink" : "orange"
+          if (t.lead_id && k) taskLeadDateSet.add(`${t.lead_id}:${k}`)
+          bump(k, tone, {
+            label: t.title || "Follow-up task",
+            href: t.lead_id ? `/leads/${t.lead_id}` : "/tasks",
+            tone,
+          })
+        }
+        // Include leads with next_followup_at even if no task row exists yet
+        for (const l of leads) {
+          const rawNext = (l as { next_followup_at?: string | null }).next_followup_at
+          if (!rawNext) continue
+          const k = toIstDateKeySafe(rawNext)
+          if (!k || taskLeadDateSet.has(`${l.id}:${k}`)) continue
+          const tone = k < todayKey ? "pink" : "orange"
+          bump(k, tone, {
+            label: `Follow up: ${l.full_name || "Lead"}`,
+            href: `/leads/${l.id}`,
+            tone,
+          })
         }
         for (const a of appts) {
           const k = toIstDateKeySafe(a.scheduled_at)
-          if (a.status === "completed") bump(k, "green")
-          else if (a.status === "scheduled") bump(k, "orange")
+          const st = Array.isArray(a.students) ? a.students[0] : a.students
+          const ld = Array.isArray(a.leads) ? a.leads[0] : a.leads
+          const who = st
+            ? `${st.first_name || ""} ${st.last_name || ""}`.trim()
+            : ld?.full_name || "Session"
+          if (a.status === "completed") {
+            bump(k, "green", { label: `Session: ${who}`, href: "/appointments", tone: "green" })
+          } else if (a.status === "scheduled") {
+            bump(k, "orange", { label: `Session: ${who}`, href: "/appointments", tone: "orange" })
+          }
         }
         for (const app of apps) {
-          if (app.deadline) bump(toIstDateKeySafe(app.deadline), "orange")
-          if (app.offer_date) bump(toIstDateKeySafe(app.offer_date), "green")
+          if (app.deadline) {
+            bump(toIstDateKeySafe(app.deadline), "orange", {
+              label: `Deadline: ${app.application_ref || "Application"}`,
+              href: `/applications/${app.id}`,
+              tone: "orange",
+            })
+          }
+          if (app.offer_date) {
+            bump(toIstDateKeySafe(app.offer_date), "green", {
+              label: `Offer: ${app.application_ref || "Application"}`,
+              href: `/applications/${app.id}`,
+              tone: "green",
+            })
+          }
         }
         for (const p of payments) {
-          if (p.status === "overdue") bump(toIstDateKeySafe(p.due_date || p.created_at), "pink")
-          else if (p.status === "paid") bump(toIstDateKeySafe(p.payment_date || p.created_at), "green")
+          if (p.status === "overdue") {
+            bump(toIstDateKeySafe(p.due_date || p.created_at), "pink", {
+              label: `Overdue: ${p.invoice_ref}`,
+              href: "/payments",
+              tone: "pink",
+            })
+          } else if (p.status === "paid") {
+            bump(toIstDateKeySafe(p.payment_date || p.created_at), "green", {
+              label: `Paid: ${p.invoice_ref}`,
+              href: "/payments",
+              tone: "green",
+            })
+          }
         }
 
         for (const [k, info] of Object.entries(calendarByDate)) {
@@ -308,8 +380,13 @@ export function useRightSidebarSummary(enabled: boolean) {
     }
 
     void loadSummary()
+    const onRefresh = () => {
+      void loadSummary(true)
+    }
+    window.addEventListener("pathway_sidebar_refresh", onRefresh)
     return () => {
       cancelled = true
+      window.removeEventListener("pathway_sidebar_refresh", onRefresh)
     }
   }, [enabled, summaryOverride])
 

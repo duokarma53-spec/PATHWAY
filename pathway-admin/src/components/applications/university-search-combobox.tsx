@@ -190,10 +190,12 @@ export function UniversitySearchCombobox({
           )}
         />
         {(saving || loading) && (
-          <Loader2
-            className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-[var(--pw-ink-muted)]"
+          <span
+            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center"
             aria-hidden="true"
-          />
+          >
+            <Loader2 className="h-4 w-4 animate-spin text-[var(--pw-ink-muted)]" />
+          </span>
         )}
         {!saving && !loading && (valueId || query) && (
           <button

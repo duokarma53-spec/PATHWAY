@@ -203,7 +203,7 @@ export async function POST(req: NextRequest) {
       ipBlocked: !ipAllowed,
     });
     return NextResponse.json(
-      { error: "Too many enquiries sent recently. Please wait 10 minutes before trying again." },
+      { error: "Please wait a few minutes and re-submit the form." },
       {
         status: 429,
         headers: { "Retry-After": String(rlCfg.windowSec) },
@@ -230,7 +230,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "A matching enquiry was already submitted recently. Please wait before submitting again.",
+          "A matching enquiry was just submitted. Please wait a few minutes and re-submit the form.",
       },
       { status: 409 }
     );
@@ -257,15 +257,21 @@ export async function POST(req: NextRequest) {
 
   if (rpcErr) {
     console.error("[/api/enquiry] submit_public_enquiry RPC error:", rpcErr.code, rpcErr.message);
+    if (rpcErr.code === "23505") {
+      return NextResponse.json(
+        { error: "A similar enquiry was already received. Please wait a few minutes and re-submit the form." },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
-      { error: "Unable to record your enquiry right now. Please call or WhatsApp +91 94091 61562." },
+      { error: "Please wait a few minutes and re-submit the form." },
       { status: 500 }
     );
   }
 
   if (rpcResult?.duplicate) {
     return NextResponse.json(
-      { error: "A matching enquiry was already submitted recently." },
+      { error: "A matching enquiry was already received. Please wait a few minutes and re-submit the form." },
       { status: 409 }
     );
   }

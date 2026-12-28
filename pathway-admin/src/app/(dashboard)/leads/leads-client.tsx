@@ -34,8 +34,14 @@ import {
   convertLeadToStudentRecord,
   LEAD_STATUS_UI_TO_DB,
   mapDbLeadToLead,
+  syncLeadFollowupTask,
 } from "@/lib/leads/lead-mapper"
+import {
+  detectDuplicateLeads,
+  type DuplicateReason,
+} from "@/lib/leads/duplicate-utils"
 import { triggerRemotePush } from "@/lib/notifications/push-service"
+import { formatIstDate, toIstDateKey } from "@/lib/date-time"
 import { useLocalVault } from "@/lib/local-vault/vault-context"
 import {
   ListPagination,
@@ -198,15 +204,18 @@ const EMPTY_LEAD_FORM: LeadFormState = {
 export function LeadsClientView({
   initialTab,
 }: {
-  initialTab?: "all" | "enquiries" | "uncontacted"
+  initialTab?: "all" | "enquiries" | "uncontacted" | "duplicates"
 }) {
   const searchParams = useSearchParams()
   const { ensureStudentFolderInVault } = useLocalVault()
   const urlTab = searchParams.get("tab")
+  const urlDuplicates = searchParams.get("duplicates")
   const urlStatus = searchParams.get("status")
-  const resolvedInitialTab: "all" | "enquiries" | "uncontacted" =
+  const resolvedInitialTab: "all" | "enquiries" | "uncontacted" | "duplicates" =
     initialTab ||
-    (urlTab === "enquiries"
+    (urlTab === "duplicates" || urlDuplicates === "1"
+      ? "duplicates"
+      : urlTab === "enquiries"
       ? "enquiries"
       : urlTab === "uncontacted"
       ? "uncontacted"
@@ -215,12 +224,20 @@ export function LeadsClientView({
   const resolvedInitialStatus =
     urlStatus && STATUS_UI_TO_DB_FILTER[urlStatus] ? urlStatus : "ALL"
 
-  const [activeTab, setActiveTab] = React.useState<"all" | "enquiries" | "uncontacted">(
-    resolvedInitialTab
-  )
+  const [activeTab, setActiveTab] = React.useState<
+    "all" | "enquiries" | "uncontacted" | "duplicates"
+  >(resolvedInitialTab)
   const [leads, setLeads] = React.useState<Lead[]>([])
   const [totalCount, setTotalCount] = React.useState(0)
-  const [tabCounts, setTabCounts] = React.useState({ all: 0, enquiries: 0, uncontacted: 0 })
+  const [tabCounts, setTabCounts] = React.useState({
+    all: 0,
+    enquiries: 0,
+    uncontacted: 0,
+    duplicates: 0,
+  })
+  const [dupReasonsMap, setDupReasonsMap] = React.useState<Map<string, DuplicateReason[]>>(
+    () => new Map()
+  )
   const [countries, setCountries] = React.useState<string[]>([
     "United Kingdom",
     "Canada",
@@ -301,7 +318,7 @@ export function LeadsClientView({
           const cached = getCachedQuery<{
             rows: Lead[]
             totalCount: number
-            tabCounts: { all: number; enquiries: number; uncontacted: number }
+            tabCounts: { all: number; enquiries: number; uncontacted: number; duplicates: number }
             countries: string[]
           }>(cacheKey)
           if (cached) {
@@ -321,23 +338,40 @@ export function LeadsClientView({
         const to = from + PAGE_SIZE - 1
         const sortColumn = SORT_COLUMN_MAP[sort.key] || "created_at"
 
-        const listQuery = applyLeadServerFilters(
-          supabase
-            .from("leads")
-            .select(LEAD_LIST_COLUMNS, { count: "exact" })
-            .order(sortColumn, { ascending: sort.direction === "asc" })
-            .range(from, to),
-          {
-            tab: activeTab,
-            search: debouncedSearch,
-            statusFilter,
-            priorityFilter,
-            destFilter,
-            sourceFilter,
-          }
-        )
+        const listQuery =
+          activeTab === "duplicates"
+            ? applyLeadServerFilters(
+                supabase
+                  .from("leads")
+                  .select(LEAD_LIST_COLUMNS)
+                  .order(sortColumn, { ascending: sort.direction === "asc" })
+                  .limit(500),
+                {
+                  tab: "all",
+                  search: debouncedSearch,
+                  statusFilter,
+                  priorityFilter,
+                  destFilter,
+                  sourceFilter,
+                }
+              )
+            : applyLeadServerFilters(
+                supabase
+                  .from("leads")
+                  .select(LEAD_LIST_COLUMNS, { count: "exact" })
+                  .order(sortColumn, { ascending: sort.direction === "asc" })
+                  .range(from, to),
+                {
+                  tab: activeTab,
+                  search: debouncedSearch,
+                  statusFilter,
+                  priorityFilter,
+                  destFilter,
+                  sourceFilter,
+                }
+              )
 
-        const [listRes, allCntRes, webCntRes, newCntRes, destRes] = await Promise.all([
+        const [listRes, allCntRes, webCntRes, newCntRes, destRes, dupScanRes] = await Promise.all([
           listQuery,
           supabase.from("leads").select("id", { count: "exact", head: true }),
           supabase
@@ -346,6 +380,7 @@ export function LeadsClientView({
             .or("lead_source.ilike.%website%,lead_source.ilike.%google%,lead_source.ilike.%fair%,lead_source.ilike.%seo%"),
           supabase.from("leads").select("id", { count: "exact", head: true }).eq("status", "new"),
           supabase.from("leads").select("destination").not("destination", "is", null).limit(100),
+          supabase.from("leads").select("id, full_name, phone, email").limit(500),
         ])
 
         if (reqSeq !== fetchSeqRef.current) return
@@ -354,12 +389,37 @@ export function LeadsClientView({
           return
         }
 
-        const mappedRows = (listRes.data || []).map((row) => mapDbLeadToLead(row, "LD"))
-        const nextTotal = listRes.count ?? mappedRows.length
+        const dupAnalysis = detectDuplicateLeads(
+          (dupScanRes.data || []).map((r) => ({
+            id: r.id,
+            fullName: r.full_name,
+            phone: r.phone,
+            email: r.email,
+          }))
+        )
+        setDupReasonsMap(dupAnalysis.reasonsByLeadId)
+
+        let mappedRows = (listRes.data || []).map((row) => mapDbLeadToLead(row, "LD"))
+        let nextTotal = listRes.count ?? mappedRows.length
+
+        if (activeTab === "duplicates") {
+          const dupRows = mappedRows
+            .filter((row) => dupAnalysis.duplicateLeadIds.has(row.id))
+            .sort((a, b) => {
+              const ka = dupAnalysis.groupKeyByLeadId.get(a.id) || ""
+              const kb = dupAnalysis.groupKeyByLeadId.get(b.id) || ""
+              if (ka !== kb) return ka.localeCompare(kb)
+              return b.createdDate.localeCompare(a.createdDate)
+            })
+          nextTotal = dupRows.length
+          mappedRows = dupRows.slice(from, to + 1)
+        }
+
         const nextTabCounts = {
           all: allCntRes.count ?? nextTotal,
           enquiries: webCntRes.count ?? 0,
           uncontacted: newCntRes.count ?? 0,
+          duplicates: dupAnalysis.duplicateLeadIds.size,
         }
         const uniqueCountries = Array.from(
           new Set(
@@ -438,7 +498,7 @@ export function LeadsClientView({
     setDrawerFollowupDate(
       leadItem.nextFollowUp && /^\d{4}-\d{2}-\d{2}/.test(leadItem.nextFollowUp)
         ? leadItem.nextFollowUp.slice(0, 10)
-        : ""
+        : toIstDateKey(new Date())
     )
     try {
       const supabase = createClient()
@@ -586,10 +646,21 @@ export function LeadsClientView({
 
         if (error || !data) throw new Error(error?.message || "Failed to update lead")
         const updated = mapDbLeadToLead(data, "LD")
+        await syncLeadFollowupTask(supabase, {
+          leadId: updated.id,
+          leadName: updated.name,
+          dueDateIso: payload.next_followup_at,
+          priority: payload.priority,
+        }).catch(() => {})
         setLeads((prev) => prev.map((l) => (l.id === updated.id ? updated : l)))
         if (drawerLead?.id === updated.id) setDrawerLead(updated)
         invalidateCachePrefix("leads:")
+        invalidateCachePrefix("tasks:")
         invalidateCachePrefix("today:")
+        invalidateCachePrefix("sidebar:")
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("pathway_sidebar_refresh"))
+        }
         pwToast.success("Lead details updated")
       } else {
         const user = await getCachedAuthUser()
@@ -608,6 +679,14 @@ export function LeadsClientView({
         if (error || !data) throw new Error(error?.message || "Failed to create lead")
         const created = mapDbLeadToLead(data, "LD")
         setLeads((prev) => [created, ...prev.filter((l) => l.id !== created.id)])
+        if (payload.next_followup_at) {
+          await syncLeadFollowupTask(supabase, {
+            leadId: created.id,
+            leadName: created.name,
+            dueDateIso: payload.next_followup_at,
+            priority: payload.priority,
+          }).catch(() => {})
+        }
         await supabase.from("lead_timeline").insert([
           {
             lead_id: created.id,
@@ -619,7 +698,12 @@ export function LeadsClientView({
           },
         ])
         invalidateCachePrefix("leads:")
+        invalidateCachePrefix("tasks:")
         invalidateCachePrefix("today:")
+        invalidateCachePrefix("sidebar:")
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("pathway_sidebar_refresh"))
+        }
         void triggerRemotePush({
           title: `New Inquiry: ${created.name}`,
           body: `Added for ${created.preferredDestination} (${created.course}).`,
@@ -651,12 +735,30 @@ export function LeadsClientView({
         .eq("id", drawerLead.id)
       if (error) throw error
 
+      await syncLeadFollowupTask(supabase, {
+        leadId: drawerLead.id,
+        leadName: drawerLead.name,
+        dueDateIso: iso,
+        priority: drawerLead.priority,
+      }).catch(() => {})
+
       const nextLabel = drawerFollowupDate || "To be scheduled"
       setLeads((prev) =>
         prev.map((l) => (l.id === drawerLead.id ? { ...l, nextFollowUp: nextLabel } : l))
       )
       setDrawerLead((prev) => (prev ? { ...prev, nextFollowUp: nextLabel } : prev))
-      pwToast.success("Next follow-up saved")
+      invalidateCachePrefix("leads:")
+      invalidateCachePrefix("tasks:")
+      invalidateCachePrefix("today:")
+      invalidateCachePrefix("sidebar:")
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("pathway_sidebar_refresh"))
+      }
+      pwToast.success(
+        iso
+          ? "Follow-up saved & synced to Tasks and Calendar"
+          : "Next follow-up cleared"
+      )
     } catch (err: unknown) {
       pwToast.error("Failed to save follow-up", err instanceof Error ? err.message : undefined)
     } finally {
@@ -939,7 +1041,7 @@ export function LeadsClientView({
         .order(sortColumn, { ascending: sort.direction === "asc" })
         .limit(1000),
       {
-        tab: activeTab,
+        tab: activeTab === "duplicates" ? "all" : activeTab,
         search: debouncedSearch,
         statusFilter,
         priorityFilter,
@@ -953,7 +1055,18 @@ export function LeadsClientView({
       return
     }
 
-    const exportList = (data || []).map((row) => mapDbLeadToLead(row, "LD"))
+    let exportList = (data || []).map((row) => mapDbLeadToLead(row, "LD"))
+    if (activeTab === "duplicates") {
+      const dupAnalysis = detectDuplicateLeads(
+        exportList.map((l) => ({
+          id: l.id,
+          fullName: l.name,
+          phone: l.phone,
+          email: l.email,
+        }))
+      )
+      exportList = exportList.filter((l) => dupAnalysis.duplicateLeadIds.has(l.id))
+    }
     const headers = [
       "Lead Code",
       "Name",
@@ -1020,13 +1133,24 @@ export function LeadsClientView({
       <PwTabs
         ariaLabel="Leads view filter"
         value={activeTab}
-        onValueChange={setActiveTab}
+        onValueChange={(v) => {
+          setActiveTab(v)
+          setPage(1)
+          setSelectedLeads([])
+        }}
         items={[
           { value: "all", label: "All", count: tabCounts.all },
           { value: "enquiries", label: "Website enquiries", count: tabCounts.enquiries },
           { value: "uncontacted", label: "Uncontacted", count: tabCounts.uncontacted },
+          { value: "duplicates", label: "Duplicates", count: tabCounts.duplicates },
         ]}
       />
+
+      {activeTab === "duplicates" && (
+        <div className="glass-pill rounded-[14px] px-4 py-2.5 text-[12.5px] text-[#6B4A16] border border-[#E99445]/35 bg-[#E99445]/10">
+          Showing leads that share the same <strong>phone number</strong>, <strong>email</strong>, or <strong>full name</strong>. Tick redundant rows and click <strong>Delete</strong> to remove them cleanly.
+        </div>
+      )}
 
       {loadError && (
         <PwErrorState
@@ -1312,6 +1436,18 @@ export function LeadsClientView({
                                 <span>·</span>
                                 <span>{lead.phone || "No phone"}</span>
                               </div>
+                              {dupReasonsMap.get(lead.id) && (
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                  {dupReasonsMap.get(lead.id)!.map((reason) => (
+                                    <span
+                                      key={reason}
+                                      className="inline-flex items-center rounded-full bg-[#E99445]/18 border border-[#E99445]/40 px-2 py-0.5 text-[10px] font-semibold text-[#8F4A0E]"
+                                    >
+                                      {reason}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           </div>
                         </td>
@@ -1547,14 +1683,21 @@ export function LeadsClientView({
 
             {/* Next Follow-up */}
             <div className="pw-liquid-well p-4 space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <h3 className="text-[14px] font-semibold text-[var(--pw-ink)] flex items-center gap-1.5">
                   <Clock className="h-4 w-4 text-[var(--pw-orange)]" aria-hidden="true" />
                   Next Follow-up
                 </h3>
-                <span className="text-[12px] text-[var(--pw-ink-secondary)] tabular-nums">
-                  Current: {drawerLead.nextFollowUp}
-                </span>
+                <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--pw-ink-secondary)] tabular-nums">
+                  <span>Today (IST): {formatIstDate(toIstDateKey(new Date()))}</span>
+                  <span>·</span>
+                  <span>
+                    Saved:{" "}
+                    {/^\d{4}-\d{2}-\d{2}/.test(drawerLead.nextFollowUp || "")
+                      ? formatIstDate(drawerLead.nextFollowUp.slice(0, 10))
+                      : "Not set"}
+                  </span>
+                </div>
               </div>
               <div className="flex flex-wrap items-end gap-2">
                 <div className="flex-1 min-w-[160px]">
@@ -1565,6 +1708,14 @@ export function LeadsClientView({
                     onChange={(e) => setDrawerFollowupDate(e.target.value)}
                   />
                 </div>
+                <PwButton
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  onClick={() => setDrawerFollowupDate(toIstDateKey(new Date()))}
+                >
+                  Today
+                </PwButton>
                 <PwButton
                   type="button"
                   variant="dark"

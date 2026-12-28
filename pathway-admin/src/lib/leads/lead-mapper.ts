@@ -1,6 +1,7 @@
 import type { Lead } from "@/lib/crm-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toFriendlyErrorMessage } from "@/lib/errors/friendly-error";
+import { toIstDateKey } from "@/lib/date-time";
 
 export const LEAD_STATUS_DB_TO_UI: Record<string, Lead["status"]> = {
   new: "New",
@@ -113,13 +114,13 @@ export function mapDbLeadToLead(row: any, codePrefix: "LD" | "WEB" = "LD"): Lead
     leadSource: sourceUI,
     assignedCounsellor: row.profiles?.full_name || "Owner",
     createdDate: row.created_at
-      ? new Date(row.created_at).toISOString().split("T")[0]
-      : new Date().toISOString().split("T")[0],
+      ? toIstDateKey(row.created_at)
+      : toIstDateKey(new Date()),
     lastContacted: row.last_contacted_at
-      ? new Date(row.last_contacted_at).toISOString().split("T")[0]
+      ? toIstDateKey(row.last_contacted_at)
       : "Pending first contact",
     nextFollowUp: row.next_followup_at
-      ? new Date(row.next_followup_at).toISOString().split("T")[0]
+      ? toIstDateKey(row.next_followup_at)
       : "To be scheduled",
     notesCount: row.message ? 1 : 0,
     message: row.message || "",
@@ -231,4 +232,74 @@ export async function convertLeadToStudentRecord(
   ]);
 
   return { studentId: studentId!, alreadyExisted };
+}
+
+/**
+ * Keeps public.tasks and the CRM Calendar in sync whenever a lead's
+ * next_followup_at date is set, changed, or cleared.
+ */
+export async function syncLeadFollowupTask(
+  supabase: SupabaseClient,
+  input: {
+    leadId: string;
+    leadName: string;
+    dueDateIso: string | null;
+    priority?: string | null;
+  }
+): Promise<void> {
+  const { leadId, leadName, dueDateIso, priority } = input;
+  if (!leadId) return;
+
+  const { data: existingTasks } = await supabase
+    .from("tasks")
+    .select("id, status, category")
+    .eq("lead_id", leadId)
+    .eq("category", "follow_up")
+    .neq("status", "completed")
+    .neq("status", "cancelled")
+    .order("created_at", { ascending: false })
+    .limit(5);
+
+  const primaryTask = existingTasks?.[0];
+
+  if (!dueDateIso) {
+    if (primaryTask?.id) {
+      await supabase
+        .from("tasks")
+        .update({ status: "cancelled", updated_at: new Date().toISOString() })
+        .eq("id", primaryTask.id);
+    }
+    return;
+  }
+
+  const normalizedPriority = ["low", "medium", "high", "urgent"].includes(
+    String(priority || "").toLowerCase()
+  )
+    ? String(priority).toLowerCase()
+    : "medium";
+
+  if (primaryTask?.id) {
+    await supabase
+      .from("tasks")
+      .update({
+        title: `Follow up with ${leadName}`,
+        due_date: dueDateIso,
+        priority: normalizedPriority,
+        status: "pending",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", primaryTask.id);
+  } else {
+    await supabase.from("tasks").insert([
+      {
+        lead_id: leadId,
+        title: `Follow up with ${leadName}`,
+        description: "Scheduled next follow-up from lead profile.",
+        category: "follow_up",
+        priority: normalizedPriority,
+        due_date: dueDateIso,
+        status: "pending",
+      },
+    ]);
+  }
 }

@@ -109,6 +109,11 @@ export async function POST(req: NextRequest) {
   }
 
   const adminSupabase = getServiceRoleSupabase();
+  if (!adminSupabase) {
+    console.error(
+      "[push/webhook] SUPABASE_SERVICE_ROLE_KEY is missing — cannot read public.push_subscriptions in background."
+    );
+  }
   const result = await dispatchPushNotification(adminSupabase, mapped);
 
   if (!result.configured) {

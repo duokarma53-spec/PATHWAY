@@ -167,8 +167,9 @@ export function EnquirySection() {
           type: "error",
           text:
             data.error ||
-            "Unable to submit right now. Please call +91 75062 84722 or WhatsApp +91 94091 61562.",
+            "Please wait a few minutes and re-submit the form.",
         });
+        await refreshSecurityChallenge();
         return;
       }
 

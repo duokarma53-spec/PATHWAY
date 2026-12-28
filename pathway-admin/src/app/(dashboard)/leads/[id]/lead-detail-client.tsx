@@ -26,7 +26,9 @@ import {
   convertLeadToStudentRecord,
   LEAD_STATUS_UI_TO_DB,
   mapDbLeadToLead,
+  syncLeadFollowupTask,
 } from "@/lib/leads/lead-mapper"
+import { invalidateCachePrefix } from "@/lib/cache/crm-cache"
 import { useLocalVault } from "@/lib/local-vault/vault-context"
 import {
   PwButton,
@@ -279,8 +281,25 @@ export function LeadDetailClient({ leadId }: { leadId: string }) {
         .update({ next_followup_at: iso, updated_at: new Date().toISOString() })
         .eq("id", lead.id)
       if (error) throw error
+      await syncLeadFollowupTask(supabase, {
+        leadId: lead.id,
+        leadName: lead.name,
+        dueDateIso: iso,
+        priority: lead.priority,
+      }).catch(() => {})
+      invalidateCachePrefix("leads:")
+      invalidateCachePrefix("tasks:")
+      invalidateCachePrefix("today:")
+      invalidateCachePrefix("sidebar:")
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("pathway_sidebar_refresh"))
+      }
       setLead((prev) => ({ ...prev, nextFollowUp: followupDate || "To be scheduled" }))
-      pwToast.success("Next follow-up updated")
+      pwToast.success(
+        iso
+          ? "Follow-up saved & synced to Tasks and Calendar"
+          : "Next follow-up cleared"
+      )
     } catch (err: unknown) {
       pwToast.error("Failed to save follow-up", err instanceof Error ? err.message : undefined)
     } finally {

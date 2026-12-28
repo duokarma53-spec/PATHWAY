@@ -333,13 +333,44 @@ function SmokedSidebarContent({ onNavigate, onCloseDrawer }: SidebarContentProps
             })}
           </div>
 
-          <div className="mt-3 pt-2.5 border-t border-white/12 flex items-center justify-between gap-2 text-[11px]">
-            <span className="glass-pill-dark px-2 py-0.5 rounded-full text-[10px] font-semibold text-white/90 shrink-0">
-              {selectedLabel}
-            </span>
-            <span className="text-white/85 font-medium truncate">
-              {selectedSummary?.summaryText || "No scheduled events"}
-            </span>
+          <div className="mt-3 pt-2.5 border-t border-white/12 space-y-2 text-[11px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="glass-pill-dark px-2 py-0.5 rounded-full text-[10px] font-semibold text-white/90 shrink-0">
+                {selectedLabel}
+              </span>
+              <span className="text-white/85 font-medium truncate">
+                {selectedSummary?.summaryText || "No scheduled events"}
+              </span>
+            </div>
+
+            {selectedSummary?.events && selectedSummary.events.length > 0 && (
+              <div className="space-y-1">
+                {selectedSummary.events.slice(0, 3).map((ev, idx) => (
+                  <Link
+                    key={`${ev.href}-${idx}`}
+                    href={ev.href}
+                    onClick={onNavigate}
+                    className="flex items-center justify-between gap-2 rounded-[10px] bg-white/8 hover:bg-white/16 border border-white/10 px-2.5 py-1.5 text-[11px] text-white/92 transition-colors"
+                  >
+                    <span className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "h-1.5 w-1.5 rounded-full shrink-0",
+                          ev.tone === "pink"
+                            ? "bg-[#E26A99]"
+                            : ev.tone === "green"
+                              ? "bg-[#6BC06A]"
+                              : "bg-[#F2A45A]"
+                        )}
+                      />
+                      <span className="truncate">{ev.label}</span>
+                    </span>
+                    <ChevronRight className="h-3 w-3 text-white/60 shrink-0" aria-hidden="true" />
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

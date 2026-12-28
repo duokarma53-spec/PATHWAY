@@ -108,9 +108,23 @@ export async function syncExistingPushSubscription(): Promise<{
       return { subscribed: false, total: null, persistent: null };
     }
 
+    const vapidKey = await resolvePublicVapidKey();
     let subscription = await registration.pushManager.getSubscription();
+
+    // Auto-heal stale subscription if VAPID key changed on server
+    if (subscription && vapidKey && subscription.options?.applicationServerKey) {
+      const existingBytes = new Uint8Array(subscription.options.applicationServerKey);
+      const expectedBytes = urlBase64ToUint8Array(vapidKey);
+      const keyMismatch =
+        existingBytes.length !== expectedBytes.length ||
+        existingBytes.some((b, i) => b !== expectedBytes[i]);
+      if (keyMismatch) {
+        await subscription.unsubscribe().catch(() => {});
+        subscription = null;
+      }
+    }
+
     if (!subscription) {
-      const vapidKey = await resolvePublicVapidKey();
       if (!vapidKey) return { subscribed: false, total: null, persistent: null };
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,

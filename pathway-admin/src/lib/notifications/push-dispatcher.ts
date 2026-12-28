@@ -86,8 +86,10 @@ export async function dispatchPushNotification(
   removedExpired: number;
   totalSubscribers: number;
   persistent: boolean;
+  failureCodes: string[];
 }> {
   if (!configureVapid()) {
+    console.error("[push-dispatcher] Missing VAPID keys on server.");
     return {
       configured: false,
       delivered: 0,
@@ -95,10 +97,20 @@ export async function dispatchPushNotification(
       removedExpired: 0,
       totalSubscribers: 0,
       persistent: false,
+      failureCodes: ["missing_vapid"],
     };
   }
 
   const { subs, persistent } = await listActiveSubscriptions(supabase);
+  if (subs.length === 0) {
+    console.warn(
+      "[push-dispatcher] 0 active push subscriptions found (persistent=" +
+        persistent +
+        ", dbClient=" +
+        Boolean(supabase) +
+        ")."
+    );
+  }
   const payload = JSON.stringify({
     title: input.title,
     body: input.body,
@@ -107,6 +119,7 @@ export async function dispatchPushNotification(
   });
 
   const deadEndpoints: string[] = [];
+  const failureCodes: string[] = [];
   let delivered = 0;
   let failed = 0;
 
@@ -124,7 +137,21 @@ export async function dispatchPushNotification(
           typeof err === "object" && err !== null && "statusCode" in err
             ? (err as { statusCode?: number }).statusCode
             : undefined;
-        if (statusCode === 410 || statusCode === 404) {
+        const bodyText =
+          typeof err === "object" && err !== null && "body" in err
+            ? String((err as { body?: unknown }).body || "").slice(0, 120)
+            : err instanceof Error
+              ? err.message.slice(0, 120)
+              : "unknown";
+        const codeTag = `${statusCode || "err"}:${bodyText.replace(/\s+/g, " ").trim()}`;
+        failureCodes.push(codeTag);
+        console.error("[push-dispatcher] Delivery failed:", codeTag);
+
+        if (
+          statusCode === 410 ||
+          statusCode === 404 ||
+          (statusCode === 403 && /vapid|mismatch|badjwt/i.test(bodyText))
+        ) {
           deadEndpoints.push(sub.endpoint);
         }
       }
@@ -150,5 +177,6 @@ export async function dispatchPushNotification(
     removedExpired: deadEndpoints.length,
     totalSubscribers: Math.max(0, subs.length - deadEndpoints.length),
     persistent,
+    failureCodes: failureCodes.slice(0, 5),
   };
 }
