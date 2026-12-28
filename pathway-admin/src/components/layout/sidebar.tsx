@@ -16,6 +16,11 @@ import {
   Settings,
   LogOut,
   ShieldAlert,
+  Download,
+  MonitorSmartphone,
+  MoreVertical,
+  Share2,
+  PlusSquare,
 } from "lucide-react"
 import { useState, useEffect, useRef } from "react"
 import { createPortal } from "react-dom"
@@ -23,7 +28,8 @@ import { createClient } from "@/lib/supabase/client"
 import { clearAllCrmCache } from "@/lib/cache/crm-cache"
 import { useSidebar } from "@/contexts/sidebar-context"
 import { BrandLogo } from "@/components/ui/brand-logo"
-import { PwButton, PwDrawer } from "@/components/design-system"
+import { PwButton, PwDrawer, PwModal, pwToast } from "@/components/design-system"
+import { usePWAInstall } from "@/hooks/use-pwa-install"
 
 const SESSION_DURATION_MS = 5 * 60 * 60 * 1000 // 5 hours
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000 // 30 minutes inactivity timeout
@@ -164,7 +170,26 @@ export function Sidebar() {
   const pathname = usePathname()
   const router = useRouter()
   const { isOpen, setIsOpen } = useSidebar()
+  const { isHydrated, isInstalled, isInstallable, isIOS, isAndroid, installApp } = usePWAInstall()
   const [tooltip, setTooltip] = useState<{ label: string; top: number; left: number } | null>(null)
+  const [showInstallModal, setShowInstallModal] = useState(false)
+
+  const handleInstallClick = async () => {
+    setTooltip(null)
+    setIsOpen(false)
+    if (isInstallable) {
+      const accepted = await installApp()
+      if (accepted) {
+        pwToast.success("Pathway CRM installed! You can launch it in full view anytime.")
+      } else {
+        pwToast.info("Install cancelled. Click Install App in the sidebar anytime.")
+      }
+      return
+    }
+    setShowInstallModal(true)
+  }
+
+  const showInstallOption = isHydrated && !isInstalled
 
   const handleLogout = async () => {
     setTooltip(null)
@@ -260,6 +285,21 @@ export function Sidebar() {
             <Calendar className="h-[16px] w-[16px]" strokeWidth={1.7} aria-hidden="true" />
           </Link>
 
+          {showInstallOption && (
+            <button
+              type="button"
+              aria-label="Install App"
+              onClick={handleInstallClick}
+              onMouseEnter={(e) => showTip("Install App (Full View)", e.currentTarget)}
+              onMouseLeave={hideTip}
+              onFocus={(e) => showTip("Install App (Full View)", e.currentTarget)}
+              onBlur={hideTip}
+              className="flex items-center justify-center size-9 rounded-full bg-white/55 border border-[#E99445]/35 text-[#B45D14] hover:bg-[#E99445] hover:text-white hover:border-[#E99445] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
+            >
+              <Download className="h-[15px] w-[15px]" strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          )}
+
           <button
             type="button"
             aria-label="Logout"
@@ -334,8 +374,106 @@ export function Sidebar() {
               </nav>
             </div>
           ))}
+
+          {showInstallOption && (
+            <div className="space-y-1.5 pt-2 border-t border-[#8F8270]/20">
+              <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#77736C]">
+                APP
+              </p>
+              <button
+                type="button"
+                onClick={handleInstallClick}
+                className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] text-[14px] font-semibold text-[#B45D14] bg-[#E99445]/12 border border-[#E99445]/30 hover:bg-[#E99445]/20 transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
+              >
+                <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <span className="block leading-tight">Install App</span>
+                  <span className="block text-[11.5px] font-normal text-[#6B665F] leading-snug mt-0.5">
+                    Open in full-screen app mode anytime
+                  </span>
+                </div>
+              </button>
+            </div>
+          )}
         </div>
       </PwDrawer>
+
+      <PwModal
+        open={showInstallModal}
+        onOpenChange={setShowInstallModal}
+        title="Install Pathway CRM"
+        description="Launch Pathway in its own clean full-screen window with faster loading and alerts."
+        size="sm"
+        footer={
+          <PwButton
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={() => setShowInstallModal(false)}
+          >
+            Got it
+          </PwButton>
+        }
+      >
+        <div className="space-y-3 text-[13px] text-[#4E4A44] leading-relaxed">
+          {isIOS ? (
+            <div className="rounded-[16px] border border-[#8F8270]/20 bg-white/55 p-4 space-y-2.5">
+              <p className="font-semibold text-[#33312E] flex items-center gap-2">
+                <MonitorSmartphone className="h-4 w-4 text-[#B45D14] shrink-0" aria-hidden="true" />
+                iPhone / iPad (Safari)
+              </p>
+              <ol className="space-y-2 pl-5 list-decimal text-[12.5px]">
+                <li>
+                  Tap the <strong className="text-[#33312E] inline-flex items-center gap-1">Share <Share2 className="h-3.5 w-3.5 inline text-[#B45D14]" aria-hidden="true" /></strong> button in Safari.
+                </li>
+                <li>
+                  Scroll down and tap <strong className="text-[#33312E] inline-flex items-center gap-1">Add to Home Screen <PlusSquare className="h-3.5 w-3.5 inline text-[#B45D14]" aria-hidden="true" /></strong>.
+                </li>
+                <li>
+                  Tap <strong className="text-[#33312E]">Add</strong> in the top-right corner.
+                </li>
+              </ol>
+            </div>
+          ) : isAndroid ? (
+            <div className="rounded-[16px] border border-[#8F8270]/20 bg-white/55 p-4 space-y-2.5">
+              <p className="font-semibold text-[#33312E] flex items-center gap-2">
+                <MonitorSmartphone className="h-4 w-4 text-[#B45D14] shrink-0" aria-hidden="true" />
+                Android (Chrome / Edge)
+              </p>
+              <ol className="space-y-2 pl-5 list-decimal text-[12.5px]">
+                <li>
+                  Tap the browser menu <strong className="text-[#33312E] inline-flex items-center"><MoreVertical className="h-3.5 w-3.5 inline" aria-hidden="true" /></strong> in the top-right corner.
+                </li>
+                <li>
+                  Select <strong className="text-[#33312E]">Install app</strong> or <strong className="text-[#33312E]">Add to Home screen</strong>.
+                </li>
+                <li>
+                  Confirm to launch Pathway CRM in full-screen view.
+                </li>
+              </ol>
+            </div>
+          ) : (
+            <div className="rounded-[16px] border border-[#8F8270]/20 bg-white/55 p-4 space-y-2.5">
+              <p className="font-semibold text-[#33312E] flex items-center gap-2">
+                <MonitorSmartphone className="h-4 w-4 text-[#B45D14] shrink-0" aria-hidden="true" />
+                Desktop (Chrome / Edge)
+              </p>
+              <ol className="space-y-2 pl-5 list-decimal text-[12.5px]">
+                <li>
+                  Look for the <strong className="text-[#33312E]">Install</strong> icon on the right side of the address bar.
+                </li>
+                <li>
+                  Or open the browser menu <strong className="text-[#33312E] inline-flex items-center"><MoreVertical className="h-3.5 w-3.5 inline" aria-hidden="true" /></strong> and choose <strong className="text-[#33312E]">Install Pathway Admin CRM</strong> (or <strong className="text-[#33312E]">Cast, save, and share &rarr; Install page as app</strong>).
+                </li>
+              </ol>
+            </div>
+          )}
+
+          <p className="text-[12px] text-[#6B665F] px-1">
+            Tip: If you previously cancelled the install popup, you can also refresh this page once and click <strong className="text-[#33312E]">Install App</strong> in the sidebar again to reopen the quick prompt.
+          </p>
+        </div>
+      </PwModal>
     </>
   )
 }

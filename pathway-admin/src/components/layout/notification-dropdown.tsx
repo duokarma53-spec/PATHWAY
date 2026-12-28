@@ -424,8 +424,8 @@ export function NotificationDropdown({
               </div>
 
               {/* Clear ON / OFF Device Alert Control Card */}
-              <div className="px-4 py-3 bg-[#F6EFE4]/70 border-b border-[#8F8270]/18 space-y-2">
-                <div className="flex items-center justify-between gap-2">
+              <div className="px-4 py-3 bg-[#F6EFE4]/70 border-b border-[#8F8270]/18 space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="flex items-center gap-2 min-w-0">
                     <span
                       className={cn(
@@ -455,14 +455,14 @@ export function NotificationDropdown({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
                     {statusTone === "on" && (
                       <>
                         <button
                           type="button"
                           disabled={testingAlert || pushBusy}
                           onClick={() => void handleSendTestAlert()}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#33312E] hover:bg-[#4A4640] text-white cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center justify-center gap-1 text-[11.5px] sm:text-[11px] font-semibold px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-full bg-[#33312E] hover:bg-[#4A4640] text-white cursor-pointer disabled:opacity-50"
                         >
                           <Send className="h-3 w-3" />
                           {testingAlert ? "Sending..." : "Test Alert"}
@@ -471,7 +471,7 @@ export function NotificationDropdown({
                           type="button"
                           disabled={pushBusy}
                           onClick={() => void handleDisablePush()}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/80 border border-[#8F8270]/30 text-[#585651] hover:text-[#33312E] cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center justify-center gap-1 text-[11.5px] sm:text-[11px] font-semibold px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-full bg-white/80 border border-[#8F8270]/30 text-[#585651] hover:text-[#33312E] cursor-pointer disabled:opacity-50"
                         >
                           <BellOff className="h-3 w-3" />
                           Turn Off
@@ -484,7 +484,7 @@ export function NotificationDropdown({
                         type="button"
                         disabled={pushBusy}
                         onClick={() => void handleEnablePush()}
-                        className="inline-flex items-center gap-1 text-[11.5px] font-semibold px-3 py-1 rounded-full bg-[#E99445] hover:bg-[#DF8633] text-white cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-1 text-[12px] sm:text-[11.5px] font-semibold px-3.5 sm:px-3 py-1.5 sm:py-1 rounded-full bg-[#E99445] hover:bg-[#DF8633] text-white cursor-pointer disabled:opacity-50"
                       >
                         <Bell className="h-3 w-3" />
                         {pushBusy ? "Turning On..." : "Turn On"}

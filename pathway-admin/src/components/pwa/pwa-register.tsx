@@ -1,35 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Download, X, BellRing } from "lucide-react";
 import { PwButton } from "@/components/design-system";
-
-interface BeforeInstallPromptEvent extends Event {
-  readonly platforms: string[];
-  readonly userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
-  prompt(): Promise<void>;
-}
-
-declare global {
-  interface WindowEventMap {
-    beforeinstallprompt: BeforeInstallPromptEvent;
-  }
-}
+import { usePWAInstall } from "@/hooks/use-pwa-install";
 
 const INSTALL_DISMISSED_KEY = "pathway_pwa_install_dismissed_v1";
 const NOTIF_DISMISSED_KEY = "pathway_pwa_notif_dismissed_v1";
 
 export function PwaRegister() {
-  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [showInstallBanner, setShowInstallBanner] = useState(false);
+  const { isInstallable, isInstalled, installApp } = usePWAInstall();
+  const [installDismissed, setInstallDismissed] = useState(true);
   const [showNotifBanner, setShowNotifBanner] = useState(false);
-  const [installed, setInstalled] = useState(false);
-  const deferredPrompt = useRef<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const installDismissed = localStorage.getItem(INSTALL_DISMISSED_KEY) === "1";
+    setInstallDismissed(localStorage.getItem(INSTALL_DISMISSED_KEY) === "1");
     const notifDismissed = localStorage.getItem(NOTIF_DISMISSED_KEY) === "1";
 
     if ("serviceWorker" in navigator) {
@@ -74,57 +61,17 @@ export function PwaRegister() {
         }
       });
     }
-
-    const isStandalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      ("standalone" in navigator && (navigator as { standalone?: boolean }).standalone === true);
-
-    if (isStandalone) {
-      setInstalled(true);
-      return;
-    }
-
-    const handleBeforeInstallPrompt = (e: BeforeInstallPromptEvent) => {
-      e.preventDefault();
-      deferredPrompt.current = e;
-      setInstallPrompt(e);
-      if (!installDismissed) {
-        setShowInstallBanner(true);
-      }
-    };
-
-    const handleAppInstalled = () => {
-      setInstalled(true);
-      setShowInstallBanner(false);
-      deferredPrompt.current = null;
-    };
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    window.addEventListener("appinstalled", handleAppInstalled);
-
-    return () => {
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-      window.removeEventListener("appinstalled", handleAppInstalled);
-    };
   }, []);
 
   const handleInstall = async () => {
-    const prompt = deferredPrompt.current || installPrompt;
-    if (!prompt) return;
-    await prompt.prompt();
-    const { outcome } = await prompt.userChoice;
-    if (outcome === "accepted") {
-      setInstalled(true);
-      setShowInstallBanner(false);
-    } else {
+    const accepted = await installApp();
+    if (!accepted) {
       handleDismissInstall();
     }
-    deferredPrompt.current = null;
-    setInstallPrompt(null);
   };
 
   const handleDismissInstall = () => {
-    setShowInstallBanner(false);
+    setInstallDismissed(true);
     try {
       localStorage.setItem(INSTALL_DISMISSED_KEY, "1");
     } catch {
@@ -160,7 +107,7 @@ export function PwaRegister() {
     }
   };
 
-  const showInstall = showInstallBanner && !installed;
+  const showInstall = isInstallable && !installDismissed && !isInstalled;
   if (!showInstall && !showNotifBanner) return null;
 
   return (

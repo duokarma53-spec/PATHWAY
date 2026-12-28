@@ -9,7 +9,6 @@ import {
   CreditCard,
   IndianRupee,
   PanelRight,
-  Search,
   Users,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
@@ -38,6 +37,7 @@ import {
 } from "@/components/design-system"
 import { LiquidCompactEmpty } from "@/components/liquid/liquid-compact-empty"
 import { DashboardAiAdvisor } from "@/components/dashboard/dashboard-ai-advisor"
+import { LiquidFlipClock } from "@/components/layout/liquid-flip-clock"
 import type { AnalyticsChartPoint } from "@/components/liquid/today-enquiries-chart"
 import { cn } from "@/lib/utils"
 
@@ -1165,38 +1165,28 @@ export function DashboardClientView() {
       {/* 1. Welcome Header */}
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h1 className="font-display text-[22px] sm:text-[24px] font-bold tracking-[-0.02em] text-[#33312E] leading-tight truncate">
+          <div className="flex items-start sm:items-center gap-2">
+            <h1 className="font-display text-[20px] sm:text-[24px] font-bold tracking-[-0.02em] text-[#33312E] leading-snug sm:leading-tight break-words sm:truncate">
               {getIstGreeting()}, {orgDisplayName}
             </h1>
             <span
               aria-hidden="true"
-              className="h-2 w-2 rounded-full bg-[#E99445] shrink-0"
+              className="mt-2 sm:mt-0 h-2 w-2 rounded-full bg-[#E99445] shrink-0"
             />
           </div>
-          <p className="text-[12.5px] text-[#77736C] mt-0.5 break-words">
+          <p className="text-[12px] sm:text-[12.5px] text-[#77736C] mt-0.5 break-words">
             Here&apos;s what&apos;s happening at your consultancy today · {formattedToday}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setSearchOpen(true)}
-            className="glass-pill h-9 px-3.5 rounded-full inline-flex items-center gap-2.5 text-[12px] text-[#77736C] hover:text-[#33312E] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
-          >
-            <Search className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Search anything...</span>
-            <kbd className="rounded-full bg-white/70 border border-[#8F8270]/25 px-1.5 py-0.5 text-[10px] font-medium text-[#77736C] tabular-nums">
-              Ctrl K
-            </kbd>
-          </button>
+        <div className="flex w-full md:w-auto items-center justify-between md:justify-end gap-2 shrink-0">
+          <LiquidFlipClock />
 
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="Open calendar and live summary panel"
-            className="xl:hidden glass-pill h-9 w-9 rounded-full inline-flex items-center justify-center text-[#585651] hover:text-[#33312E] cursor-pointer"
+            className="xl:hidden glass-pill h-10 w-10 sm:h-9 sm:w-9 rounded-full inline-flex items-center justify-center text-[#585651] hover:text-[#33312E] cursor-pointer shrink-0"
           >
             <PanelRight className="h-4 w-4" aria-hidden="true" />
           </button>
