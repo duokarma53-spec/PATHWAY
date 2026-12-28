@@ -24,15 +24,31 @@ export function getServiceRoleSupabase(): SupabaseClient | null {
   });
 }
 
+function normalizeVapidValue(raw?: string): string {
+  return (raw || "")
+    .trim()
+    .replace(/^["']+|["']+$/g, "")
+    .replace(/\s+/g, "");
+}
+
 function configureVapid(): boolean {
-  const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
-  const priv = process.env.VAPID_PRIVATE_KEY?.trim();
+  const pub = normalizeVapidValue(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY);
+  const priv = normalizeVapidValue(process.env.VAPID_PRIVATE_KEY);
   const subject =
-    process.env.VAPID_SUBJECT?.trim() || "mailto:pathwayeduconsultancy53@gmail.com";
+    (process.env.VAPID_SUBJECT || "").trim().replace(/^["']+|["']+$/g, "") ||
+    "mailto:pathwayeduconsultancy53@gmail.com";
 
   if (!pub || !priv) return false;
-  webPush.setVapidDetails(subject, pub, priv);
-  return true;
+  try {
+    webPush.setVapidDetails(subject, pub, priv);
+    return true;
+  } catch (err) {
+    console.error(
+      "[push-dispatcher] Invalid VAPID configuration:",
+      err instanceof Error ? err.message : "unknown"
+    );
+    return false;
+  }
 }
 
 export function isTableMissingError(err: { code?: string; message?: string } | null): boolean {

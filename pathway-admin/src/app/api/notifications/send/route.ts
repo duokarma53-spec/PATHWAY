@@ -33,8 +33,8 @@ export async function POST(req: NextRequest) {
 
     if (!result.configured) {
       return NextResponse.json(
-        { error: "Server push configuration missing (VAPID keys)" },
-        { status: 500 }
+        { error: "Push alerts are temporarily unavailable. Please verify notification settings on the server." },
+        { status: 503 }
       );
     }
 
