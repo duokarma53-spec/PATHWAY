@@ -2,6 +2,7 @@ import { Sidebar } from "@/components/layout/sidebar"
 import { Topbar } from "@/components/layout/topbar"
 import { DashboardThemeShell } from "@/components/layout/dashboard-theme-shell"
 import { RightSummarySidebar } from "@/components/layout/right-summary-sidebar"
+import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav"
 import { PwaRegister } from "@/components/pwa/pwa-register"
 import { LeadNotificationListener } from "@/components/realtime/lead-notification-listener"
 import { SidebarProvider } from "@/contexts/sidebar-context"
@@ -18,7 +19,10 @@ export default function DashboardLayout({
       <RightSidebarProvider>
         <LocalVaultProvider>
           <DashboardThemeShell>
-            <div className="flex flex-1 flex-col items-center min-h-0 w-full px-2 sm:px-3 lg:px-5 pt-2 pb-2.5 sm:pt-2.5 sm:pb-3 gap-2 sm:gap-2.5 overflow-hidden">
+            <div
+              className="flex flex-1 flex-col items-center min-h-0 w-full px-2 sm:px-3 lg:px-5 pb-2 sm:pb-3 gap-2 sm:gap-2.5 overflow-hidden"
+              style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top, 0px))" }}
+            >
               {/* Centered Floating Top Capsule Toolbar */}
               <Topbar />
 
@@ -37,7 +41,10 @@ export default function DashboardLayout({
                     }}
                   />
 
-                  <main className="relative z-[2] flex-1 overflow-y-auto px-3.5 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6 min-w-0 custom-scrollbar">
+                  <main
+                    className="relative z-[2] flex-1 overflow-y-auto overscroll-y-contain px-3 pt-3 sm:px-5 sm:py-5 lg:px-7 lg:py-6 lg:pb-6 min-w-0 custom-scrollbar pw-ios-scroll"
+                    style={{ paddingBottom: "calc(5.25rem + env(safe-area-inset-bottom, 0px))" }}
+                  >
                     <PwaRegister />
                     {children}
                   </main>
@@ -46,6 +53,9 @@ export default function DashboardLayout({
                 </div>
               </div>
             </div>
+
+            {/* Persistent Floating Bottom Navigation (Phone & Tablet < 1024px) */}
+            <MobileBottomNav />
           </DashboardThemeShell>
 
           {/* Real-time Lead Listener with Audio & Toast Alerts */}

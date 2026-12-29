@@ -510,6 +510,17 @@ function SmokedSidebarContent({ onNavigate, onCloseDrawer }: SidebarContentProps
   )
 }
 
+export function InlineMobileSummaryPanel() {
+  return (
+    <section
+      aria-label="Live calendar and follow-up summary"
+      className="xl:hidden glass-sidebar-dark rounded-[22px] overflow-hidden"
+    >
+      <SmokedSidebarContent />
+    </section>
+  )
+}
+
 export function RightSummarySidebar() {
   const pathname = usePathname()
   const { drawerOpen, setDrawerOpen } = useRightSidebar()

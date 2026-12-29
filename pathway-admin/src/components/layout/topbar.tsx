@@ -102,7 +102,7 @@ export function Topbar() {
     <>
       <header className="w-full flex items-center justify-center shrink-0 z-30 select-none">
         {/* Centered Floating Top Capsule Toolbar (.glass-toolbar, max-w-[740px], h-10, rounded-full) */}
-        <div className="glass-toolbar w-full max-w-[740px] h-10 rounded-full px-1.5 flex items-center justify-between gap-1.5 text-white">
+        <div className="glass-toolbar w-full max-w-[740px] h-11 sm:h-10 rounded-full px-1.5 flex items-center justify-between gap-1 sm:gap-1.5 text-white">
           {/* Left: Mobile Drawer Trigger + 3 Circular Quick-Action Buttons */}
           <div className="flex items-center gap-1 shrink-0">
             <button
@@ -124,7 +124,7 @@ export function Topbar() {
                     onClick={() => openModal("lead")}
                     title="Quick Add Enquiry"
                     aria-label="Quick Add Enquiry"
-                    className="size-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
+                    className="size-9 sm:size-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
                   >
                     <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -180,7 +180,7 @@ export function Topbar() {
                 aria-label="All CRM modules"
                 aria-expanded={modulesOpen}
                 title="More modules"
-                className="size-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
+                className="hidden sm:flex size-8 rounded-full bg-white/15 hover:bg-white/25 items-center justify-center text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
               >
                 <Layers className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -227,7 +227,7 @@ export function Topbar() {
               onClick={() => setDrawerOpen((v) => !v)}
               aria-label="Toggle right live summary sidebar"
               title="Live Summary Panel"
-              className="size-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
+              className="size-9 sm:size-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
             >
               <PanelRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -239,7 +239,7 @@ export function Topbar() {
                 aria-expanded={userMenuOpen}
                 aria-haspopup="menu"
                 aria-label="Account menu"
-                className="size-8 rounded-full bg-[#4A6B65] hover:ring-2 hover:ring-[#E99445]/60 border border-white/35 flex items-center justify-center text-[11px] font-bold text-white transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
+                className="size-9 sm:size-8 rounded-full bg-[#4A6B65] hover:ring-2 hover:ring-[#E99445]/60 border border-white/35 flex items-center justify-center text-[11px] font-bold text-white transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
               >
                 {initials}
               </button>

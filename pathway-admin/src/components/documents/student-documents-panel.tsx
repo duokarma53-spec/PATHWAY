@@ -13,6 +13,8 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Share2,
+  Smartphone,
   Trash2,
   Unlock,
   AlertTriangle,
@@ -25,7 +27,11 @@ import {
   logDocumentAudit,
   recalculateStudentDocumentProgress,
 } from "@/lib/local-vault/documents-service";
-import { buildStudentCode } from "@/lib/local-vault/vault-fs";
+import {
+  buildStudentCode,
+  getDefaultVaultDeviceLabel,
+  shareOrSaveFile,
+} from "@/lib/local-vault/vault-fs";
 import { DocumentPreviewDialog } from "./document-preview-dialog";
 import {
   PwButton,
@@ -82,7 +88,9 @@ export function StudentDocumentsPanel({
 }: StudentDocumentsPanelProps) {
   const {
     status: vaultStatus,
+    backend,
     vaultMeta,
+    storageEstimate,
     linkVault,
     unlockVault,
     checkStudentFolderInVault,
@@ -95,19 +103,17 @@ export function StudentDocumentsPanel({
   } = useLocalVault();
 
   const resolvedCode = studentCode || buildStudentCode(studentId);
+  const isOpfsPhone = backend === "opfs";
+  const isReadOnlyUnsupported = vaultStatus === "unsupported";
 
-  // Strict mobile detection: phones/tablets under 768px or browsers without File System Access API
-  const [isNarrowScreen, setIsNarrowScreen] = React.useState(false);
-  React.useEffect(() => {
-    if (typeof window === "undefined") return;
-    const mq = window.matchMedia("(max-width: 767px)");
-    const update = () => setIsNarrowScreen(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-
-  const isMobileReadOnly = isNarrowScreen || vaultStatus === "unsupported";
+  const isDocOnThisDevice = React.useCallback(
+    (doc: StudentDocument) => {
+      if (doc.storageMode !== "local_vault" || !doc.localRelativePath) return false;
+      if (!doc.vaultId || !vaultMeta?.vaultId) return true;
+      return doc.vaultId === vaultMeta.vaultId;
+    },
+    [vaultMeta?.vaultId]
+  );
 
   // Local folder & availability state (desktop only)
   const [folderPath, setFolderPath] = React.useState<string | null>(null);
@@ -143,25 +149,23 @@ export function StudentDocumentsPanel({
   const [removing, setRemoving] = React.useState(false);
 
   const verifyAvailability = React.useCallback(async () => {
-    if (isMobileReadOnly || vaultStatus !== "unlocked") return;
+    if (isReadOnlyUnsupported || vaultStatus !== "unlocked") return;
     setVerifyingFiles(true);
     try {
       const next: Record<string, boolean> = {};
       for (const doc of documents) {
-        if (doc.storageMode === "local_vault" && doc.localRelativePath) {
+        if (isDocOnThisDevice(doc) && doc.localRelativePath) {
           next[doc.id] = await checkDocumentExistsInVault(doc.localRelativePath);
-        } else {
-          next[doc.id] = false;
         }
       }
       setAvailabilityMap(next);
     } finally {
       setVerifyingFiles(false);
     }
-  }, [checkDocumentExistsInVault, documents, isMobileReadOnly, vaultStatus]);
+  }, [checkDocumentExistsInVault, documents, isDocOnThisDevice, isReadOnlyUnsupported, vaultStatus]);
 
   const checkFolder = React.useCallback(async () => {
-    if (isMobileReadOnly || vaultStatus !== "unlocked") {
+    if (isReadOnlyUnsupported || vaultStatus !== "unlocked") {
       setFolderPath(null);
       return;
     }
@@ -172,24 +176,29 @@ export function StudentDocumentsPanel({
     } finally {
       setCheckingFolder(false);
     }
-  }, [checkStudentFolderInVault, isMobileReadOnly, studentId, studentName, vaultStatus]);
+  }, [checkStudentFolderInVault, isReadOnlyUnsupported, studentId, studentName, vaultStatus]);
 
   React.useEffect(() => {
     void checkFolder();
   }, [checkFolder]);
 
   React.useEffect(() => {
-    if (!isMobileReadOnly && vaultStatus === "unlocked" && documents.length > 0) {
+    if (!isReadOnlyUnsupported && vaultStatus === "unlocked" && documents.length > 0) {
       void verifyAvailability();
     }
-  }, [documents.length, isMobileReadOnly, vaultStatus, verifyAvailability]);
+  }, [documents.length, isReadOnlyUnsupported, vaultStatus, verifyAvailability]);
 
   const handleChooseStorage = async () => {
     setBusySetup(true);
     try {
-      const manifest = await linkVault("Office Computer Documents");
+      const label = getDefaultVaultDeviceLabel(backend);
+      const manifest = await linkVault(label);
       if (manifest) {
-        pwToast.success("Local storage connected");
+        pwToast.success(
+          isOpfsPhone
+            ? `Phone folder storage ready (${manifest.label})`
+            : "Local storage connected"
+        );
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
@@ -278,7 +287,11 @@ export function StudentDocumentsPanel({
   };
 
   const handleOpenDocument = async (doc: StudentDocument) => {
-    if (isMobileReadOnly) return;
+    if (isReadOnlyUnsupported) return;
+    if (!isDocOnThisDevice(doc)) {
+      pwToast.info(`This file is stored on ${doc.vaultLabel || "another device"}.`);
+      return;
+    }
     if (!doc.localRelativePath) {
       pwToast.error("This document does not have a local file attached yet.");
       return;
@@ -286,21 +299,29 @@ export function StudentDocumentsPanel({
     const file = await readDocumentFromVault(doc.localRelativePath);
     if (!file) {
       setAvailabilityMap((prev) => ({ ...prev, [doc.id]: false }));
-      pwToast.error("File missing on this computer");
+      pwToast.error("File missing on this device");
       return;
     }
     setPreviewDoc(doc);
     setPreviewFile(file);
   };
 
+  const handleShareDocument = async (doc: StudentDocument) => {
+    if (!doc.localRelativePath || !isDocOnThisDevice(doc)) return;
+    const file = await readDocumentFromVault(doc.localRelativePath);
+    if (!file) {
+      pwToast.error("File missing on this device");
+      return;
+    }
+    const result = await shareOrSaveFile(file, doc.fileName);
+    if (result === "downloaded") {
+      pwToast.success("Saved to device downloads");
+    }
+  };
+
   const handleDownloadLocal = () => {
     if (!previewFile || !previewDoc) return;
-    const url = URL.createObjectURL(previewFile);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = previewDoc.fileName;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    void shareOrSaveFile(previewFile, previewDoc.fileName);
   };
 
   const handleRenameSubmit = async (e: React.FormEvent) => {
@@ -354,8 +375,8 @@ export function StudentDocumentsPanel({
     }
   };
 
-  // ── 1. STRICT MOBILE READ-ONLY VIEW ─────────────────────────────────────────
-  if (isMobileReadOnly) {
+  // ── 1. FALLBACK READ-ONLY VIEW (UNSUPPORTED BROWSERS ONLY) ──────────────────
+  if (isReadOnlyUnsupported) {
     return (
       <section className="glass-panel p-4 sm:p-5 space-y-4">
         <div className="space-y-1">
@@ -419,27 +440,39 @@ export function StudentDocumentsPanel({
     );
   }
 
-  // ── 2. DESKTOP FIRST-TIME SETUP (UNLINKED) ──────────────────────────────────
+  // ── 2. FIRST-TIME SETUP (DESKTOP FOLDER OR PHONE OPFS STORAGE) ──────────────
   if (vaultStatus === "unlinked") {
     return (
-      <section className="glass-panel p-8 sm:p-10 text-center space-y-4">
+      <section className="glass-panel p-5 sm:p-10 text-center space-y-4">
         <div className="mx-auto h-12 w-12 rounded-[14px] bg-[var(--pw-orange-subtle)] border border-[var(--pw-orange)]/25 flex items-center justify-center text-[var(--pw-orange-text)]">
-          <HardDrive className="h-6 w-6" />
+          {isOpfsPhone ? <Smartphone className="h-6 w-6" /> : <HardDrive className="h-6 w-6" />}
         </div>
         <div className="space-y-1.5 max-w-md mx-auto">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--pw-ink-muted)]">
-            Local Document Storage
+            {isOpfsPhone ? "On-Device Phone Storage" : "Local Document Storage"}
           </p>
-          <h3 className="text-[20px] font-bold text-[var(--pw-ink)]">
-            Keep student documents organized securely on this computer.
+          <h3 className="text-[18px] sm:text-[20px] font-bold text-[var(--pw-ink)] leading-snug">
+            {isOpfsPhone
+              ? "Organize student folders directly on this phone."
+              : "Keep student documents organized securely on this computer."}
           </h3>
-          <p className="text-[13px] text-[var(--pw-ink-secondary)]">
-            Select your main folder once (for example, D:\Pathway CRM Documents). Student folders will be created automatically inside it.
+          <p className="text-[13px] text-[var(--pw-ink-secondary)] leading-relaxed">
+            {isOpfsPhone
+              ? "Creates private Student Name folders inside this app on your phone (zero cloud storage). Use Share anytime to send files to WhatsApp or save to Files."
+              : "Select your main folder once (for example, D:\\Pathway CRM Documents). Student folders will be created automatically inside it."}
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
           <PwButton variant="primary" size="md" loading={busySetup} onClick={handleChooseStorage}>
-            <FolderOpen className="h-4 w-4" /> Choose Storage Location
+            {isOpfsPhone ? (
+              <>
+                <Smartphone className="h-4 w-4" /> Enable Phone Storage
+              </>
+            ) : (
+              <>
+                <FolderOpen className="h-4 w-4" /> Choose Storage Location
+              </>
+            )}
           </PwButton>
         </div>
       </section>
@@ -508,26 +541,33 @@ export function StudentDocumentsPanel({
     );
   }
 
-  // ── 5. DESKTOP CONNECTED STUDENT DOCUMENTS VIEW ─────────────────────────────
+  // ── 5. CONNECTED STUDENT DOCUMENTS VIEW (DESKTOP & PHONE) ───────────────────
   return (
-    <section className="glass-panel p-5 sm:p-6 space-y-5">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <section className="glass-panel p-4 sm:p-6 space-y-4 sm:space-y-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-4">
         <div className="space-y-1 min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--pw-ink-muted)]">
             Student Documents
           </p>
-          <div className="flex flex-wrap items-baseline gap-2.5">
-            <h3 className="text-[20px] font-bold text-[var(--pw-ink)]">{studentName}</h3>
-            <span className="text-[13px] font-medium text-[var(--pw-ink-muted)] tabular-nums">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h3 className="text-[18px] sm:text-[20px] font-bold text-[var(--pw-ink)] break-words">
+              {studentName}
+            </h3>
+            <span className="text-[12.5px] sm:text-[13px] font-medium text-[var(--pw-ink-muted)] tabular-nums">
               {resolvedCode}
             </span>
           </div>
-          <p className="text-[12.5px] text-[var(--pw-success)] inline-flex items-center gap-1.5 font-medium">
-            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Local Storage: Connected
+          <p className="text-[12px] sm:text-[12.5px] text-[var(--pw-success)] inline-flex flex-wrap items-center gap-1.5 font-medium">
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{isOpfsPhone ? "Phone Storage: Ready" : "Local Storage: Connected"}</span>
             {vaultMeta?.label ? (
               <span className="text-[var(--pw-ink-muted)] font-normal">
                 · {vaultMeta.label}
+              </span>
+            ) : null}
+            {isOpfsPhone && storageEstimate && storageEstimate.usageBytes > 0 ? (
+              <span className="text-[var(--pw-ink-muted)] font-normal tabular-nums">
+                · {formatBytesSize(storageEstimate.usageBytes, false)} used
               </span>
             ) : null}
           </p>
@@ -546,11 +586,11 @@ export function StudentDocumentsPanel({
           >
             <Plus className="h-4 w-4" /> Add Documents
           </PwButton>
-          {folderPath ? (
+          {!isOpfsPhone && folderPath ? (
             <PwButton variant="secondary" size="sm" onClick={() => setFolderGuideOpen(true)}>
               <FolderOpen className="h-4 w-4" /> Open Folder
             </PwButton>
-          ) : (
+          ) : !folderPath ? (
             <PwButton
               variant="secondary"
               size="sm"
@@ -559,23 +599,25 @@ export function StudentDocumentsPanel({
             >
               <FolderPlus className="h-4 w-4" /> Create Folder
             </PwButton>
+          ) : null}
+          {!isOpfsPhone && (
+            <PwButton
+              variant="secondary"
+              size="sm"
+              loading={busySetup}
+              onClick={async () => {
+                const confirmed = window.confirm(
+                  "Choose a different main folder on this computer? Files already saved in the previous folder will NOT be moved or deleted."
+                );
+                if (!confirmed) return;
+                await handleChooseStorage();
+                void checkFolder();
+                void verifyAvailability();
+              }}
+            >
+              <HardDrive className="h-4 w-4" /> Change Folder
+            </PwButton>
           )}
-          <PwButton
-            variant="secondary"
-            size="sm"
-            loading={busySetup}
-            onClick={async () => {
-              const confirmed = window.confirm(
-                "Choose a different main folder on this computer? Files already saved in the previous folder will NOT be moved or deleted."
-              );
-              if (!confirmed) return;
-              await handleChooseStorage();
-              void checkFolder();
-              void verifyAvailability();
-            }}
-          >
-            <HardDrive className="h-4 w-4" /> Change Folder
-          </PwButton>
           <PwButton
             variant="ghost"
             size="icon"
@@ -591,9 +633,9 @@ export function StudentDocumentsPanel({
         </div>
       </div>
 
-      {/* Document Table */}
+      {/* Document Table / Mobile Cards */}
       <div className="rounded-[14px] border border-[var(--pw-border)] bg-[var(--pw-surface)] overflow-hidden">
-        <div className="hidden sm:grid grid-cols-[1fr_90px_90px_210px] gap-3 px-4 py-2.5 border-b border-[var(--pw-border)] text-[11px] font-semibold uppercase tracking-wider text-[var(--pw-ink-muted)]">
+        <div className="hidden sm:grid grid-cols-[1fr_90px_90px_250px] gap-3 px-4 py-2.5 border-b border-[var(--pw-border)] text-[11px] font-semibold uppercase tracking-wider text-[var(--pw-ink-muted)]">
           <span>Document Name</span>
           <span>Type</span>
           <span>Date</span>
@@ -601,29 +643,32 @@ export function StudentDocumentsPanel({
         </div>
 
         {documents.length === 0 ? (
-          <div className="p-8 text-center space-y-2">
+          <div className="p-6 sm:p-8 text-center space-y-2">
             <FileText className="h-7 w-7 mx-auto text-[var(--pw-ink-muted)]" />
             <p className="text-[14px] font-semibold text-[var(--pw-ink)]">No documents yet</p>
             <p className="text-[12.5px] text-[var(--pw-ink-muted)]">
-              Click Add Documents to copy downloaded files into this student&apos;s folder.
+              {isOpfsPhone
+                ? "Tap Add Documents to save files from Photos, Camera, or Files into this student's folder on your phone."
+                : "Click Add Documents to copy downloaded files into this student's folder."}
             </p>
           </div>
         ) : (
           <div className="divide-y divide-[var(--pw-border)]">
             {documents.map((doc) => {
-              const checked = doc.id in availabilityMap;
+              const onThisDevice = isDocOnThisDevice(doc);
+              const checked = onThisDevice && doc.id in availabilityMap;
               const exists = availabilityMap[doc.id];
               const isMissing = checked && !exists;
               return (
                 <div
                   key={doc.id}
-                  className="px-4 py-3 flex flex-col sm:grid sm:grid-cols-[1fr_90px_90px_210px] sm:items-center gap-2 sm:gap-3 hover:bg-[var(--pw-surface-subtle)]/50 transition-colors"
+                  className="px-3.5 sm:px-4 py-3 flex flex-col sm:grid sm:grid-cols-[1fr_90px_90px_250px] sm:items-center gap-2 sm:gap-3 hover:bg-[var(--pw-surface-subtle)]/50 transition-colors"
                 >
                   <div className="min-w-0">
                     <p className="text-[14px] font-semibold text-[var(--pw-ink)] break-words [overflow-wrap:anywhere]">
                       {doc.fileName}
                     </p>
-                    <p className="text-[11.5px] text-[var(--pw-ink-muted)] flex flex-wrap items-center gap-2 mt-0.5">
+                    <p className="text-[11.5px] text-[var(--pw-ink-muted)] flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
                       <span>
                         {doc.category === "Other" &&
                         doc.documentType &&
@@ -633,41 +678,65 @@ export function StudentDocumentsPanel({
                       </span>
                       <span>·</span>
                       <span>{doc.fileSize}</span>
+                      <span className="sm:hidden">· {getFileTypeLabel(doc)} · {formatShortDate(doc.uploadDate)}</span>
+                      {!onThisDevice && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E99445]/15 border border-[#E99445]/25 px-2 py-0.5 text-[10.5px] font-medium text-[#8B5912]">
+                          Saved on {doc.vaultLabel || "another device"}
+                        </span>
+                      )}
                       {isMissing && (
                         <span className="inline-flex items-center gap-1 text-[var(--pw-warning)] font-medium">
-                          <AlertTriangle className="h-3 w-3" /> File missing on disk
+                          <AlertTriangle className="h-3 w-3" /> File missing on this device
                         </span>
                       )}
                     </p>
                   </div>
-                  <span className="text-[12px] font-medium text-[var(--pw-ink-secondary)]">
+                  <span className="hidden sm:inline text-[12px] font-medium text-[var(--pw-ink-secondary)]">
                     {getFileTypeLabel(doc)}
                   </span>
-                  <span className="text-[12px] text-[var(--pw-ink-muted)] tabular-nums">
+                  <span className="hidden sm:inline text-[12px] text-[var(--pw-ink-muted)] tabular-nums">
                     {formatShortDate(doc.uploadDate)}
                   </span>
-                  <div className="flex flex-wrap sm:justify-end items-center gap-1.5">
-                    <PwButton
-                      variant="secondary"
-                      size="sm"
-                      disabled={isMissing}
-                      onClick={() => handleOpenDocument(doc)}
-                    >
-                      <Eye className="h-3.5 w-3.5" /> Open
-                    </PwButton>
-                    <PwButton
-                      variant="ghost"
-                      size="icon"
-                      disabled={isMissing || !doc.localRelativePath}
-                      onClick={() => {
-                        setRenameDoc(doc);
-                        setRenameValue(doc.fileName);
-                      }}
-                      aria-label={`Rename ${doc.fileName}`}
-                      title="Rename"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </PwButton>
+                  <div className="flex flex-wrap sm:justify-end items-center gap-1.5 pt-1 sm:pt-0">
+                    {onThisDevice ? (
+                      <>
+                        <PwButton
+                          variant="secondary"
+                          size="sm"
+                          disabled={isMissing}
+                          onClick={() => handleOpenDocument(doc)}
+                        >
+                          <Eye className="h-3.5 w-3.5" /> Open
+                        </PwButton>
+                        <PwButton
+                          variant="ghost"
+                          size="icon"
+                          disabled={isMissing || !doc.localRelativePath}
+                          onClick={() => void handleShareDocument(doc)}
+                          aria-label={`Share or save ${doc.fileName}`}
+                          title="Share / Save to device"
+                        >
+                          <Share2 className="h-3.5 w-3.5" />
+                        </PwButton>
+                        <PwButton
+                          variant="ghost"
+                          size="icon"
+                          disabled={isMissing || !doc.localRelativePath}
+                          onClick={() => {
+                            setRenameDoc(doc);
+                            setRenameValue(doc.fileName);
+                          }}
+                          aria-label={`Rename ${doc.fileName}`}
+                          title="Rename"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </PwButton>
+                      </>
+                    ) : (
+                      <span className="text-[11px] font-medium text-[#77736C] px-1">
+                        Open on host device
+                      </span>
+                    )}
                     <PwButton
                       variant="ghost"
                       size="icon"
@@ -688,8 +757,11 @@ export function StudentDocumentsPanel({
         )}
       </div>
 
-      <p className="text-[12px] text-[var(--pw-ink-muted)]">
+      <p className="text-[12px] text-[var(--pw-ink-muted)] leading-relaxed">
         {documents.length} {documents.length === 1 ? "Document" : "Documents"}
+        {isOpfsPhone
+          ? " · Files added here stay privately on this phone (zero cloud upload). Use the share button to send to WhatsApp or save to Files."
+          : ""}
       </p>
 
       {/* Add Documents Modal (Multi-file copy workflow) */}

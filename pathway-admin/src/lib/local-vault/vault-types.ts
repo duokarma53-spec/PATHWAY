@@ -1,10 +1,25 @@
 export type VaultStatus = "unsupported" | "unlinked" | "locked" | "unlocked";
+export type VaultBackend = "fs_access" | "opfs" | "unsupported";
+
+export interface StorageEstimateInfo {
+  usageBytes: number;
+  quotaBytes: number;
+  persisted: boolean;
+}
+
+export interface StudentFolderSummary {
+  folderName: string;
+  relativeFolderPath: string;
+  fileCount: number;
+  totalBytes: number;
+}
 
 export interface VaultManifestFile {
   vaultId: string;
   label: string;
   version: number;
   createdAt: string;
+  backend?: VaultBackend;
 }
 
 export interface VaultStats {
@@ -46,4 +61,5 @@ export interface FileSystemDirectoryHandleWithPerms extends FileSystemDirectoryH
   queryPermission?: (descriptor?: PermissionDescriptor) => Promise<PermissionState>;
   requestPermission?: (descriptor?: PermissionDescriptor) => Promise<PermissionState>;
   entries?: () => AsyncIterableIterator<[string, FileSystemHandle]>;
+  values?: () => AsyncIterableIterator<FileSystemHandle>;
 }

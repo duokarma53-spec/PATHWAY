@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useLocalVault } from "@/lib/local-vault/vault-context";
 import { formatBytesSize, exportVaultManifestJson } from "@/lib/local-vault/documents-service";
+import { getDefaultVaultDeviceLabel } from "@/lib/local-vault/vault-fs";
 import type { StudentDocument } from "@/lib/crm-types";
 import { toast } from "sonner";
 import {
@@ -37,8 +38,10 @@ interface VaultBannerProps {
 export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: VaultBannerProps) {
   const {
     status,
+    backend,
     vaultMeta,
     stats,
+    storageEstimate,
     pendingSyncCount,
     linkVault,
     unlockVault,
@@ -46,9 +49,16 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
     reconcileVault,
   } = useLocalVault();
 
+  const isOpfsPhone = backend === "opfs";
   const [showLinkDialog, setShowLinkDialog] = React.useState(false);
   const [deviceLabel, setDeviceLabel] = React.useState("Office Laptop Vault");
   const [busy, setBusy] = React.useState(false);
+
+  React.useEffect(() => {
+    setDeviceLabel((prev) =>
+      prev === "Office Laptop Vault" ? getDefaultVaultDeviceLabel(backend) : prev
+    );
+  }, [backend]);
 
   const handleLinkSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,11 +130,13 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
 
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-xs sm:text-sm font-bold text-[var(--ds-text)] truncate">
-                  {status === "unlocked" && `Local Vault Connected: ${vaultMeta?.label || "Laptop"}`}
+                <p className="text-xs sm:text-sm font-bold text-[var(--ds-text)] break-words">
+                  {status === "unlocked" &&
+                    `${isOpfsPhone ? "Phone Storage Ready" : "Local Vault Connected"}: ${vaultMeta?.label || (isOpfsPhone ? "This Phone" : "Laptop")}`}
                   {status === "locked" && "Local Vault Paused (Permission Needed)"}
-                  {status === "unlinked" && "Laptop Local Vault Not Linked"}
-                  {status === "unsupported" && "Metadata & Review Mode (Mobile / Read-Only)"}
+                  {status === "unlinked" &&
+                    (isOpfsPhone ? "Enable Phone Folder Storage" : "Laptop Local Vault Not Linked")}
+                  {status === "unsupported" && "Metadata & Review Mode (Read-Only)"}
                 </p>
 
                 {pendingSyncCount > 0 && (
@@ -134,15 +146,17 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
                 )}
               </div>
 
-              <p className="text-[11px] text-[var(--ds-text-secondary)] mt-0.5">
+              <p className="text-[11px] text-[var(--ds-text-secondary)] mt-0.5 leading-relaxed">
                 {status === "unlocked" &&
-                  `${stats ? `${stats.totalFiles} local files • ${formatBytesSize(stats.totalBytes, false)} on this computer` : "Ready"} — Saved in your Student Documents folder.`}
+                  `${stats ? `${stats.totalFiles} local files · ${formatBytesSize(stats.totalBytes, false)}` : "Ready"}${isOpfsPhone && storageEstimate?.persisted ? " · Protected" : ""} — Saved strictly on this ${isOpfsPhone ? "phone" : "computer"} inside Student folders.`}
                 {status === "locked" &&
-                  "Click Unlock Vault once to access, preview, and upload heavy PDFs from your laptop folder."}
+                  "Tap Unlock Vault once to access, preview, and add student documents."}
                 {status === "unlinked" &&
-                  "Link a folder on your laptop (e.g. D:\\PathwayVault) to store heavy student files locally with instant speed."}
+                  (isOpfsPhone
+                    ? "Keep student folders privately on this phone (zero cloud upload). Use Share anytime to send to WhatsApp or save to Files."
+                    : "Link a folder on your laptop (e.g. D:\\PathwayVault) to store student files locally with instant speed.")}
                 {status === "unsupported" &&
-                  "Raw heavy files stay on the office laptop SSD. You can view details, verify statuses, and request documents from here."}
+                  "This browser does not support on-device folder storage. You can still view metadata and checklists here."}
               </p>
             </div>
           </div>
@@ -152,9 +166,17 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
               <Button
                 size="sm"
                 onClick={() => setShowLinkDialog(true)}
-                className="h-8 text-xs rounded-[9999px]"
+                className="h-9 sm:h-8 text-xs rounded-[9999px]"
               >
-                <HardDrive className="h-3.5 w-3.5 mr-1.5" /> Link Local Folder
+                {isOpfsPhone ? (
+                  <>
+                    <Smartphone className="h-3.5 w-3.5 mr-1.5" /> Enable Phone Storage
+                  </>
+                ) : (
+                  <>
+                    <HardDrive className="h-3.5 w-3.5 mr-1.5" /> Link Local Folder
+                  </>
+                )}
               </Button>
             )}
 
@@ -204,15 +226,17 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
                   Sync
                 </Button>
 
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => setShowLinkDialog(true)}
-                  className="h-8 text-xs rounded-[9999px]"
-                >
-                  <HardDrive className="h-3.5 w-3.5 mr-1.5" /> Change Folder
-                </Button>
+                {!isOpfsPhone && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => setShowLinkDialog(true)}
+                    className="h-8 text-xs rounded-[9999px]"
+                  >
+                    <HardDrive className="h-3.5 w-3.5 mr-1.5" /> Change Folder
+                  </Button>
+                )}
 
                 {documents.length > 0 && (
                   <Button
@@ -250,25 +274,33 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
         <DialogContent className="sm:max-w-[460px]">
           <DialogHeader>
             <DialogTitle className="text-[18px] font-bold flex items-center gap-2">
-              <HardDrive className="h-4 w-4 text-[#B45D14] shrink-0" />
-              <span>Link Storage Folder</span>
+              {isOpfsPhone ? (
+                <Smartphone className="h-4 w-4 text-[#B45D14] shrink-0" />
+              ) : (
+                <HardDrive className="h-4 w-4 text-[#B45D14] shrink-0" />
+              )}
+              <span>{isOpfsPhone ? "Enable Phone Folder Storage" : "Link Storage Folder"}</span>
             </DialogTitle>
             <DialogDescription className="text-[13px] text-[#6B665F]">
-              Choose a dedicated folder on this computer (for example, D:\Pathway CRM Documents). Actual files stay strictly on this computer.
+              {isOpfsPhone
+                ? "Student folders will be stored privately inside Pathway on this phone — no files are uploaded to the cloud."
+                : "Choose a dedicated folder on this computer (for example, D:\\Pathway CRM Documents). Actual files stay strictly on this computer."}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleLinkSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <Label className="text-[12.5px] font-medium text-[#33312E]">Computer Label</Label>
+              <Label className="text-[12.5px] font-medium text-[#33312E]">
+                {isOpfsPhone ? "Device Name" : "Computer Label"}
+              </Label>
               <Input
                 value={deviceLabel}
                 onChange={(e) => setDeviceLabel(e.target.value)}
-                placeholder="e.g. Office Computer"
+                placeholder={isOpfsPhone ? "e.g. Hatim's iPhone" : "e.g. Office Computer"}
                 required
                 className="rounded-[12px] h-10 text-[13.5px]"
               />
               <p className="text-[11.5px] text-[#77736C]">
-                Shown on mobile so staff know which computer holds the student files.
+                Shown on other devices so staff know which device holds these student files.
               </p>
             </div>
             <DialogFooter>
@@ -285,7 +317,13 @@ export function VaultBanner({ documents = [], onVerifyIntegrity, verifying }: Va
                 disabled={busy}
                 className="bg-[#E99445] hover:bg-[#DF8633] text-white rounded-full text-[13px] font-semibold"
               >
-                {busy ? "Opening Folder Picker..." : "Choose Folder"}
+                {busy
+                  ? isOpfsPhone
+                    ? "Setting Up..."
+                    : "Opening Folder Picker..."
+                  : isOpfsPhone
+                    ? "Enable Storage"
+                    : "Choose Folder"}
               </Button>
             </DialogFooter>
           </form>

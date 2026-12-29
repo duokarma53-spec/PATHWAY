@@ -6,9 +6,12 @@ import dynamic from "next/dynamic"
 import {
   Activity,
   ArrowUpRight,
+  Calendar,
   CreditCard,
+  FileText,
   IndianRupee,
   PanelRight,
+  Plus,
   Users,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
@@ -37,6 +40,7 @@ import {
 } from "@/components/design-system"
 import { LiquidCompactEmpty } from "@/components/liquid/liquid-compact-empty"
 import { DashboardAiAdvisor } from "@/components/dashboard/dashboard-ai-advisor"
+import { InlineMobileSummaryPanel } from "@/components/layout/right-summary-sidebar"
 import { LiquidFlipClock } from "@/components/layout/liquid-flip-clock"
 import type { AnalyticsChartPoint } from "@/components/liquid/today-enquiries-chart"
 import { cn } from "@/lib/utils"
@@ -1201,10 +1205,10 @@ export function DashboardClientView() {
         />
       )}
 
-      {/* 2. Row 1: 4 Equal-Weight KPI Cards (.glass-card) */}
+      {/* 2. Row 1: 4 Equal-Weight KPI Cards (.glass-card) — 2x2 grid on phones */}
       <section
         aria-label="Key metrics"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5"
       >
         {loading ? (
           <>
@@ -1218,18 +1222,18 @@ export function DashboardClientView() {
             {/* KPI 1 — Orange Bars: Active Students */}
             <Link
               href="/students"
-              className="glass-card glass-card-interactive rounded-[20px] p-3.5 flex flex-col justify-between min-h-[126px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
+              className="glass-card glass-card-interactive rounded-[18px] sm:rounded-[20px] p-3 sm:p-3.5 flex flex-col justify-between min-h-[108px] sm:min-h-[126px] min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-semibold text-[#585651] truncate">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] sm:text-[12px] font-semibold text-[#585651] truncate">
                   Active Students
                 </span>
-                <span className="h-6 w-6 rounded-full bg-[#E99445]/16 text-[#E99445] flex items-center justify-center shrink-0">
+                <span className="h-6 w-6 rounded-full bg-[#E99445]/15 text-[#E99445] flex items-center justify-center shrink-0">
                   <Users className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
               </div>
 
-              <div className="my-2 flex items-end justify-between gap-1.5 h-9 px-0.5" aria-hidden="true">
+              <div className="my-1.5 sm:my-2 flex items-end justify-between gap-1 h-7 sm:h-9 px-0.5" aria-hidden="true">
                 {kpiBarPattern.map((h, i) => (
                   <span
                     key={i}
@@ -1237,16 +1241,16 @@ export function DashboardClientView() {
                       "w-[3px] rounded-full transition-all",
                       i % 2 === 0 ? "bg-[#E99445]" : "bg-[#E99445]/35"
                     )}
-                    style={{ height: `${h}px` }}
+                    style={{ height: `${Math.max(6, Math.round(h * 0.85))}px` }}
                   />
                 ))}
               </div>
 
-              <div className="flex items-baseline gap-1.5">
-                <span className="font-display text-[22px] font-bold text-[#33312E] tabular-nums leading-none">
+              <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                <span className="font-display text-[19px] sm:text-[22px] font-bold text-[#33312E] tabular-nums leading-none">
                   {activeStudents.length}
                 </span>
-                <span className="text-[11px] text-[#77736C] truncate">
+                <span className="text-[10.5px] sm:text-[11px] text-[#77736C] truncate">
                   of {filteredStudents.length} total
                 </span>
               </div>
@@ -1255,19 +1259,19 @@ export function DashboardClientView() {
             {/* KPI 2 — Pink Pulse Sparkline: Follow-ups & Sessions Today */}
             <Link
               href="/tasks"
-              className="glass-card glass-card-interactive rounded-[20px] p-3.5 flex flex-col justify-between min-h-[126px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
+              className="glass-card glass-card-interactive rounded-[18px] sm:rounded-[20px] p-3 sm:p-3.5 flex flex-col justify-between min-h-[108px] sm:min-h-[126px] min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-semibold text-[#585651] truncate">
-                  Today&apos;s Follow-ups
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] sm:text-[12px] font-semibold text-[#585651] truncate">
+                  Follow-ups
                 </span>
-                <span className="h-6 w-6 rounded-full bg-[#C84979]/14 text-[#C84979] flex items-center justify-center shrink-0">
+                <span className="h-6 w-6 rounded-full bg-[#C84979]/15 text-[#C84979] flex items-center justify-center shrink-0">
                   <Activity className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
               </div>
 
-              <div className="my-2 flex items-center justify-center h-9" aria-hidden="true">
-                <svg viewBox="0 0 120 34" className="w-full h-8 overflow-visible">
+              <div className="my-1.5 sm:my-2 flex items-center justify-center h-7 sm:h-9" aria-hidden="true">
+                <svg viewBox="0 0 120 34" className="w-full h-7 sm:h-8 overflow-visible">
                   <path
                     d="M4 22 L28 19 L46 25 L66 15 L84 24 L102 10 L116 20"
                     fill="none"
@@ -1279,12 +1283,12 @@ export function DashboardClientView() {
                 </svg>
               </div>
 
-              <div className="flex items-baseline gap-1.5">
-                <span className="font-display text-[22px] font-bold text-[#C84979] tabular-nums leading-none">
+              <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                <span className="font-display text-[19px] sm:text-[22px] font-bold text-[#C84979] tabular-nums leading-none">
                   {followUpsTodayCount}
                 </span>
-                <span className="text-[11px] text-[#77736C] truncate">
-                  due &amp; uncontacted today
+                <span className="text-[10.5px] sm:text-[11px] text-[#77736C] truncate">
+                  due today
                 </span>
               </div>
             </Link>
@@ -1292,50 +1296,50 @@ export function DashboardClientView() {
             {/* KPI 3 — Green Circular Progress Ring: Monthly Revenue / Collections */}
             <Link
               href="/payments"
-              className="glass-card glass-card-interactive rounded-[20px] p-3.5 flex flex-col justify-between min-h-[126px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
+              className="glass-card glass-card-interactive rounded-[18px] sm:rounded-[20px] p-3 sm:p-3.5 flex flex-col justify-between min-h-[108px] sm:min-h-[126px] min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-semibold text-[#585651] truncate">
-                  Monthly Collections
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] sm:text-[12px] font-semibold text-[#585651] truncate">
+                  Collections
                 </span>
-                <span className="h-6 w-6 rounded-full bg-[#59AD58]/16 text-[#3B8E3A] flex items-center justify-center shrink-0">
+                <span className="h-6 w-6 rounded-full bg-[#59AD58]/15 text-[#3B8E3A] flex items-center justify-center shrink-0">
                   <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
               </div>
 
-              <div className="my-1.5 flex items-center justify-center">
+              <div className="my-1 sm:my-1.5 flex items-center justify-center">
                 <CircularProgressRing
                   percent={isOwner ? paymentStats.monthlyPct : 0}
-                  size={44}
+                  size={40}
                   strokeWidth={4}
                   color="#59AD58"
                   label={isOwner ? `${paymentStats.monthlyPct}%` : "—"}
                 />
               </div>
 
-              <div className="flex items-baseline gap-1.5">
-                <span className="font-display text-[22px] font-bold text-[#3B8E3A] tabular-nums leading-none">
+              <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                <span className="font-display text-[18px] sm:text-[22px] font-bold text-[#3B8E3A] tabular-nums leading-none">
                   {isOwner ? formatCompactInr(paymentStats.monthlyCollected) : "Restricted"}
                 </span>
-                <span className="text-[11px] text-[#77736C] truncate">this month</span>
+                <span className="text-[10.5px] sm:text-[11px] text-[#77736C] truncate">this month</span>
               </div>
             </Link>
 
             {/* KPI 4 — Blue Meter Bars: Pending Tuition / Consultancy Dues */}
             <Link
               href="/payments"
-              className="glass-card glass-card-interactive rounded-[20px] p-3.5 flex flex-col justify-between min-h-[126px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
+              className="glass-card glass-card-interactive rounded-[18px] sm:rounded-[20px] p-3 sm:p-3.5 flex flex-col justify-between min-h-[108px] sm:min-h-[126px] min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E99445]"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-semibold text-[#585651] truncate">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[11px] sm:text-[12px] font-semibold text-[#585651] truncate">
                   Pending Dues
                 </span>
-                <span className="h-6 w-6 rounded-full bg-[#2876C5]/14 text-[#2876C5] flex items-center justify-center shrink-0">
+                <span className="h-6 w-6 rounded-full bg-[#2876C5]/15 text-[#2876C5] flex items-center justify-center shrink-0">
                   <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
               </div>
 
-              <div className="my-2 flex items-center justify-between gap-1.5 h-9 px-0.5" aria-hidden="true">
+              <div className="my-1.5 sm:my-2 flex items-center justify-between gap-1 h-7 sm:h-9 px-0.5" aria-hidden="true">
                 {duesBarPattern.map((h, i) => (
                   <span
                     key={i}
@@ -1343,16 +1347,16 @@ export function DashboardClientView() {
                       "w-[3px] rounded-full transition-all",
                       i % 2 === 0 ? "bg-[#2876C5]" : "bg-[#2876C5]/35"
                     )}
-                    style={{ height: `${h}px` }}
+                    style={{ height: `${Math.max(6, Math.round(h * 0.85))}px` }}
                   />
                 ))}
               </div>
 
-              <div className="flex items-baseline gap-1.5">
-                <span className="font-display text-[22px] font-bold text-[#2876C5] tabular-nums leading-none">
+              <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                <span className="font-display text-[18px] sm:text-[22px] font-bold text-[#2876C5] tabular-nums leading-none">
                   {isOwner ? formatCompactInr(paymentStats.outstanding) : "Restricted"}
                 </span>
-                <span className="text-[11px] text-[#77736C] truncate">
+                <span className="text-[10.5px] sm:text-[11px] text-[#77736C] truncate">
                   {isOwner ? `${paymentStats.duesCount} dues` : "owner only"}
                 </span>
               </div>
@@ -1360,6 +1364,40 @@ export function DashboardClientView() {
           </>
         )}
       </section>
+
+      {/* Phone-only Quick Operations Strip */}
+      <nav aria-label="Quick mobile actions" className="lg:hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+        <button
+          type="button"
+          onClick={() => setLeadModalOpen(true)}
+          className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-[#E99445] text-white px-3.5 py-2 text-[12px] font-semibold shadow-sm active:scale-[0.98] transition-transform cursor-pointer"
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>New Enquiry</span>
+        </button>
+        <Link
+          href="/payments?new=1"
+          className="shrink-0 glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-semibold text-[#33312E] active:scale-[0.98] transition-transform"
+        >
+          <IndianRupee className="h-3.5 w-3.5 text-[#3B8E3A]" aria-hidden="true" />
+          <span>Record Fee</span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => setAppointmentModalOpen(true)}
+          className="shrink-0 glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-semibold text-[#33312E] active:scale-[0.98] transition-transform cursor-pointer"
+        >
+          <Calendar className="h-3.5 w-3.5 text-[#B45D14]" aria-hidden="true" />
+          <span>Schedule</span>
+        </button>
+        <Link
+          href="/documents"
+          className="shrink-0 glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-semibold text-[#33312E] active:scale-[0.98] transition-transform"
+        >
+          <FileText className="h-3.5 w-3.5 text-[#2876C5]" aria-hidden="true" />
+          <span>Documents</span>
+        </Link>
+      </nav>
 
       {!loading && duplicateLeadCount > 0 && (
         <div className="glass-pill rounded-[16px] px-4 py-3 border border-[#E99445]/40 bg-[#E99445]/12 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -1398,27 +1436,28 @@ export function DashboardClientView() {
               </p>
             </div>
 
-            <div className="glass-pill inline-flex items-center rounded-full p-0.5">
+            <div className="glass-pill inline-flex max-w-full items-center rounded-full p-0.5 overflow-x-auto no-scrollbar">
               {(
                 [
-                  { id: "7d", label: "7 days" },
-                  { id: "30d", label: "30 days" },
-                  { id: "90d", label: "90 days" },
-                  { id: "12m", label: "12 months" },
-                ] as { id: ChartRange; label: string }[]
+                  { id: "7d", label: "7d", full: "7 days" },
+                  { id: "30d", label: "30d", full: "30 days" },
+                  { id: "90d", label: "90d", full: "90 days" },
+                  { id: "12m", label: "12m", full: "12 months" },
+                ] as { id: ChartRange; label: string; full: string }[]
               ).map((r) => (
                 <button
                   key={r.id}
                   type="button"
                   onClick={() => setChartRange(r.id)}
                   className={cn(
-                    "px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap",
+                    "px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0",
                     chartRange === r.id
                       ? "bg-[#E99445] text-white shadow-sm"
                       : "text-[#77736C] hover:text-[#33312E]"
                   )}
                 >
-                  {r.label}
+                  <span className="sm:hidden">{r.label}</span>
+                  <span className="hidden sm:inline">{r.full}</span>
                 </button>
               ))}
             </div>
@@ -1657,6 +1696,9 @@ export function DashboardClientView() {
 
       {/* Dashboard-only AI Advisor (Powered by DuoKarma AI) */}
       <DashboardAiAdvisor />
+
+      {/* Full Live Calendar, Upcoming Sessions & Follow-up Alerts inline on Phone & Tablet */}
+      <InlineMobileSummaryPanel />
 
       {/* Modals preserved cleanly */}
       {searchOpen && (

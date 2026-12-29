@@ -987,7 +987,91 @@ export function ApplicationsClientView() {
       ) : viewMode === "table" ? (
         <div className="gymos-table overflow-hidden">
           <div className="relative z-[3]">
-          <div className="overflow-x-auto">
+          {/* Mobile Card List (< 768px) */}
+          <div className="md:hidden divide-y divide-[#8F8270]/15">
+            {pagedApps.map((app) => {
+              const digits = app.studentPhone.replace(/[^0-9]/g, "")
+              return (
+                <div
+                  key={app.id}
+                  onClick={() => openDrawer(app)}
+                  className="p-3.5 space-y-2.5 active:bg-white/40 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="min-w-0">
+                      <p className="text-[14.5px] font-semibold text-[var(--pw-ink)] break-words leading-snug">
+                        {app.studentName}
+                      </p>
+                      <p className="text-[12.5px] font-medium text-[var(--pw-ink-secondary)] mt-0.5 break-words">
+                        {app.university}
+                      </p>
+                      <p className="text-[11.5px] text-[var(--pw-ink-muted)] mt-0.5 break-words">
+                        {app.course} · {app.country} · {app.intake}
+                      </p>
+                    </div>
+                    <PwStatusBadge status={app.status} />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[var(--pw-ink-secondary)]">
+                    <span className="truncate max-w-[200px]">{STAGE_NEXT_ACTION[app.status]}</span>
+                    <span className="tabular-nums font-medium shrink-0">Due: {app.deadline}</span>
+                  </div>
+
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 pt-0.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      {app.studentPhone && (
+                        <>
+                          <a
+                            href={`tel:${app.studentPhone}`}
+                            className="h-9 px-3 rounded-full border border-[var(--pw-border)] bg-[var(--pw-surface)] text-[var(--pw-ink)] inline-flex items-center gap-1.5 text-[12px] font-medium"
+                            aria-label={`Call ${app.studentName}`}
+                          >
+                            <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Call</span>
+                          </a>
+                          <a
+                            href={`https://wa.me/${digits}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="h-9 px-3 rounded-full border border-[var(--pw-border)] bg-[var(--pw-success-soft)] text-[var(--pw-success)] inline-flex items-center gap-1.5 text-[12px] font-medium"
+                            aria-label={`WhatsApp ${app.studentName}`}
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Chat</span>
+                          </a>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <PwButton
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => openEditModal(app)}
+                        className="h-9 rounded-full"
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> Edit
+                      </PwButton>
+                      <PwButton
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => handleDeleteApplication(app.id, app.applicationCode)}
+                        aria-label={`Delete application ${app.applicationCode}`}
+                      >
+                        <Trash2 className="h-4 w-4 text-[var(--pw-danger)]" />
+                      </PwButton>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-[14px] tabular-nums">
               <thead>
                 <tr className="border-b border-[#8F8270]/20 text-[#77736C]">

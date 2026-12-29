@@ -799,7 +799,105 @@ export function TasksClientView({ defaultCategory }: { defaultCategory?: string 
       ) : (
         <div className="gymos-table overflow-hidden">
           <div className="relative z-[3]">
-          <div className="overflow-x-auto">
+          {/* Mobile Card List (< 768px) */}
+          <div className="md:hidden divide-y divide-[#8F8270]/15">
+            {pagedTasks.map((t) => {
+              const isCompleted = t.status === "Completed"
+              const isOverdue = t.status === "Overdue"
+              return (
+                <div key={t.id} className="p-3.5 space-y-2.5">
+                  <div className="flex items-start gap-3">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleTask(t.id)}
+                      aria-label={isCompleted ? `Reopen ${t.title}` : `Complete ${t.title}`}
+                      className={`mt-0.5 h-6 w-6 rounded-[7px] border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                        isCompleted
+                          ? "bg-[#E99445] border-[#E99445] text-white"
+                          : "border-[#8F8270]/45 bg-white/70"
+                      }`}
+                    >
+                      {isCompleted && <CheckCircle2 className="h-4 w-4" />}
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <p
+                          className={`text-[14px] font-semibold leading-snug break-words ${
+                            isCompleted
+                              ? "line-through text-[var(--pw-ink-muted)]"
+                              : "text-[var(--pw-ink)]"
+                          }`}
+                        >
+                          {t.title}
+                        </p>
+                        <PwStatusBadge
+                          status={t.priority}
+                          tone={
+                            t.priority === "Urgent"
+                              ? "danger"
+                              : t.priority === "High"
+                              ? "orange"
+                              : t.priority === "Low"
+                              ? "neutral"
+                              : "warning"
+                          }
+                        />
+                      </div>
+                      <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-0.5 break-words">
+                        {t.entityName} · {t.category}
+                      </p>
+                      <p
+                        className={`text-[11.5px] mt-1 flex items-center gap-1 tabular-nums ${
+                          isOverdue
+                            ? "text-[var(--pw-danger)] font-semibold"
+                            : "text-[var(--pw-ink-muted)]"
+                        }`}
+                      >
+                        <Clock className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          {formatIstDate(t.dueDate)} · {formatIstTime(t.dueDate)}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pl-9">
+                    <PwButton
+                      type="button"
+                      size="sm"
+                      variant={isCompleted ? "secondary" : "primary"}
+                      onClick={() => handleToggleTask(t.id)}
+                      className="h-9 rounded-full"
+                    >
+                      {isCompleted ? "Reopen" : "Mark Done"}
+                    </PwButton>
+                    <div className="flex items-center gap-1">
+                      <PwButton
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => openEditModal(t)}
+                        aria-label={`Edit ${t.title}`}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </PwButton>
+                      <PwButton
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => handleDeleteTask(t.id, t.title)}
+                        aria-label={`Delete ${t.title}`}
+                      >
+                        <Trash2 className="h-4 w-4 text-[var(--pw-danger)]" />
+                      </PwButton>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-[14px] tabular-nums">
               <thead>
                 <tr className="border-b border-[#8F8270]/20 text-[#77736C]">

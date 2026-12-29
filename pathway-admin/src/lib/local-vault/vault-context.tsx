@@ -6,6 +6,9 @@ import { getCachedAuthUser } from "@/lib/cache/crm-cache";
 import type {
   FileSystemDirectoryHandleWithPerms,
   PendingDocumentSync,
+  StorageEstimateInfo,
+  StudentFolderSummary,
+  VaultBackend,
   VaultManifestFile,
   VaultStats,
   VaultStatus,
@@ -23,15 +26,22 @@ import {
   checkStudentFolderExists,
   checkVaultPermission,
   computeFileSha256,
+  detectVaultBackend,
   ensureStudentFolder,
   ensureStudentsRootDirectory,
   fileExistsInVault,
+  getDefaultVaultDeviceLabel,
+  getOpfsRootDirectory,
+  getStorageEstimateInfo,
+  hasExistingOpfsManifest,
   isLocalVaultSupported,
+  listStudentFoldersInVault,
   moveFileToTrash,
   pickVaultDirectory,
   readFileFromVault,
   readOrInitVaultManifest,
   renameFileInVault,
+  requestPersistentStorage,
   resolveUniqueStudentFilePath,
   scanVaultDirectoryStats,
   writeFileToVault,
@@ -60,13 +70,16 @@ interface SaveLocalDocResult {
 
 interface LocalVaultContextValue {
   status: VaultStatus;
+  backend: VaultBackend;
   vaultMeta: VaultManifestFile | null;
   stats: VaultStats | null;
+  storageEstimate: StorageEstimateInfo | null;
   pendingSyncCount: number;
   linkVault: (preferredLabel?: string) => Promise<VaultManifestFile | null>;
   unlockVault: () => Promise<boolean>;
   disconnectVault: () => Promise<void>;
   refreshStats: () => Promise<VaultStats | null>;
+  listStudentFolders: () => Promise<StudentFolderSummary[]>;
   checkStudentFolderInVault: (studentId: string, studentName: string) => Promise<string | null>;
   ensureStudentFolderInVault: (studentName: string, studentId?: string) => Promise<string | null>;
   saveDocumentToVault: (input: SaveLocalDocInput) => Promise<SaveLocalDocResult>;
@@ -89,9 +102,11 @@ const LocalVaultContext = React.createContext<LocalVaultContextValue | null>(nul
 
 export function LocalVaultProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = React.useState<VaultStatus>("unlinked");
+  const [backend, setBackend] = React.useState<VaultBackend>("unsupported");
   const [handle, setHandle] = React.useState<FileSystemDirectoryHandleWithPerms | null>(null);
   const [vaultMeta, setVaultMeta] = React.useState<VaultManifestFile | null>(null);
   const [stats, setStats] = React.useState<VaultStats | null>(null);
+  const [storageEstimate, setStorageEstimate] = React.useState<StorageEstimateInfo | null>(null);
   const [pendingSyncCount, setPendingSyncCount] = React.useState(0);
 
   const registerVaultDevice = React.useCallback(
@@ -148,6 +163,8 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
     async (dirHandle: FileSystemDirectoryHandleWithPerms, manifest?: VaultManifestFile | null) => {
       const nextStats = await scanVaultDirectoryStats(dirHandle);
       setStats(nextStats);
+      const est = await getStorageEstimateInfo();
+      if (est) setStorageEstimate(est);
       if (manifest) {
         await registerVaultDevice(manifest, nextStats);
       }
@@ -188,12 +205,15 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
     [flushOfflineQueue, refreshStatsWithHandle]
   );
 
-  // Boot: detect File System Access API & restore saved handle
+  // Boot: detect desktop File System Access API OR mobile/iOS OPFS private folder vault
   React.useEffect(() => {
     let cancelled = false;
 
     async function init() {
-      if (!isLocalVaultSupported()) {
+      const detected = detectVaultBackend();
+      if (!cancelled) setBackend(detected);
+
+      if (detected === "unsupported") {
         setStatus("unsupported");
         return;
       }
@@ -205,6 +225,35 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
         // Ignore IDB init error
       }
 
+      // On Android/iOS phones (and browsers without showDirectoryPicker), auto-connect OPFS vault
+      if (detected === "opfs") {
+        try {
+          const exists = await hasExistingOpfsManifest();
+          if (cancelled) return;
+          if (!exists) {
+            const est = await getStorageEstimateInfo();
+            if (!cancelled && est) setStorageEstimate(est);
+            setStatus("unlinked");
+            return;
+          }
+          const root = await getOpfsRootDirectory();
+          const manifest = await readOrInitVaultManifest(
+            root,
+            getDefaultVaultDeviceLabel("opfs"),
+            "opfs"
+          );
+          if (cancelled) return;
+          setHandle(root);
+          setVaultMeta(manifest);
+          setStatus("unlocked");
+          await reconcileWithHandle(root, manifest);
+        } catch {
+          if (!cancelled) setStatus("unlinked");
+        }
+        return;
+      }
+
+      // Desktop File System Access API flow (unchanged)
       try {
         const saved = await loadVaultHandle();
         if (!saved || cancelled) {
@@ -219,7 +268,11 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
           return;
         }
 
-        const manifest = await readOrInitVaultManifest(saved, saved.name || "Office Laptop Vault");
+        const manifest = await readOrInitVaultManifest(
+          saved,
+          saved.name || getDefaultVaultDeviceLabel("fs_access"),
+          "fs_access"
+        );
         if (cancelled) return;
         setVaultMeta(manifest);
         setStatus("unlocked");
@@ -242,9 +295,28 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
 
   const linkVault = React.useCallback(
     async (preferredLabel?: string): Promise<VaultManifestFile | null> => {
-      if (!isLocalVaultSupported()) {
+      const detected = detectVaultBackend();
+      setBackend(detected);
+
+      if (detected === "unsupported") {
         setStatus("unsupported");
         return null;
+      }
+
+      if (detected === "opfs") {
+        await requestPersistentStorage();
+        const root = await getOpfsRootDirectory();
+        const manifest = await readOrInitVaultManifest(
+          root,
+          preferredLabel || getDefaultVaultDeviceLabel("opfs"),
+          "opfs"
+        );
+        await ensureStudentsRootDirectory(root);
+        setHandle(root);
+        setVaultMeta(manifest);
+        setStatus("unlocked");
+        await reconcileWithHandle(root, manifest);
+        return manifest;
       }
 
       const picked = await pickVaultDirectory();
@@ -256,7 +328,8 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
 
       const manifest = await readOrInitVaultManifest(
         picked,
-        preferredLabel || picked.name || "Office Computer Documents"
+        preferredLabel || picked.name || getDefaultVaultDeviceLabel("fs_access"),
+        "fs_access"
       );
       await ensureStudentsRootDirectory(picked);
       await saveVaultHandle(picked);
@@ -270,6 +343,27 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
   );
 
   const unlockVault = React.useCallback(async (): Promise<boolean> => {
+    const detected = detectVaultBackend();
+    if (detected === "opfs") {
+      try {
+        await requestPersistentStorage();
+        const root = await getOpfsRootDirectory();
+        const manifest = await readOrInitVaultManifest(
+          root,
+          getDefaultVaultDeviceLabel("opfs"),
+          "opfs"
+        );
+        setHandle(root);
+        setVaultMeta(manifest);
+        setStatus("unlocked");
+        await reconcileWithHandle(root, manifest);
+        return true;
+      } catch {
+        setStatus("unlinked");
+        return false;
+      }
+    }
+
     if (!handle) return false;
     const granted = await checkVaultPermission(handle, true);
     if (!granted) {
@@ -277,7 +371,11 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
       return false;
     }
 
-    const manifest = await readOrInitVaultManifest(handle, handle.name || "Office Laptop Vault");
+    const manifest = await readOrInitVaultManifest(
+      handle,
+      handle.name || getDefaultVaultDeviceLabel("fs_access"),
+      "fs_access"
+    );
     setVaultMeta(manifest);
     setStatus("unlocked");
     await reconcileWithHandle(handle, manifest);
@@ -285,17 +383,24 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
   }, [handle, reconcileWithHandle]);
 
   const disconnectVault = React.useCallback(async (): Promise<void> => {
-    await clearVaultHandle();
+    if (backend === "fs_access") {
+      await clearVaultHandle();
+    }
     setHandle(null);
     setVaultMeta(null);
     setStats(null);
     setStatus(isLocalVaultSupported() ? "unlinked" : "unsupported");
-  }, []);
+  }, [backend]);
 
   const refreshStats = React.useCallback(async (): Promise<VaultStats | null> => {
     if (!handle || status !== "unlocked") return null;
     return refreshStatsWithHandle(handle, vaultMeta);
   }, [handle, status, vaultMeta, refreshStatsWithHandle]);
+
+  const listStudentFolders = React.useCallback(async (): Promise<StudentFolderSummary[]> => {
+    if (!handle || status !== "unlocked") return [];
+    return listStudentFoldersInVault(handle);
+  }, [handle, status]);
 
   const checkStudentFolderInVault = React.useCallback(
     async (studentId: string, studentName: string): Promise<string | null> => {
@@ -504,13 +609,16 @@ export function LocalVaultProvider({ children }: { children: React.ReactNode }) 
 
   const value: LocalVaultContextValue = {
     status,
+    backend,
     vaultMeta,
     stats,
+    storageEstimate,
     pendingSyncCount,
     linkVault,
     unlockVault,
     disconnectVault,
     refreshStats,
+    listStudentFolders,
     checkStudentFolderInVault,
     ensureStudentFolderInVault,
     saveDocumentToVault,

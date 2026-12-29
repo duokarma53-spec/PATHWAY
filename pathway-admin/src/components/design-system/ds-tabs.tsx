@@ -74,7 +74,7 @@ export function PwTabs<T extends string = string>({
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        "glass-pill relative w-full items-center gap-1 rounded-[18px] p-1.5 sm:inline-flex sm:w-auto sm:flex-wrap sm:gap-1 sm:rounded-full sm:p-1",
+        "glass-pill relative w-full items-center gap-1 rounded-[18px] p-1 sm:inline-flex sm:w-auto sm:flex-wrap sm:gap-1 sm:rounded-full sm:p-1",
         mobileLayoutClass,
         className
       )}

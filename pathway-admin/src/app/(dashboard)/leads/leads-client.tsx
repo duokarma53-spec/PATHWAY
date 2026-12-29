@@ -1335,7 +1335,117 @@ export function LeadsClientView({
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto custom-scrollbar">
+            {/* Mobile Card List (< 768px) */}
+            <div className="md:hidden divide-y divide-[#8F8270]/15">
+              {pagedLeads.map((lead) => {
+                const isSelected = selectedLeads.includes(lead.id)
+                const cleanPhone = (lead.phone || "").replace(/[^0-9]/g, "")
+                return (
+                  <div
+                    key={lead.id}
+                    onClick={() => openLeadDrawer(lead)}
+                    className={`p-3.5 space-y-2.5 transition-colors cursor-pointer ${
+                      isSelected ? "bg-[#E99445]/15" : "active:bg-white/40"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${lead.name}`}
+                          checked={isSelected}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={() => handleSelectLead(lead.id)}
+                          className="mt-1 h-4 w-4 rounded border-[var(--pw-border-strong)] accent-[var(--pw-orange)] shrink-0 cursor-pointer"
+                        />
+                        <div className="min-w-0">
+                          <Link
+                            href={`/leads/${lead.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-[14.5px] font-semibold text-[var(--pw-ink)] hover:text-[var(--pw-orange)] break-words leading-snug block"
+                          >
+                            {lead.name}
+                          </Link>
+                          <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-0.5 break-words">
+                            {lead.course} · {lead.preferredDestination}
+                          </p>
+                          <p className="text-[11.5px] text-[var(--pw-ink-muted)] mt-0.5 tabular-nums">
+                            {lead.phone || "No phone"} · {lead.leadSource}
+                            {lead.createdDate ? ` · ${lead.createdDate}` : ""}
+                          </p>
+                        </div>
+                      </div>
+                      <PwStatusBadge status={lead.status} />
+                    </div>
+
+                    {dupReasonsMap.get(lead.id) && (
+                      <div className="flex flex-wrap gap-1 pl-6">
+                        {dupReasonsMap.get(lead.id)!.map((reason) => (
+                          <span
+                            key={reason}
+                            className="inline-flex items-center rounded-full bg-[#E99445]/15 border border-[#E99445]/35 px-2 py-0.5 text-[10.5px] font-semibold text-[#8F4A0E]"
+                          >
+                            {reason}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-2 pl-6 pt-0.5"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        {cleanPhone && (
+                          <>
+                            <a
+                              href={`tel:${lead.phone}`}
+                              className="h-9 px-3 rounded-full border border-[var(--pw-border)] bg-[var(--pw-surface)] text-[var(--pw-ink)] inline-flex items-center gap-1.5 text-[12px] font-medium"
+                              aria-label={`Call ${lead.name}`}
+                            >
+                              <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Call</span>
+                            </a>
+                            <a
+                              href={`https://wa.me/${cleanPhone}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="h-9 px-3 rounded-full border border-[var(--pw-border)] bg-[var(--pw-success-soft)] text-[var(--pw-success)] inline-flex items-center gap-1.5 text-[12px] font-medium"
+                              aria-label={`WhatsApp ${lead.name}`}
+                            >
+                              <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Chat</span>
+                            </a>
+                          </>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <PwButton
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => openLeadDrawer(lead)}
+                          className="h-9 rounded-full"
+                        >
+                          Open
+                        </PwButton>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteLead(lead.id, lead.name)}
+                          className="h-9 w-9 rounded-full text-[var(--pw-ink-secondary)] hover:text-[var(--pw-danger)] hover:bg-[var(--pw-danger-soft)] inline-flex items-center justify-center cursor-pointer"
+                          aria-label={`Delete ${lead.name}`}
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto custom-scrollbar">
               <table className="w-full text-left border-collapse text-[14px] tabular-nums">
                 <thead>
                   <tr className="border-b border-[#8F8270]/20 text-[#77736C]">

@@ -802,7 +802,98 @@ export function PaymentsClientView() {
       ) : (
         <div className="gymos-table overflow-hidden">
           <div className="relative z-[3]">
-          <div className="overflow-x-auto">
+          {/* Mobile Card List (< 768px) */}
+          <div className="md:hidden divide-y divide-[#8F8270]/15">
+            {pagedPayments.map((p) => (
+              <div key={p.id} className="p-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <p className="text-[14.5px] font-semibold text-[var(--pw-ink)] break-words leading-snug">
+                      {p.studentId ? p.studentName : "Unlinked Legacy Row"}
+                    </p>
+                    <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-0.5 tabular-nums">
+                      {p.invoiceRef} · {p.service}
+                    </p>
+                    <p className="text-[11.5px] text-[var(--pw-ink-muted)] mt-0.5 tabular-nums">
+                      {formatIstDate(p.paymentDate)} · {p.method}
+                    </p>
+                  </div>
+                  <PwStatusBadge status={p.status} />
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 rounded-[12px] bg-white/50 border border-[#8F8270]/15 px-3 py-2 text-[11.5px] tabular-nums">
+                  <div>
+                    <span className="block text-[10px] text-[var(--pw-ink-muted)]">Total</span>
+                    <span className="font-semibold text-[var(--pw-ink)]">
+                      ₹{p.amount.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] text-[var(--pw-ink-muted)]">Paid</span>
+                    <span className="font-semibold text-[var(--pw-success)]">
+                      ₹{p.amountPaid.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] text-[var(--pw-ink-muted)]">Due</span>
+                    <span
+                      className={`font-semibold ${
+                        p.remaining > 0 ? "text-[var(--pw-warning)]" : "text-[var(--pw-ink-muted)]"
+                      }`}
+                    >
+                      ₹{p.remaining.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {p.remaining > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => openDuesModal(p)}
+                        className="h-9 inline-flex items-center gap-1 rounded-full bg-[#E99445] hover:bg-[#DF8633] px-3.5 text-[12px] font-semibold text-white cursor-pointer"
+                      >
+                        <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Update Due</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setInvoicePreview(p)}
+                      className="h-9 inline-flex items-center gap-1.5 rounded-full border border-[var(--pw-border)] bg-[var(--pw-surface)] px-3 text-[12px] font-medium text-[var(--pw-ink)] cursor-pointer"
+                    >
+                      <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Invoice PDF</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <PwButton
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => openEditModal(p)}
+                      aria-label={`Edit invoice ${p.invoiceRef}`}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </PwButton>
+                    <PwButton
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => requestDeletePayment(p)}
+                      aria-label={`Delete invoice ${p.invoiceRef}`}
+                    >
+                      <Trash2 className="h-4 w-4 text-[var(--pw-danger)]" />
+                    </PwButton>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-[14px] min-w-[780px] tabular-nums">
               <thead>
                 <tr className="border-b border-[#8F8270]/20 text-[#77736C]">

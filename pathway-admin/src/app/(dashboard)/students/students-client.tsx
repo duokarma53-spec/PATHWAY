@@ -902,7 +902,110 @@ export function StudentsClientView({
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto custom-scrollbar">
+                {/* Mobile Card List (< 768px) */}
+                <div className="md:hidden divide-y divide-[#8F8270]/15">
+                  {pagedStudents.map((s) => {
+                    const cleanPhone = (s.phone || "").replace(/[^0-9]/g, "")
+                    return (
+                      <div
+                        key={s.id}
+                        onClick={() => openStudentDrawer(s)}
+                        className="p-3.5 space-y-2.5 active:bg-white/40 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <div className="h-9 w-9 rounded-full bg-[#E99445] border border-white/50 text-white flex items-center justify-center font-bold text-[12px] shrink-0 shadow-sm mt-0.5">
+                              {s.avatar || s.name.slice(0, 2).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <Link
+                                href={`/students/${s.id}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="text-[14.5px] font-semibold text-[var(--pw-ink)] hover:text-[var(--pw-orange)] break-words leading-snug block"
+                              >
+                                {s.name}
+                              </Link>
+                              <p className="text-[12px] text-[var(--pw-ink-secondary)] mt-0.5 break-words">
+                                {s.course} · {s.destination}
+                              </p>
+                              <p className="text-[11.5px] text-[var(--pw-ink-muted)] mt-0.5 tabular-nums">
+                                {s.studentCode} · {s.applicationsCount} apps · {s.intake}
+                              </p>
+                            </div>
+                          </div>
+                          <PwStatusBadge status={s.status} />
+                        </div>
+
+                        <div className="flex items-center gap-2 pl-11">
+                          <div className="flex-1 bg-[#8F8270]/20 h-1.5 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${
+                                s.documentProgress === 100
+                                  ? "bg-[#59AD58]"
+                                  : s.documentProgress >= 60
+                                  ? "bg-[#E99445]"
+                                  : "bg-[#D8A65E]"
+                              }`}
+                              style={{ width: `${s.documentProgress}%` }}
+                            />
+                          </div>
+                          <span className="text-[11.5px] font-semibold text-[var(--pw-ink-secondary)] tabular-nums shrink-0">
+                            {s.documentProgress}% docs
+                          </span>
+                        </div>
+
+                        <div
+                          className="flex flex-wrap items-center justify-between gap-2 pl-11 pt-0.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="flex items-center gap-1.5">
+                            {cleanPhone && (
+                              <>
+                                <a
+                                  href={`tel:${s.phone}`}
+                                  className="h-9 px-3 rounded-full border border-[var(--pw-border)] bg-[var(--pw-surface)] text-[var(--pw-ink)] inline-flex items-center gap-1.5 text-[12px] font-medium"
+                                  aria-label={`Call ${s.name}`}
+                                >
+                                  <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Call</span>
+                                </a>
+                                <a
+                                  href={`https://wa.me/${cleanPhone}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="h-9 px-3 rounded-full border border-[var(--pw-border)] bg-[var(--pw-success-soft)] text-[var(--pw-success)] inline-flex items-center gap-1.5 text-[12px] font-medium"
+                                  aria-label={`WhatsApp ${s.name}`}
+                                >
+                                  <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Chat</span>
+                                </a>
+                              </>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <Link
+                              href={`/students/${s.id}`}
+                              className="h-9 px-3.5 rounded-full bg-[#E99445] text-white inline-flex items-center text-[12px] font-semibold shadow-sm"
+                            >
+                              Profile &amp; Docs
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteStudent(s.id, s.name)}
+                              className="h-9 w-9 rounded-full text-[var(--pw-ink-secondary)] hover:text-[var(--pw-danger)] hover:bg-[var(--pw-danger-soft)] inline-flex items-center justify-center cursor-pointer"
+                              aria-label={`Delete ${s.name}`}
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+
+                <div className="hidden md:block overflow-x-auto custom-scrollbar">
                   <table className="w-full text-left border-collapse text-[14px] tabular-nums">
                     <thead>
                       <tr className="border-b border-[#8F8270]/20 text-[#77736C]">

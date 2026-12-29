@@ -179,10 +179,52 @@
 }
 
 /* ─────────────────────────────────────────────────────────────
-   MOBILE SAFE AREA INSETS (iOS & ANDROID GESTURE BARS)
+   MOBILE SAFE AREA INSETS & iOS SAFARI OPTIMIZATIONS
 ───────────────────────────────────────────────────────────── */
 .safe-bottom {
   padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 1.25rem));
+}
+
+.pw-ios-scroll {
+  -webkit-overflow-scrolling: touch;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Remove 300ms tap delay and harsh mobile highlight flash */
+a,
+button,
+[role="button"],
+[role="tab"] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* Prevent iOS Safari from auto-zooming the viewport on input focus */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .pw-liquid-scope {
+    overflow-x: clip;
+  }
+}
+
+/* Clear floating bottom nav on desktop >= 1024px */
+@media (min-width: 1024px) {
+  main.pw-ios-scroll {
+    padding-bottom: 1.5rem !important;
+  }
 }
 
 /* ─────────────────────────────────────────────────────────────

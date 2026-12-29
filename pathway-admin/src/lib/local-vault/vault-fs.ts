@@ -1,14 +1,163 @@
 import type {
   FileSystemDirectoryHandleWithPerms,
+  StorageEstimateInfo,
+  StudentFolderSummary,
+  VaultBackend,
   VaultManifestFile,
   VaultStats,
 } from "./vault-types";
 
 const MANIFEST_FILENAME = ".pathway-vault.json";
 
-export function isLocalVaultSupported(): boolean {
+export function isIOSBrowser(): boolean {
+  if (typeof window === "undefined") return false;
+  const ua = window.navigator.userAgent.toLowerCase();
+  const isTouchMac = ua.includes("macintosh") && "ontouchend" in document;
+  return (/iphone|ipad|ipod/.test(ua) || isTouchMac) && !(window as unknown as { MSStream?: unknown }).MSStream;
+}
+
+export function getDefaultVaultDeviceLabel(backend: VaultBackend): string {
+  if (typeof window === "undefined") return "Office Computer";
+  if (backend === "fs_access") return "Office Computer Documents";
+  const ua = window.navigator.userAgent.toLowerCase();
+  if (/ipad/.test(ua)) return "iPad Storage";
+  if (isIOSBrowser()) return "iPhone Storage";
+  if (/android/.test(ua)) return "Android Phone Storage";
+  return "Browser Local Storage";
+}
+
+export function isFsAccessSupported(): boolean {
   if (typeof window === "undefined") return false;
   return "showDirectoryPicker" in window;
+}
+
+export function isOpfsSupported(): boolean {
+  if (typeof window === "undefined") return false;
+  return Boolean(
+    typeof navigator !== "undefined" &&
+      navigator.storage &&
+      typeof navigator.storage.getDirectory === "function"
+  );
+}
+
+export function detectVaultBackend(): VaultBackend {
+  if (isFsAccessSupported()) return "fs_access";
+  if (isOpfsSupported()) return "opfs";
+  return "unsupported";
+}
+
+export function isLocalVaultSupported(): boolean {
+  return detectVaultBackend() !== "unsupported";
+}
+
+export async function getOpfsRootDirectory(): Promise<FileSystemDirectoryHandleWithPerms> {
+  if (!isOpfsSupported()) {
+    throw new Error("On-device storage is not supported in this browser.");
+  }
+  const root = (await navigator.storage.getDirectory()) as FileSystemDirectoryHandleWithPerms;
+  return root;
+}
+
+export async function requestPersistentStorage(): Promise<boolean> {
+  try {
+    if (typeof navigator === "undefined" || !navigator.storage) return false;
+    if (navigator.storage.persisted) {
+      const already = await navigator.storage.persisted();
+      if (already) return true;
+    }
+    if (navigator.storage.persist) {
+      return await navigator.storage.persist();
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export async function getStorageEstimateInfo(): Promise<StorageEstimateInfo | null> {
+  try {
+    if (typeof navigator === "undefined" || !navigator.storage?.estimate) return null;
+    const est = await navigator.storage.estimate();
+    const persisted = navigator.storage.persisted
+      ? await navigator.storage.persisted().catch(() => false)
+      : false;
+    return {
+      usageBytes: Number(est.usage || 0),
+      quotaBytes: Number(est.quota || 0),
+      persisted,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function iterateDirectoryEntries(
+  dir: FileSystemDirectoryHandleWithPerms
+): Promise<Array<[string, FileSystemHandle]>> {
+  const results: Array<[string, FileSystemHandle]> = [];
+  if (typeof dir.entries === "function") {
+    for await (const pair of dir.entries()) {
+      results.push(pair);
+    }
+    return results;
+  }
+  if (typeof dir.values === "function") {
+    for await (const handle of dir.values()) {
+      results.push([handle.name, handle]);
+    }
+  }
+  return results;
+}
+
+export async function hasExistingOpfsManifest(): Promise<boolean> {
+  try {
+    if (!isOpfsSupported()) return false;
+    const root = await getOpfsRootDirectory();
+    await root.getFileHandle(MANIFEST_FILENAME, { create: false });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function shareOrSaveFile(
+  file: File,
+  fileName: string
+): Promise<"shared" | "downloaded" | "cancelled"> {
+  try {
+    const namedFile =
+      file.name === fileName ? file : new File([file], fileName, { type: file.type });
+
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function" &&
+      typeof navigator.canShare === "function" &&
+      navigator.canShare({ files: [namedFile] })
+    ) {
+      await navigator.share({
+        title: fileName,
+        files: [namedFile],
+      });
+      return "shared";
+    }
+  } catch (err) {
+    const name = err instanceof Error ? err.name : "";
+    if (name === "AbortError") {
+      return "cancelled";
+    }
+    // Fall through to standard download
+  }
+
+  const url = URL.createObjectURL(file);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  return "downloaded";
 }
 
 export async function pickVaultDirectory(): Promise<FileSystemDirectoryHandleWithPerms> {
@@ -44,14 +193,18 @@ export async function checkVaultPermission(
 
 export async function readOrInitVaultManifest(
   handle: FileSystemDirectoryHandleWithPerms,
-  preferredLabel: string
+  preferredLabel: string,
+  backend?: VaultBackend
 ): Promise<VaultManifestFile> {
   try {
     const existingHandle = await handle.getFileHandle(MANIFEST_FILENAME, { create: false });
     const file = await existingHandle.getFile();
     const parsed = JSON.parse(await file.text()) as VaultManifestFile;
     if (parsed && parsed.vaultId) {
-      return parsed;
+      return {
+        ...parsed,
+        backend: parsed.backend || backend,
+      };
     }
   } catch {
     // Manifest does not exist yet; create it below.
@@ -62,6 +215,7 @@ export async function readOrInitVaultManifest(
     label: preferredLabel.trim() || handle.name || "Office Laptop Vault",
     version: 1,
     createdAt: new Date().toISOString(),
+    backend: backend || detectVaultBackend(),
   };
 
   const fileHandle = await handle.getFileHandle(MANIFEST_FILENAME, { create: true });
@@ -133,8 +287,9 @@ export async function checkStudentFolderExists(
     } catch {
       // Check legacy STU-XXXX_Name folder for backwards compatibility
     }
-    if (studentId && docsRoot.entries) {
-      for await (const [name, entry] of docsRoot.entries()) {
+    if (studentId) {
+      const entries = await iterateDirectoryEntries(docsRoot);
+      for (const [name, entry] of entries) {
         if (entry.kind === "directory" && name.startsWith(codePrefix)) {
           return `${STUDENT_DOCUMENTS_ROOT_FOLDER}/${name}`;
         }
@@ -168,14 +323,13 @@ export async function ensureStudentFolder(
   // 2. Reuse legacy STU-XXXX_Name folder if already on disk (no broken links)
   if (studentId) {
     const codePrefix = `${buildStudentCode(studentId)}_`;
-    if (docsRoot.entries) {
-      for await (const [name, entry] of docsRoot.entries()) {
-        if (entry.kind === "directory" && name.startsWith(codePrefix)) {
-          return {
-            folderName: name,
-            relativeFolderPath: `${STUDENT_DOCUMENTS_ROOT_FOLDER}/${name}`,
-          };
-        }
+    const entries = await iterateDirectoryEntries(docsRoot);
+    for (const [name, entry] of entries) {
+      if (entry.kind === "directory" && name.startsWith(codePrefix)) {
+        return {
+          folderName: name,
+          relativeFolderPath: `${STUDENT_DOCUMENTS_ROOT_FOLDER}/${name}`,
+        };
       }
     }
   }
@@ -387,6 +541,45 @@ export async function moveFileToTrash(
   }
 }
 
+export async function listStudentFoldersInVault(
+  root: FileSystemDirectoryHandleWithPerms
+): Promise<StudentFolderSummary[]> {
+  try {
+    const docsRoot = await resolveDirectoryPath(root, [STUDENT_DOCUMENTS_ROOT_FOLDER], false);
+    const entries = await iterateDirectoryEntries(docsRoot);
+    const summaries: StudentFolderSummary[] = [];
+
+    for (const [name, entry] of entries) {
+      if (entry.kind !== "directory") continue;
+      let fileCount = 0;
+      let totalBytes = 0;
+      try {
+        const subEntries = await iterateDirectoryEntries(
+          entry as FileSystemDirectoryHandleWithPerms
+        );
+        for (const [fName, fEntry] of subEntries) {
+          if (fName === MANIFEST_FILENAME || fEntry.kind !== "file") continue;
+          const file = await (fEntry as FileSystemFileHandle).getFile();
+          fileCount += 1;
+          totalBytes += file.size;
+        }
+      } catch {
+        // Skip unreadable subfolder
+      }
+      summaries.push({
+        folderName: name,
+        relativeFolderPath: `${STUDENT_DOCUMENTS_ROOT_FOLDER}/${name}`,
+        fileCount,
+        totalBytes,
+      });
+    }
+
+    return summaries.sort((a, b) => a.folderName.localeCompare(b.folderName));
+  } catch {
+    return [];
+  }
+}
+
 export async function scanVaultDirectoryStats(
   root: FileSystemDirectoryHandleWithPerms
 ): Promise<VaultStats> {
@@ -394,8 +587,8 @@ export async function scanVaultDirectoryStats(
   let totalBytes = 0;
 
   async function walk(dir: FileSystemDirectoryHandleWithPerms, skipTrash: boolean): Promise<void> {
-    if (!dir.entries) return;
-    for await (const [name, entry] of dir.entries()) {
+    const entries = await iterateDirectoryEntries(dir);
+    for (const [name, entry] of entries) {
       if (name === MANIFEST_FILENAME) continue;
       if (skipTrash && name === "_trash") continue;
       if (entry.kind === "file") {
