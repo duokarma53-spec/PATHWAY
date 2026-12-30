@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import React from "react";
 import { PageBanner } from "@/components/sections/PageBanner";
+import { MbbsAbroadSection } from "@/components/sections/MbbsAbroadSection";
 import { CtaBand } from "@/components/sections/CtaBand";
 
 export const metadata: Metadata = {
@@ -68,6 +69,8 @@ export default function StudyAbroadPage() {
           ))}
         </div>
       </section>
+
+      <MbbsAbroadSection />
 
       <section>
         <div className="split">

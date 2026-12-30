@@ -34,6 +34,7 @@ const ALLOWED_FIELDS = new Set([
   "studyPreference",
   "preferredLocation",
   "selectedInstitutions",
+  "notDecidedYet",
   "openToSuggestions",
   "message",
   "privacyConsent",
@@ -205,6 +206,7 @@ export async function POST(req: NextRequest) {
     }
 
     const preferredLocation = sanitizePlainText(String(body.preferredLocation || ""), 80);
+    const notDecidedYet = body.notDecidedYet === true;
 
     let selectedInstitutions: string[] = [];
     if (Array.isArray(body.selectedInstitutions)) {
@@ -218,6 +220,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (!notDecidedYet && selectedInstitutions.length === 0) {
+      return NextResponse.json(
+        {
+          error:
+            "Please enter at least one preferred university or college, or select “I haven't decided yet”.",
+        },
+        { status: 400 }
+      );
+    }
+
     suspiciousValues.push(courseOther, preferredLocation, ...selectedInstitutions);
 
     const effectiveCourse = course === "Other" ? courseOther : course;
@@ -228,9 +240,11 @@ export async function POST(req: NextRequest) {
       `Course: ${effectiveCourse}`,
       `Study Preference: ${studyPreference === "Domestic" ? "Domestic (India)" : "International (Study Abroad)"}`,
       preferredLocation ? `Preferred ${studyPreference === "Domestic" ? "State" : "Country"}: ${preferredLocation}` : null,
-      selectedInstitutions.length > 0
-        ? `Selected Institutions: ${selectedInstitutions.join(", ")}`
-        : "Institutions: Not specified",
+      notDecidedYet
+        ? "Preferred Institutions: Not decided yet (counsellor guidance requested)"
+        : selectedInstitutions.length > 0
+          ? `Preferred Institutions: ${selectedInstitutions.join(", ")}`
+          : "Preferred Institutions: Not specified",
     ].filter(Boolean);
 
     const summaryBlock = summaryLines.join(" | ");

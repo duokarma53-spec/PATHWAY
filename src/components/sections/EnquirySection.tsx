@@ -19,10 +19,9 @@ import {
   Check,
   Globe,
   Building2,
-  Search,
+  Plus,
   X,
   CheckCircle2,
-  Loader2,
   RotateCcw,
 } from "lucide-react";
 import {
@@ -33,21 +32,12 @@ import {
 } from "@/lib/policy-content";
 import {
   COURSES_BY_STREAM,
-  INTERNATIONAL_MBBS_COUNTRIES,
-  INTERNATIONAL_MBBS_INSTITUTIONS,
   STREAMS,
-  type InstitutionItem,
-  type InternationalMbbsCountry,
   type StreamId,
   type StudyPreference,
 } from "@/lib/counselling-wizard-data";
 import { PrivacyPolicyReaderModal } from "@/components/ui/PrivacyPolicyReaderModal";
 import { EditorialKicker } from "@/components/ui/EditorialPrimitives";
-
-interface MatchedInstitution extends InstitutionItem {
-  matchingCourses: string[];
-  courseVerified?: boolean;
-}
 
 interface WizardState {
   stream: StreamId | "";
@@ -56,6 +46,7 @@ interface WizardState {
   studyPreference: StudyPreference | "";
   preferredLocation: string;
   selectedInstitutions: string[];
+  notDecidedYet: boolean;
   firstName: string;
   lastName: string;
   phone: string;
@@ -77,6 +68,7 @@ const INITIAL_WIZARD_STATE: WizardState = {
   studyPreference: "",
   preferredLocation: "",
   selectedInstitutions: [],
+  notDecidedYet: false,
   firstName: "",
   lastName: "",
   phone: "",
@@ -136,15 +128,8 @@ export function EnquirySection() {
   const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState("");
 
-  // Step 4 Institution live search state
-  const [instSearch, setInstSearch] = useState("");
-  const [institutions, setInstitutions] = useState<MatchedInstitution[]>([]);
-  const [loadingInstitutions, setLoadingInstitutions] = useState(false);
-  const [instError, setInstError] = useState<string | null>(null);
-  const [instRetryTick, setInstRetryTick] = useState(0);
-  const [hasSearched, setHasSearched] = useState(false);
-  const [instFetchedKey, setInstFetchedKey] = useState("");
-  const searchSeqRef = useRef(0);
+  // Step 4 manual institution entry state
+  const [instInput, setInstInput] = useState("");
 
   const readPolicyBtnRef = useRef<HTMLButtonElement>(null);
   const formPanelRef = useRef<HTMLFormElement>(null);
@@ -184,97 +169,41 @@ export function EnquirySection() {
     };
   }, []);
 
-  const isInternationalMbbs =
-    formData.stream === "Science" &&
-    formData.course === "Medical" &&
-    formData.studyPreference === "International";
-
-  const selectedMbbsCountry: InternationalMbbsCountry | "" =
-    isInternationalMbbs &&
-    (INTERNATIONAL_MBBS_COUNTRIES as readonly string[]).includes(
-      formData.preferredLocation
-    )
-      ? (formData.preferredLocation as InternationalMbbsCountry)
-      : "";
-
-  // Debounced live autocomplete search against /api/institutions (Supabase)
-  // Skipped for Science → Medical (MBBS) → International, which uses the curated 6-country brochure list
+  // Optional URL query prefill when arriving from "Discuss this university" on Study Abroad
   useEffect(() => {
-    if (step !== 4 || !formData.studyPreference || isInternationalMbbs) return;
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const qStream = params.get("stream") as StreamId | null;
+    const qCourse = params.get("course");
+    const qPref = params.get("preference") as StudyPreference | null;
+    const qCountry = params.get("country");
+    const qInst = params.get("institution");
+    if (!qStream && !qCourse && !qPref && !qInst) return;
 
-    const trimmedQuery = instSearch.trim();
-    const queryKey = `${formData.stream}|${formData.course}|${formData.studyPreference}|${formData.preferredLocation}|${trimmedQuery}|${instRetryTick}`;
+    const validStream: StreamId | "" =
+      qStream === "Science" || qStream === "Commerce" || qStream === "Arts"
+        ? qStream
+        : "";
+    const validPref: StudyPreference | "" =
+      qPref === "Domestic" || qPref === "International" ? qPref : "";
 
-    // Skip refetch if exact same query already succeeded (and not retrying)
-    if (queryKey === instFetchedKey) return;
-
-    const controller = new AbortController();
-    const seq = ++searchSeqRef.current;
-
-    const runSearch = async () => {
-      setLoadingInstitutions(true);
-      setInstError(null);
-      try {
-        const params = new URLSearchParams({
-          stream: formData.stream,
-          course: formData.course,
-          preference: formData.studyPreference,
-          location: formData.preferredLocation,
-        });
-        if (trimmedQuery) {
-          params.set("q", trimmedQuery);
-        }
-        const res = await fetch(`/api/institutions?${params.toString()}`, {
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        if (seq !== searchSeqRef.current) return;
-
-        const data = (await res.json()) as {
-          ok?: boolean;
-          error?: string;
-          institutions?: MatchedInstitution[];
-        };
-
-        if (!res.ok || data.ok === false) {
-          setInstError(
-            data.error || "Unable to load institutions right now. Please try again."
-          );
-          setInstitutions([]);
-          return;
-        }
-
-        setInstitutions(Array.isArray(data.institutions) ? data.institutions : []);
-        setHasSearched(Boolean(trimmedQuery));
-        setInstFetchedKey(queryKey);
-      } catch (err) {
-        if ((err as Error)?.name === "AbortError" || seq !== searchSeqRef.current) return;
-        setInstError("Network error while searching institutions. Please try again.");
-        setInstitutions([]);
-      } finally {
-        if (seq === searchSeqRef.current) {
-          setLoadingInstitutions(false);
-        }
+    requestAnimationFrame(() => {
+      setFormData((prev) => ({
+        ...prev,
+        stream: validStream || prev.stream,
+        course: qCourse || prev.course,
+        studyPreference: validPref || prev.studyPreference,
+        preferredLocation: qCountry || prev.preferredLocation,
+        selectedInstitutions: qInst
+          ? Array.from(new Set([...prev.selectedInstitutions, qInst])).slice(0, 10)
+          : prev.selectedInstitutions,
+        notDecidedYet: qInst ? false : prev.notDecidedYet,
+      }));
+      if (validStream && qCourse && validPref && qInst) {
+        setStep(5);
       }
-    };
-
-    // Debounce typing by 300ms to avoid excessive API requests
-    const timer = window.setTimeout(runSearch, trimmedQuery ? 300 : 0);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [
-    step,
-    instSearch,
-    formData.stream,
-    formData.course,
-    formData.studyPreference,
-    formData.preferredLocation,
-    instFetchedKey,
-    instRetryTick,
-    isInternationalMbbs,
-  ]);
+    });
+  }, []);
 
   const clearError = (key: string) => {
     setFieldErrors((prev) => {
@@ -290,46 +219,53 @@ export function EnquirySection() {
     return COURSES_BY_STREAM[formData.stream] || [];
   }, [formData.stream]);
 
-  const filteredInstitutions: MatchedInstitution[] = useMemo(() => {
-    if (!isInternationalMbbs) return institutions;
-    if (!selectedMbbsCountry) return [];
-    const list = INTERNATIONAL_MBBS_INSTITUTIONS[selectedMbbsCountry] || [];
-    const q = instSearch.trim().toLowerCase();
-    return list
-      .filter((inst) => {
-        if (!q) return true;
-        return (
-          inst.name.toLowerCase().includes(q) ||
-          inst.city.toLowerCase().includes(q) ||
-          inst.country.toLowerCase().includes(q)
-        );
-      })
-      .map((inst) => ({
-        ...inst,
-        matchingCourses: ["MBBS"],
-        courseVerified: true,
-      }));
-  }, [isInternationalMbbs, selectedMbbsCountry, institutions, instSearch]);
-
   const effectiveCourse =
     formData.course === "Other"
       ? formData.courseOther.trim() || "Other"
       : formData.course;
 
-  const toggleInstitution = (name: string) => {
+  const addManualInstitution = () => {
+    const cleaned = instInput.trim().replace(/\s+/g, " ");
+    if (cleaned.length < 2) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        institutions: "Please enter a university or college name (at least 2 characters).",
+      }));
+      return;
+    }
     setFormData((prev) => {
-      const exists = prev.selectedInstitutions.includes(name);
-      const nextSelected = exists
-        ? prev.selectedInstitutions.filter((n) => n !== name)
-        : prev.selectedInstitutions.length < 10
-          ? [...prev.selectedInstitutions, name]
-          : prev.selectedInstitutions;
+      const exists = prev.selectedInstitutions.some(
+        (n) => n.toLowerCase() === cleaned.toLowerCase()
+      );
+      if (exists || prev.selectedInstitutions.length >= 10) return prev;
       return {
         ...prev,
-        selectedInstitutions: nextSelected,
+        selectedInstitutions: [...prev.selectedInstitutions, cleaned],
+        notDecidedYet: false,
       };
     });
+    setInstInput("");
     clearError("institutions");
+  };
+
+  const removeManualInstitution = (name: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      selectedInstitutions: prev.selectedInstitutions.filter((n) => n !== name),
+    }));
+  };
+
+  const getEffectiveInstitutions = (): string[] => {
+    const list = [...formData.selectedInstitutions];
+    const pending = instInput.trim().replace(/\s+/g, " ");
+    if (
+      pending.length >= 2 &&
+      list.length < 10 &&
+      !list.some((n) => n.toLowerCase() === pending.toLowerCase())
+    ) {
+      list.push(pending);
+    }
+    return list;
   };
 
   const validateStep = (currentStep: number): boolean => {
@@ -352,6 +288,14 @@ export function EnquirySection() {
     if (currentStep === 3) {
       if (!formData.studyPreference) {
         errs.studyPreference = "Please choose Domestic or International study.";
+      }
+    }
+
+    if (currentStep === 4) {
+      const combined = getEffectiveInstitutions();
+      if (!formData.notDecidedYet && combined.length === 0) {
+        errs.institutions =
+          "Please enter at least one preferred university or college, or select “I haven't decided yet”.";
       }
     }
 
@@ -407,6 +351,12 @@ export function EnquirySection() {
   const goNext = () => {
     if (!validateStep(step)) return;
     setSubmitError(null);
+    // Commit any institution name currently typed in the Step 4 input when advancing
+    if (step === 4 && !formData.notDecidedYet && instInput.trim().length >= 2) {
+      const nextList = getEffectiveInstitutions();
+      setFormData((prev) => ({ ...prev, selectedInstitutions: nextList }));
+      setInstInput("");
+    }
     setStep((s) => Math.min(TOTAL_STEPS, s + 1));
     requestAnimationFrame(scrollToFormTop);
   };
@@ -459,7 +409,8 @@ export function EnquirySection() {
           courseOther: formData.course === "Other" ? formData.courseOther.trim() : "",
           studyPreference: formData.studyPreference,
           preferredLocation: formData.preferredLocation,
-          selectedInstitutions: formData.selectedInstitutions,
+          selectedInstitutions: formData.notDecidedYet ? [] : formData.selectedInstitutions,
+          notDecidedYet: formData.notDecidedYet,
           message: formData.message.trim(),
           privacyConsent: formData.privacyConsent,
           marketingConsent: formData.marketingConsent,
@@ -494,7 +445,7 @@ export function EnquirySection() {
             ? "Domestic — Study in India"
             : "International — Study Abroad",
         preferredLocation: formData.preferredLocation,
-        institutions: formData.selectedInstitutions,
+        institutions: formData.notDecidedYet ? [] : formData.selectedInstitutions,
         message:
           data.message ||
           "Your enquiry has been received. A counsellor will contact you.",
@@ -516,8 +467,7 @@ export function EnquirySection() {
     setSubmittedSummary(null);
     setSubmitError(null);
     setFieldErrors({});
-    setInstSearch("");
-    setInstFetchedKey("");
+    setInstInput("");
     setStep(1);
     refreshSecurityChallenge();
   };
@@ -651,7 +601,7 @@ export function EnquirySection() {
                   <strong>
                     {submittedSummary.institutions.length > 0
                       ? submittedSummary.institutions.join(", ")
-                      : "Not specified"}
+                      : "Not decided yet"}
                   </strong>
                 </div>
               </div>
@@ -860,7 +810,7 @@ export function EnquirySection() {
                                 ? prev.selectedInstitutions
                                 : [],
                           }));
-                          setInstFetchedKey("");
+                          setInstInput("");
                           clearError("studyPreference");
                         }}
                       >
@@ -898,7 +848,7 @@ export function EnquirySection() {
                                 ? prev.selectedInstitutions
                                 : [],
                           }));
-                          setInstFetchedKey("");
+                          setInstInput("");
                           clearError("studyPreference");
                         }}
                       >
@@ -925,7 +875,7 @@ export function EnquirySection() {
                   </div>
                 )}
 
-                {/* ── STEP 4: UNIVERSITIES & COLLEGES ── */}
+                {/* ── STEP 4: UNIVERSITY / COLLEGE PREFERENCE ── */}
                 {step === 4 && (
                   <div>
                     <div className="wiz-context-pill">
@@ -934,197 +884,116 @@ export function EnquirySection() {
                         {formData.studyPreference === "Domestic"
                           ? "India"
                           : "Study Abroad"}
-                        {formData.preferredLocation
-                          ? ` · ${formData.preferredLocation}`
-                          : ""}
                       </span>
                     </div>
-                    <h3 className="enq-form-title">Select universities &amp; colleges</h3>
+                    <h3 className="enq-form-title">Preferred university or college</h3>
                     <p className="enq-form-subtitle">
-                      {isInternationalMbbs
-                        ? "Select a country below to view and choose MBBS colleges from our brochure."
-                        : "Shortlist institutions from our verified directory, or let our counsellors suggest the best fit."}
+                      Enter any universities or colleges you have in mind, or let us know if you haven&apos;t decided yet.
                     </p>
 
-                    {/* Country selector — 6 brochure countries for International MBBS */}
-                    {isInternationalMbbs && (
-                      <div className="wiz-location-box" style={{ marginTop: 0, marginBottom: 14, paddingTop: 0, borderTop: "none" }}>
-                        <label className="wiz-location-label">
-                          Select MBBS country *
-                        </label>
-                        <div className="wiz-location-chips" role="radiogroup" aria-label="Select MBBS country">
-                          {INTERNATIONAL_MBBS_COUNTRIES.map((country) => {
-                            const active = selectedMbbsCountry === country;
-                            return (
-                              <button
-                                key={country}
-                                type="button"
-                                role="radio"
-                                aria-checked={active}
-                                className={`wiz-loc-chip ${active ? "is-selected" : ""}`}
-                                onClick={() => {
-                                  setFormData((prev) => ({
-                                    ...prev,
-                                    preferredLocation: country,
-                                  }));
-                                  setInstSearch("");
-                                  setInstError(null);
-                                }}
-                              >
-                                {country}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Search Field */}
-                    <div className="enq-input-wrap wiz-search-wrap">
-                      <Search
-                        size={16}
-                        strokeWidth={1.8}
-                        className="enq-field-icon"
-                        aria-hidden="true"
-                      />
-                      <input
-                        type="search"
-                        aria-label={
-                          isInternationalMbbs
-                            ? "Search MBBS colleges by name"
-                            : "Search institutions by name, city, state, country, abbreviation, or course"
-                        }
-                        placeholder={
-                          isInternationalMbbs
-                            ? "Search college name (e.g. IHSM, KSMA, CISM, GAU)..."
-                            : "Search by university, city, state, abbreviation, or course..."
-                        }
-                        value={instSearch}
-                        onChange={(e) => {
-                          setInstSearch(e.target.value);
-                          setInstError(null);
-                        }}
-                      />
-                      {loadingInstitutions && (
-                        <Loader2
-                          size={15}
-                          className="wiz-search-status wiz-spinner"
-                          aria-label="Searching institutions"
-                        />
-                      )}
-                      {!loadingInstitutions && instSearch && (
-                        <button
-                          type="button"
-                          className="wiz-search-clear"
-                          aria-label="Clear search"
-                          onClick={() => {
-                            setInstSearch("");
-                            setHasSearched(false);
-                            setInstError(null);
-                          }}
-                        >
-                          <X size={14} strokeWidth={2} aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Selected Institutions Chips */}
-                    {formData.selectedInstitutions.length > 0 && (
-                      <div className="wiz-selected-area" aria-label="Selected institutions">
-                        <span className="wiz-selected-label">
-                          Selected ({formData.selectedInstitutions.length})
-                        </span>
-                        <div className="wiz-selected-chips">
-                          {formData.selectedInstitutions.map((name) => (
-                            <span key={name} className="wiz-selected-chip">
-                              <span>{name}</span>
-                              <button
-                                type="button"
-                                aria-label={`Remove ${name}`}
-                                onClick={() => toggleInstitution(name)}
-                              >
-                                <X size={13} strokeWidth={2.2} aria-hidden="true" />
-                              </button>
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Live Search Results, Empty, and Error States */}
-                    <div className="wiz-inst-list" aria-label="Matching institutions">
-                      {isInternationalMbbs && !selectedMbbsCountry ? (
-                        <div className="wiz-empty-state">
-                          <p className="wiz-empty-title">
-                            Select a country above to view MBBS colleges
-                          </p>
-                        </div>
-                      ) : instError ? (
-                        <div className="wiz-empty-state is-error" role="alert">
-                          <p className="wiz-empty-title">{instError}</p>
+                    {/* Manual Entry Area (hidden when "I haven't decided yet" is active) */}
+                    {!formData.notDecidedYet && (
+                      <div className="enq-field" style={{ marginBottom: 14 }}>
+                        <label htmlFor="wiz-preferred-inst">Preferred University / College</label>
+                        <div className="wiz-manual-row">
+                          <div
+                            className={`enq-input-wrap wiz-manual-input ${
+                              fieldErrors.institutions ? "is-invalid" : ""
+                            }`}
+                          >
+                            <Building2
+                              size={16}
+                              strokeWidth={1.7}
+                              className="enq-field-icon"
+                              aria-hidden="true"
+                            />
+                            <input
+                              id="wiz-preferred-inst"
+                              type="text"
+                              maxLength={120}
+                              placeholder="Enter university or college name..."
+                              value={instInput}
+                              onChange={(e) => {
+                                setInstInput(e.target.value);
+                                clearError("institutions");
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  addManualInstitution();
+                                }
+                              }}
+                            />
+                          </div>
                           <button
                             type="button"
-                            className="wiz-retry-btn"
-                            onClick={() => setInstRetryTick((t) => t + 1)}
+                            className="wiz-add-btn"
+                            onClick={addManualInstitution}
                           >
-                            <RotateCcw size={13} strokeWidth={2} aria-hidden="true" />
-                            <span>Retry</span>
+                            <Plus size={15} strokeWidth={2} aria-hidden="true" />
+                            <span>Add another</span>
                           </button>
                         </div>
-                      ) : loadingInstitutions && filteredInstitutions.length === 0 ? (
-                        <div className="wiz-empty-state">
-                          <Loader2 size={20} className="wiz-spinner" aria-hidden="true" />
-                          <p>Searching verified universities and colleges...</p>
-                        </div>
-                      ) : filteredInstitutions.length > 0 ? (
-                        filteredInstitutions.map((inst) => {
-                          const isSelected = formData.selectedInstitutions.includes(inst.name);
-                          return (
-                            <button
-                              key={inst.id}
-                              type="button"
-                              aria-pressed={isSelected}
-                              className={`wiz-inst-item ${isSelected ? "is-selected" : ""}`}
-                              onClick={() => toggleInstitution(inst.name)}
-                            >
-                              <div className="wiz-inst-info">
-                                <strong>{inst.name}</strong>
-                                <span className="wiz-inst-loc">
-                                  <MapPin size={12} strokeWidth={1.8} aria-hidden="true" />
-                                  {[inst.city, inst.country].filter(Boolean).join(", ")}
+
+                        {formData.selectedInstitutions.length > 0 && (
+                          <div
+                            className="wiz-selected-area"
+                            style={{ marginTop: 12, marginBottom: 0 }}
+                            aria-label="Entered preferred institutions"
+                          >
+                            <span className="wiz-selected-label">
+                              Added ({formData.selectedInstitutions.length})
+                            </span>
+                            <div className="wiz-selected-chips">
+                              {formData.selectedInstitutions.map((name) => (
+                                <span key={name} className="wiz-selected-chip">
+                                  <span>{name}</span>
+                                  <button
+                                    type="button"
+                                    aria-label={`Remove ${name}`}
+                                    onClick={() => removeManualInstitution(name)}
+                                  >
+                                    <X size={13} strokeWidth={2.2} aria-hidden="true" />
+                                  </button>
                                 </span>
-                                <div className="wiz-inst-courses">
-                                  {inst.courseVerified && inst.matchingCourses.length > 0 ? (
-                                    inst.matchingCourses.slice(0, 3).map((courseLabel) => (
-                                      <span key={courseLabel} className="wiz-inst-tag">
-                                        {courseLabel}
-                                      </span>
-                                    ))
-                                  ) : (
-                                    <span className="wiz-inst-tag is-unverified">
-                                      Course availability not listed
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                              <span className="wiz-card-check" aria-hidden="true">
-                                {isSelected && <Check size={14} strokeWidth={2.5} />}
-                              </span>
-                            </button>
-                          );
-                        })
-                      ) : !hasSearched && !instSearch.trim() ? (
-                        <div className="wiz-empty-state">
-                          <p className="wiz-empty-title">
-                            Start typing to find universities and colleges
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="wiz-empty-state">
-                          <p className="wiz-empty-title">No matching institutions found</p>
-                        </div>
-                      )}
-                    </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* I haven't decided yet option */}
+                    <button
+                      type="button"
+                      aria-pressed={formData.notDecidedYet}
+                      className={`wiz-open-option ${
+                        formData.notDecidedYet ? "is-selected" : ""
+                      }`}
+                      onClick={() => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          notDecidedYet: !prev.notDecidedYet,
+                        }));
+                        clearError("institutions");
+                      }}
+                    >
+                      <span className="wiz-open-text">
+                        <strong>I haven&apos;t decided yet</strong>
+                        <small>
+                          I&apos;d like guidance from your counsellors to choose the right university or college.
+                        </small>
+                      </span>
+                      <span className="wiz-card-check" aria-hidden="true">
+                        {formData.notDecidedYet && <Check size={14} strokeWidth={2.5} />}
+                      </span>
+                    </button>
+
+                    {fieldErrors.institutions && (
+                      <span className="enq-error-msg" role="alert">
+                        {fieldErrors.institutions}
+                      </span>
+                    )}
                   </div>
                 )}
 
@@ -1320,11 +1189,13 @@ export function EnquirySection() {
                           : ""}
                       </span>
                       <span>
-                        {formData.selectedInstitutions.length > 0
-                          ? `${formData.selectedInstitutions.length} institution${
-                              formData.selectedInstitutions.length > 1 ? "s" : ""
-                            } selected`
-                          : "No institution selected"}
+                        {formData.notDecidedYet
+                          ? "Not decided yet"
+                          : formData.selectedInstitutions.length > 0
+                            ? `${formData.selectedInstitutions.length} institution${
+                                formData.selectedInstitutions.length > 1 ? "s" : ""
+                              } entered`
+                            : "Not specified"}
                       </span>
                     </div>
 
@@ -1547,11 +1418,7 @@ export function EnquirySection() {
                     className="enq-submit-btn wiz-btn-next"
                     onClick={goNext}
                   >
-                    <span>
-                      {step === 4 && formData.selectedInstitutions.length === 0
-                        ? "Skip & Continue"
-                        : "Continue"}
-                    </span>
+                    <span>Continue</span>
                     <ArrowRight size={17} strokeWidth={2} aria-hidden="true" />
                   </button>
                 ) : (
