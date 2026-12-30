@@ -12,6 +12,7 @@ import {
 } from "lucide-react"
 import type { University } from "@/lib/crm-types"
 import { createClient } from "@/lib/supabase/client"
+import { findDuplicateUniversity } from "@/lib/universities/duplicate-utils"
 import { DestinationsClientView } from "../destinations/destinations-client"
 import {
   PwButton,
@@ -190,11 +191,27 @@ export function UniversitiesClientView({
     }
   }
 
+  const duplicateMatch = React.useMemo(() => {
+    if (!formState.name.trim()) return null
+    return findDuplicateUniversity(
+      universities,
+      {
+        name: formState.name,
+        country: formState.country || "United Kingdom",
+        city: formState.city,
+      },
+      formState.id
+    )
+  }, [universities, formState.name, formState.country, formState.city, formState.id])
+
   const handleSaveSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     const nextErrors: Record<string, string> = {}
     if (!formState.name.trim()) nextErrors.name = "University name is required."
     if (!formState.city.trim()) nextErrors.city = "City is required."
+    if (duplicateMatch) {
+      nextErrors.name = "This institution already exists in the directory."
+    }
     if (Object.keys(nextErrors).length > 0) {
       setUniErrors(nextErrors)
       return
@@ -208,9 +225,10 @@ export function UniversitiesClientView({
       .filter(Boolean)
 
     const payload = {
-      name: formState.name.trim(),
+      id: formState.id,
+      name: formState.name.trim().replace(/\s+/g, " "),
       country: formState.country || "United Kingdom",
-      city: formState.city.trim(),
+      city: formState.city.trim().replace(/\s+/g, " "),
       global_ranking: Number(formState.ranking) || 50,
       popular_courses: coursesArr.length > 0 ? coursesArr : ["Business", "Computer Science"],
       tuition_range: formState.tuitionRange.trim() || "Contact counsellor",
@@ -220,37 +238,56 @@ export function UniversitiesClientView({
     }
 
     try {
-      const supabase = createClient()
-      if (formState.id) {
-        const { data, error } = await supabase
-          .from("universities")
-          .update(payload)
-          .eq("id", formState.id)
-          .select()
-          .single()
-        if (error || !data) {
-          pwToast.error("Failed to update university", error?.message)
-          return
+      const res = await fetch("/api/universities", {
+        method: formState.id ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      })
+
+      const body = (await res.json()) as {
+        data?: Record<string, unknown>
+        error?: string
+        existing?: Record<string, unknown>
+      }
+
+      if (res.status === 409) {
+        const msg = body.error || "This institution already exists in the directory."
+        setUniErrors({ name: msg })
+        if (body.existing) {
+          const existingUni = mapDbUniversity(body.existing)
+          setUniversities((prev) =>
+            prev.some((u) => u.id === existingUni.id) ? prev : [...prev, existingUni]
+          )
         }
+        pwToast.error(msg)
+        return
+      }
+
+      if (!res.ok || !body.data) {
+        pwToast.error(
+          formState.id ? "Failed to update university" : "Failed to add university",
+          body.error
+        )
+        return
+      }
+
+      const saved = mapDbUniversity(body.data)
+      if (formState.id) {
         setUniversities((prev) =>
-          prev.map((u) => (u.id === formState.id ? mapDbUniversity(data) : u))
+          prev.map((u) => (u.id === formState.id ? saved : u))
         )
         pwToast.success(`Updated ${payload.name}`)
       } else {
-        const { data, error } = await supabase
-          .from("universities")
-          .insert([payload])
-          .select()
-          .single()
-        if (error || !data) {
-          pwToast.error("Failed to add university", error?.message)
-          return
-        }
-        setUniversities((prev) => [...prev, mapDbUniversity(data)])
+        setUniversities((prev) => [...prev, saved])
         pwToast.success("University added")
       }
       setUniDirty(false)
       setModalOpen(false)
+    } catch (err) {
+      pwToast.error(
+        formState.id ? "Failed to update university" : "Failed to add university",
+        err instanceof Error ? err.message : "Network error"
+      )
     } finally {
       setSavingUni(false)
     }
@@ -544,6 +581,30 @@ export function UniversitiesClientView({
                 onChange={(e) => updateField("name", e.target.value)}
                 error={uniErrors.name}
               />
+
+              {duplicateMatch && (
+                <div
+                  role="alert"
+                  className="rounded-[12px] border border-[var(--pw-danger)]/35 bg-[var(--pw-danger)]/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[12.5px]"
+                >
+                  <div>
+                    <p className="font-semibold text-[var(--pw-danger)]">
+                      This institution already exists in the directory.
+                    </p>
+                    <p className="text-[var(--pw-ink-secondary)] mt-0.5">
+                      {duplicateMatch.name} — {duplicateMatch.city}, {duplicateMatch.country}
+                    </p>
+                  </div>
+                  <PwButton
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => openEditModal(duplicateMatch)}
+                  >
+                    <Pencil className="h-3.5 w-3.5" /> Edit existing
+                  </PwButton>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <PwSelect

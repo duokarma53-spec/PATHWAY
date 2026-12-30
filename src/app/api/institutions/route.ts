@@ -5,111 +5,11 @@ import {
   type StreamId,
   matchesCourseKeywords,
 } from "@/lib/counselling-wizard-data";
+import { scoreFieldMatch } from "@/lib/institution-search";
 
 export const dynamic = "force-dynamic";
 
 const VALID_STREAMS = new Set<StreamId>(["Science", "Commerce", "Arts"]);
-const STOP_WORDS = new Set(["of", "the", "and", "in", "for", "at", "on", "to"]);
-
-function buildAcronyms(name: string): string[] {
-  const tokens = name
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter(Boolean);
-  if (tokens.length < 2) return [];
-  const full = tokens.map((t) => t[0]).join("");
-  const significant = tokens
-    .filter((t) => !STOP_WORDS.has(t))
-    .map((t) => t[0])
-    .join("");
-  return Array.from(new Set([full, significant].filter((a) => a.length >= 2)));
-}
-
-function levenshtein(a: string, b: string): number {
-  if (a === b) return 0;
-  const m = a.length;
-  const n = b.length;
-  if (m === 0) return n;
-  if (n === 0) return m;
-  const dp: number[] = Array.from({ length: n + 1 }, (_, i) => i);
-  for (let i = 1; i <= m; i++) {
-    let prev = dp[0];
-    dp[0] = i;
-    for (let j = 1; j <= n; j++) {
-      const temp = dp[j];
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + cost);
-      prev = temp;
-    }
-  }
-  return dp[n];
-}
-
-function scoreFieldMatch(query: string, queryTokens: string[], inst: InstitutionItem): number {
-  if (!query) return 0;
-  const nameLower = inst.name.toLowerCase();
-  const cityLower = inst.city.toLowerCase();
-  const countryLower = inst.country.toLowerCase();
-  const coursesLower = inst.popularCourses.map((c) => c.toLowerCase());
-  const acronyms = buildAcronyms(inst.name);
-
-  let score = 0;
-
-  // Direct phrase matches (highest relevance)
-  if (nameLower === query) score = Math.max(score, 120);
-  else if (nameLower.startsWith(query)) score = Math.max(score, 100);
-  else if (nameLower.includes(query)) score = Math.max(score, 85);
-
-  if (acronyms.some((a) => a === query)) score = Math.max(score, 95);
-  else if (acronyms.some((a) => a.startsWith(query) && query.length >= 2)) score = Math.max(score, 75);
-
-  if (cityLower.startsWith(query) || countryLower.startsWith(query)) score = Math.max(score, 80);
-  else if (cityLower.includes(query) || countryLower.includes(query)) score = Math.max(score, 68);
-
-  if (coursesLower.some((c) => c.includes(query))) score = Math.max(score, 72);
-
-  if (score > 0) return score;
-
-  // Token-level prefix & bounded typo tolerance (e.g. "karnatka" -> "karnataka")
-  const haystackTokens = [
-    ...nameLower.replace(/[^a-z0-9\s]/g, " ").split(/\s+/),
-    ...cityLower.replace(/[^a-z0-9\s]/g, " ").split(/\s+/),
-    ...countryLower.replace(/[^a-z0-9\s]/g, " ").split(/\s+/),
-    ...coursesLower.flatMap((c) => c.replace(/[^a-z0-9\s]/g, " ").split(/\s+/)),
-  ].filter((t) => t.length >= 2);
-
-  let tokenHits = 0;
-  let tokenScore = 0;
-
-  for (const qt of queryTokens) {
-    if (qt.length < 2) continue;
-    const prefixHit = haystackTokens.some((ht) => ht.startsWith(qt));
-    if (prefixHit) {
-      tokenHits += 1;
-      tokenScore += 35;
-      continue;
-    }
-    const maxDist = qt.length >= 7 ? 2 : qt.length >= 4 ? 1 : 0;
-    if (maxDist > 0) {
-      const fuzzyHit = haystackTokens.some(
-        (ht) =>
-          Math.abs(ht.length - qt.length) <= maxDist &&
-          levenshtein(qt, ht) <= maxDist
-      );
-      if (fuzzyHit) {
-        tokenHits += 1;
-        tokenScore += 22;
-      }
-    }
-  }
-
-  if (tokenHits > 0 && tokenHits === queryTokens.filter((t) => t.length >= 2).length) {
-    return tokenScore;
-  }
-
-  return 0;
-}
 
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
@@ -165,8 +65,8 @@ export async function GET(req: NextRequest) {
 
     const byPreference = allRows.filter((row) => {
       const cLower = row.country.toLowerCase();
-      if (isDomestic) return cLower === "india";
-      if (isInternational) return cLower !== "india";
+      if (isDomestic) return cLower === "india" || cLower === "bharat";
+      if (isInternational) return cLower !== "india" && cLower !== "bharat";
       return true;
     });
 
@@ -213,10 +113,9 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    const filtered = query
-      ? // Active live search: allow matching by name/alias/acronym/city/country/course
-        // even when course metadata is incomplete, while prioritizing verified course matches
-        scored
+    // Deduplicate results by normalized (name, country, city), keeping the richest/verified record
+    const sorted = query
+      ? scored
           .filter((row) => row.searchScore > 0)
           .sort((a, b) => {
             if (a.courseVerified !== b.courseVerified) {
@@ -225,18 +124,37 @@ export async function GET(req: NextRequest) {
             if (b.searchScore !== a.searchScore) {
               return b.searchScore - a.searchScore;
             }
+            if (b.popularCourses.length !== a.popularCourses.length) {
+              return b.popularCourses.length - a.popularCourses.length;
+            }
             return a.name.localeCompare(b.name);
           })
-          .slice(0, 25)
-      : // No search query yet: only show strictly course-matched institutions
-        scored
+      : scored
           .filter((row) => (hasCourseFilter ? row.courseVerified : true))
-          .sort((a, b) => a.name.localeCompare(b.name))
-          .slice(0, 20);
+          .sort((a, b) => {
+            if (b.popularCourses.length !== a.popularCourses.length) {
+              return b.popularCourses.length - a.popularCourses.length;
+            }
+            return a.name.localeCompare(b.name);
+          });
+
+    const seen = new Set<string>();
+    const deduped = [];
+    for (const item of sorted) {
+      const key = [
+        item.name.trim().replace(/\s+/g, " ").toLowerCase(),
+        item.country.trim().replace(/\s+/g, " ").toLowerCase(),
+        item.city.trim().replace(/\s+/g, " ").toLowerCase(),
+      ].join("|");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      deduped.push(item);
+      if (deduped.length >= (query ? 30 : 25)) break;
+    }
 
     return NextResponse.json({
       ok: true,
-      institutions: filtered.map((item) => ({
+      institutions: deduped.map((item) => ({
         id: item.id,
         name: item.name,
         country: item.country,
