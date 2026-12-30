@@ -48,7 +48,7 @@ export const STREAMS: StreamOption[] = [
 export const COURSES_BY_STREAM: Record<StreamId, CourseOption[]> = {
   Science: [
     { id: "Engineering", label: "Engineering", keywords: ["engineering", "b.tech", "btech", "m.tech", "mtech", "mechanical", "civil engineering", "electrical engineering", "robotics", "mechatronics"] },
-    { id: "Medical", label: "Medical", keywords: ["medical", "mbbs", "medicine", "clinical medicine", "ihsm", "surgery", "health sciences"] },
+    { id: "Medical", label: "Medical (MBBS)", keywords: ["medical", "mbbs", "medicine", "clinical medicine", "ihsm", "surgery", "health sciences"] },
     { id: "Computer Science / IT", label: "Computer Science / IT", keywords: ["computer", "it", "information technology", "software", "data science", "artificial intelligence", "ai", "cybersecurity", "computing", "machine learning"] },
     { id: "Biotechnology", label: "Biotechnology", keywords: ["biotech", "biotechnology", "genetics", "microbiology", "life science"] },
     { id: "Pharmacy", label: "Pharmacy", keywords: ["pharmacy", "pharma", "b.pharm", "m.pharm", "pharmaceutical"] },
@@ -100,6 +100,128 @@ export const INTERNATIONAL_COUNTRIES = [
   "Australia",
   "Open to any country",
 ];
+
+// Editable reference list for International MBBS (Science → Medical/MBBS → International)
+// Includes all six countries from Pathway's uploaded brochure.
+export const INTERNATIONAL_MBBS_COUNTRIES = [
+  "Kazakhstan",
+  "Kyrgyzstan",
+  "Georgia",
+  "Russia",
+  "Tajikistan",
+  "Vietnam",
+] as const;
+
+export type InternationalMbbsCountry = (typeof INTERNATIONAL_MBBS_COUNTRIES)[number];
+
+export const INTERNATIONAL_MBBS_INSTITUTIONS: Record<
+  InternationalMbbsCountry,
+  InstitutionItem[]
+> = {
+  Kazakhstan: [
+    {
+      id: "mbbs-kz-cism",
+      name: "Caspian International School of Medicine (CISM)",
+      country: "Kazakhstan",
+      city: "",
+      popularCourses: ["MBBS"],
+    },
+    {
+      id: "mbbs-kz-ksu",
+      name: "Kokshetau State University (KSU)",
+      country: "Kazakhstan",
+      city: "",
+      popularCourses: ["MBBS"],
+    },
+  ],
+  Kyrgyzstan: [
+    {
+      id: "mbbs-kg-ihsm",
+      name: "International Higher School of Medicine (IHSM)",
+      country: "Kyrgyzstan",
+      city: "",
+      popularCourses: ["MBBS"],
+    },
+    {
+      id: "mbbs-kg-ihsm-elitemed",
+      name: "International Higher School of Medicine (Elitemed)",
+      country: "Kyrgyzstan",
+      city: "",
+      popularCourses: ["MBBS"],
+    },
+    {
+      id: "mbbs-kg-ksma",
+      name: "Kyrgyz State Medical Academy (KSMA)",
+      country: "Kyrgyzstan",
+      city: "",
+      popularCourses: ["MBBS"],
+    },
+    {
+      id: "mbbs-kg-iuk-tokmok",
+      name: "International University of Kyrgyzstan (IUK) – Tokmok Campus",
+      country: "Kyrgyzstan",
+      city: "Tokmok",
+      popularCourses: ["MBBS"],
+    },
+    {
+      id: "mbbs-kg-iuk-city",
+      name: "International University of Kyrgyzstan (IUK) – City Campus",
+      country: "Kyrgyzstan",
+      city: "",
+      popularCourses: ["MBBS"],
+    },
+  ],
+  Georgia: [
+    {
+      id: "mbbs-ge-gau",
+      name: "Georgian American University (GAU)",
+      country: "Georgia",
+      city: "",
+      popularCourses: ["MBBS"],
+    },
+    {
+      id: "mbbs-ge-eeu",
+      name: "East European University (EEU)",
+      country: "Georgia",
+      city: "",
+      popularCourses: ["MBBS"],
+    },
+  ],
+  Russia: [
+    {
+      id: "mbbs-ru-susu",
+      name: "South Ural State University",
+      country: "Russia",
+      city: "",
+      popularCourses: ["MBBS"],
+    },
+    {
+      id: "mbbs-ru-bsmu",
+      name: "Bashkir State Medical University",
+      country: "Russia",
+      city: "",
+      popularCourses: ["MBBS"],
+    },
+  ],
+  Tajikistan: [
+    {
+      id: "mbbs-tj-atsmu",
+      name: "Avicenna Tajik State Medical University (ATSMU)",
+      country: "Tajikistan",
+      city: "",
+      popularCourses: ["MBBS"],
+    },
+  ],
+  Vietnam: [
+    {
+      id: "mbbs-vn-ctump",
+      name: "Can Tho University of Medicine and Pharmacy",
+      country: "Vietnam",
+      city: "",
+      popularCourses: ["MBBS"],
+    },
+  ],
+};
 
 export function matchesCourseKeywords(
   popularCourses: string[],

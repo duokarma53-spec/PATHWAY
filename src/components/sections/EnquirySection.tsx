@@ -34,10 +34,11 @@ import {
 } from "@/lib/policy-content";
 import {
   COURSES_BY_STREAM,
-  DOMESTIC_LOCATIONS,
-  INTERNATIONAL_COUNTRIES,
+  INTERNATIONAL_MBBS_COUNTRIES,
+  INTERNATIONAL_MBBS_INSTITUTIONS,
   STREAMS,
   type InstitutionItem,
+  type InternationalMbbsCountry,
   type StreamId,
   type StudyPreference,
 } from "@/lib/counselling-wizard-data";
@@ -46,6 +47,7 @@ import { EditorialKicker } from "@/components/ui/EditorialPrimitives";
 
 interface MatchedInstitution extends InstitutionItem {
   matchingCourses: string[];
+  courseVerified?: boolean;
 }
 
 interface WizardState {
@@ -92,16 +94,7 @@ const INITIAL_WIZARD_STATE: WizardState = {
   website: "",
 };
 
-const STEP_META = [
-  { num: 1, label: "Stream" },
-  { num: 2, label: "Course" },
-  { num: 3, label: "Destination" },
-  { num: 4, label: "Universities" },
-  { num: 5, label: "Details" },
-  { num: 6, label: "Consent" },
-] as const;
-
-const TOTAL_STEPS = STEP_META.length;
+const TOTAL_STEPS = 6;
 
 function createIdempotencyKey() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -147,12 +140,15 @@ export function EnquirySection() {
   const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState("");
 
-  // Step 4 Institution state
+  // Step 4 Institution live search state
   const [instSearch, setInstSearch] = useState("");
   const [institutions, setInstitutions] = useState<MatchedInstitution[]>([]);
   const [loadingInstitutions, setLoadingInstitutions] = useState(false);
+  const [instError, setInstError] = useState<string | null>(null);
+  const [instRetryTick, setInstRetryTick] = useState(0);
+  const [hasSearched, setHasSearched] = useState(false);
   const [instFetchedKey, setInstFetchedKey] = useState("");
-  const [liveLocations, setLiveLocations] = useState<string[]>([]);
+  const searchSeqRef = useRef(0);
 
   const readPolicyBtnRef = useRef<HTMLButtonElement>(null);
   const formPanelRef = useRef<HTMLFormElement>(null);
@@ -192,17 +188,36 @@ export function EnquirySection() {
     };
   }, []);
 
-  // Fetch verified institutions from Supabase when entering Step 3 or Step 4
-  useEffect(() => {
-    if (!formData.studyPreference) return;
-    if (step !== 3 && step !== 4) return;
+  const isInternationalMbbs =
+    formData.stream === "Science" &&
+    formData.course === "Medical" &&
+    formData.studyPreference === "International";
 
-    const queryKey = `${formData.stream}|${formData.course}|${formData.studyPreference}|${formData.preferredLocation}`;
-    if (step === 4 && queryKey === instFetchedKey) return;
+  const selectedMbbsCountry: InternationalMbbsCountry | "" =
+    isInternationalMbbs &&
+    (INTERNATIONAL_MBBS_COUNTRIES as readonly string[]).includes(
+      formData.preferredLocation
+    )
+      ? (formData.preferredLocation as InternationalMbbsCountry)
+      : "";
+
+  // Debounced live autocomplete search against /api/institutions (Supabase)
+  // Skipped for Science → Medical (MBBS) → International, which uses the curated 6-country brochure list
+  useEffect(() => {
+    if (step !== 4 || !formData.studyPreference || isInternationalMbbs) return;
+
+    const trimmedQuery = instSearch.trim();
+    const queryKey = `${formData.stream}|${formData.course}|${formData.studyPreference}|${formData.preferredLocation}|${trimmedQuery}|${instRetryTick}`;
+
+    // Skip refetch if exact same query already succeeded (and not retrying)
+    if (queryKey === instFetchedKey) return;
 
     const controller = new AbortController();
-    const fetchInstitutions = async () => {
+    const seq = ++searchSeqRef.current;
+
+    const runSearch = async () => {
       setLoadingInstitutions(true);
+      setInstError(null);
       try {
         const params = new URLSearchParams({
           stream: formData.stream,
@@ -210,39 +225,59 @@ export function EnquirySection() {
           preference: formData.studyPreference,
           location: formData.preferredLocation,
         });
+        if (trimmedQuery) {
+          params.set("q", trimmedQuery);
+        }
         const res = await fetch(`/api/institutions?${params.toString()}`, {
           cache: "no-store",
           signal: controller.signal,
         });
-        if (res.ok) {
-          const data = (await res.json()) as {
-            institutions?: MatchedInstitution[];
-            availableLocations?: string[];
-          };
-          setInstitutions(Array.isArray(data.institutions) ? data.institutions : []);
-          if (Array.isArray(data.availableLocations)) {
-            setLiveLocations(data.availableLocations);
-          }
-          setInstFetchedKey(queryKey);
-        }
-      } catch (err) {
-        if ((err as Error)?.name !== "AbortError") {
+        if (seq !== searchSeqRef.current) return;
+
+        const data = (await res.json()) as {
+          ok?: boolean;
+          error?: string;
+          institutions?: MatchedInstitution[];
+        };
+
+        if (!res.ok || data.ok === false) {
+          setInstError(
+            data.error || "Unable to load institutions right now. Please try again."
+          );
           setInstitutions([]);
+          return;
         }
+
+        setInstitutions(Array.isArray(data.institutions) ? data.institutions : []);
+        setHasSearched(Boolean(trimmedQuery));
+        setInstFetchedKey(queryKey);
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError" || seq !== searchSeqRef.current) return;
+        setInstError("Network error while searching institutions. Please try again.");
+        setInstitutions([]);
       } finally {
-        setLoadingInstitutions(false);
+        if (seq === searchSeqRef.current) {
+          setLoadingInstitutions(false);
+        }
       }
     };
 
-    fetchInstitutions();
-    return () => controller.abort();
+    // Debounce typing by 300ms to avoid excessive API requests
+    const timer = window.setTimeout(runSearch, trimmedQuery ? 300 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [
     step,
+    instSearch,
     formData.stream,
     formData.course,
     formData.studyPreference,
     formData.preferredLocation,
     instFetchedKey,
+    instRetryTick,
+    isInternationalMbbs,
   ]);
 
   const clearError = (key: string) => {
@@ -259,33 +294,26 @@ export function EnquirySection() {
     return COURSES_BY_STREAM[formData.stream] || [];
   }, [formData.stream]);
 
-  const locationOptions = useMemo(() => {
-    if (formData.studyPreference === "Domestic") {
-      const merged = Array.from(
-        new Set([...liveLocations.filter(Boolean), ...DOMESTIC_LOCATIONS])
-      );
-      return merged;
-    }
-    if (formData.studyPreference === "International") {
-      const merged = Array.from(
-        new Set([...liveLocations.filter(Boolean), ...INTERNATIONAL_COUNTRIES])
-      );
-      return merged;
-    }
-    return [];
-  }, [formData.studyPreference, liveLocations]);
-
-  const filteredInstitutions = useMemo(() => {
+  const filteredInstitutions: MatchedInstitution[] = useMemo(() => {
+    if (!isInternationalMbbs) return institutions;
+    if (!selectedMbbsCountry) return [];
+    const list = INTERNATIONAL_MBBS_INSTITUTIONS[selectedMbbsCountry] || [];
     const q = instSearch.trim().toLowerCase();
-    if (!q) return institutions;
-    return institutions.filter(
-      (inst) =>
-        inst.name.toLowerCase().includes(q) ||
-        inst.city.toLowerCase().includes(q) ||
-        inst.country.toLowerCase().includes(q) ||
-        inst.popularCourses.some((c) => c.toLowerCase().includes(q))
-    );
-  }, [institutions, instSearch]);
+    return list
+      .filter((inst) => {
+        if (!q) return true;
+        return (
+          inst.name.toLowerCase().includes(q) ||
+          inst.city.toLowerCase().includes(q) ||
+          inst.country.toLowerCase().includes(q)
+        );
+      })
+      .map((inst) => ({
+        ...inst,
+        matchingCourses: ["MBBS"],
+        courseVerified: true,
+      }));
+  }, [isInternationalMbbs, selectedMbbsCountry, institutions, instSearch]);
 
   const effectiveCourse =
     formData.course === "Other"
@@ -329,19 +357,6 @@ export function EnquirySection() {
     if (currentStep === 3) {
       if (!formData.studyPreference) {
         errs.studyPreference = "Please choose Domestic or International study.";
-      }
-    }
-
-    if (currentStep === 4) {
-      // Optional step: allow continuing if at least one institution OR open to suggestions OR no matches exist
-      if (
-        formData.selectedInstitutions.length === 0 &&
-        !formData.openToSuggestions &&
-        filteredInstitutions.length > 0
-      ) {
-        // Gentle requirement: let them either pick an institution or explicitly mark "Open to suggestions"
-        errs.institutions =
-          "Select at least one institution or choose “I am open to suggestions” to continue.";
       }
     }
 
@@ -410,15 +425,6 @@ export function EnquirySection() {
     setFieldErrors({});
     setStep((s) => Math.max(1, s - 1));
     requestAnimationFrame(scrollToFormTop);
-  };
-
-  const jumpToStep = (targetStep: number) => {
-    if (targetStep < step) {
-      setSubmitError(null);
-      setFieldErrors({});
-      setStep(targetStep);
-      requestAnimationFrame(scrollToFormTop);
-    }
   };
 
   const handleAcknowledgePolicy = () => {
@@ -529,8 +535,6 @@ export function EnquirySection() {
     refreshSecurityChallenge();
   };
 
-  const progressPct = ((step - 1) / (TOTAL_STEPS - 1)) * 100;
-
   return (
     <section id="enquiry" className="enquiry-showcase">
       <div className="enquiry-bg" aria-hidden="true" />
@@ -602,8 +606,6 @@ export function EnquirySection() {
           className="enquiry-glass-form wiz-form"
           onSubmit={handleSubmit}
         >
-          <div className="enq-panel-accent" aria-hidden="true" />
-
           {/* Honeypot */}
           <div
             aria-hidden="true"
@@ -678,56 +680,6 @@ export function EnquirySection() {
             </div>
           ) : (
             <>
-              {/* Wizard Progress Header */}
-              <div className="wiz-header">
-                <div className="wiz-header-top">
-                  <span className="wiz-step-counter">
-                    Step {step} of {TOTAL_STEPS}
-                  </span>
-                  <span className="wiz-step-name">{STEP_META[step - 1].label}</span>
-                </div>
-
-                <div className="wiz-progress-track" aria-hidden="true">
-                  <div
-                    className="wiz-progress-fill"
-                    style={{ width: `${progressPct}%` }}
-                  />
-                </div>
-
-                <ol className="wiz-steps-list" aria-label="Application progress">
-                  {STEP_META.map((item) => {
-                    const isCompleted = item.num < step;
-                    const isCurrent = item.num === step;
-                    return (
-                      <li key={item.num} className="wiz-step-item">
-                        <button
-                          type="button"
-                          disabled={!isCompleted}
-                          onClick={() => jumpToStep(item.num)}
-                          className={`wiz-step-dot ${
-                            isCurrent
-                              ? "is-current"
-                              : isCompleted
-                                ? "is-completed"
-                                : ""
-                          }`}
-                          aria-current={isCurrent ? "step" : undefined}
-                        >
-                          <span className="wiz-dot-circle">
-                            {isCompleted ? (
-                              <Check size={11} strokeWidth={2.5} aria-hidden="true" />
-                            ) : (
-                              item.num
-                            )}
-                          </span>
-                          <span className="wiz-dot-label">{item.label}</span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-
               {/* Dynamic Step Body */}
               <div key={step} className="wiz-step-panel">
                 {/* ── STEP 1: STREAM ── */}
@@ -983,37 +935,6 @@ export function EnquirySection() {
                         {fieldErrors.studyPreference}
                       </span>
                     )}
-
-                    {formData.studyPreference && (
-                      <div className="wiz-location-box">
-                        <label className="wiz-location-label">
-                          {formData.studyPreference === "Domestic"
-                            ? "Preferred Indian state / region (optional)"
-                            : "Preferred country (optional)"}
-                        </label>
-                        <div className="wiz-location-chips">
-                          {locationOptions.map((loc) => {
-                            const active = formData.preferredLocation === loc;
-                            return (
-                              <button
-                                key={loc}
-                                type="button"
-                                className={`wiz-loc-chip ${active ? "is-selected" : ""}`}
-                                onClick={() => {
-                                  setFormData((prev) => ({
-                                    ...prev,
-                                    preferredLocation: active ? "" : loc,
-                                  }));
-                                  setInstFetchedKey("");
-                                }}
-                              >
-                                {loc}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
                   </div>
                 )}
 
@@ -1033,8 +954,43 @@ export function EnquirySection() {
                     </div>
                     <h3 className="enq-form-title">Select universities &amp; colleges</h3>
                     <p className="enq-form-subtitle">
-                      Shortlist institutions from our verified directory, or let our counsellors suggest the best fit.
+                      {isInternationalMbbs
+                        ? "Select a country below to view and choose MBBS colleges from our brochure."
+                        : "Shortlist institutions from our verified directory, or let our counsellors suggest the best fit."}
                     </p>
+
+                    {/* Country selector — 6 brochure countries for International MBBS */}
+                    {isInternationalMbbs && (
+                      <div className="wiz-location-box" style={{ marginTop: 0, marginBottom: 14, paddingTop: 0, borderTop: "none" }}>
+                        <label className="wiz-location-label">
+                          Select MBBS country *
+                        </label>
+                        <div className="wiz-location-chips" role="radiogroup" aria-label="Select MBBS country">
+                          {INTERNATIONAL_MBBS_COUNTRIES.map((country) => {
+                            const active = selectedMbbsCountry === country;
+                            return (
+                              <button
+                                key={country}
+                                type="button"
+                                role="radio"
+                                aria-checked={active}
+                                className={`wiz-loc-chip ${active ? "is-selected" : ""}`}
+                                onClick={() => {
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    preferredLocation: country,
+                                  }));
+                                  setInstSearch("");
+                                  setInstError(null);
+                                }}
+                              >
+                                {country}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
 
                     {/* Search Field */}
                     <div className="enq-input-wrap wiz-search-wrap">
@@ -1046,11 +1002,43 @@ export function EnquirySection() {
                       />
                       <input
                         type="search"
-                        aria-label="Search institutions by name"
-                        placeholder="Search institutions by name, city, or course..."
+                        aria-label={
+                          isInternationalMbbs
+                            ? "Search MBBS colleges by name"
+                            : "Search institutions by name, city, state, country, abbreviation, or course"
+                        }
+                        placeholder={
+                          isInternationalMbbs
+                            ? "Search college name (e.g. IHSM, KSMA, CISM, GAU)..."
+                            : "Search by university, city, state, abbreviation, or course..."
+                        }
                         value={instSearch}
-                        onChange={(e) => setInstSearch(e.target.value)}
+                        onChange={(e) => {
+                          setInstSearch(e.target.value);
+                          setInstError(null);
+                        }}
                       />
+                      {loadingInstitutions && (
+                        <Loader2
+                          size={15}
+                          className="wiz-search-status wiz-spinner"
+                          aria-label="Searching institutions"
+                        />
+                      )}
+                      {!loadingInstitutions && instSearch && (
+                        <button
+                          type="button"
+                          className="wiz-search-clear"
+                          aria-label="Clear search"
+                          onClick={() => {
+                            setInstSearch("");
+                            setHasSearched(false);
+                            setInstError(null);
+                          }}
+                        >
+                          <X size={14} strokeWidth={2} aria-hidden="true" />
+                        </button>
+                      )}
                     </div>
 
                     {/* Selected Institutions Chips */}
@@ -1104,12 +1092,30 @@ export function EnquirySection() {
                       </span>
                     </button>
 
-                    {/* Institutions Results */}
+                    {/* Live Search Results, Empty, and Error States */}
                     <div className="wiz-inst-list" aria-label="Matching institutions">
-                      {loadingInstitutions ? (
+                      {isInternationalMbbs && !selectedMbbsCountry ? (
+                        <div className="wiz-empty-state">
+                          <p className="wiz-empty-title">
+                            Select a country above to view MBBS colleges
+                          </p>
+                        </div>
+                      ) : instError ? (
+                        <div className="wiz-empty-state is-error" role="alert">
+                          <p className="wiz-empty-title">{instError}</p>
+                          <button
+                            type="button"
+                            className="wiz-retry-btn"
+                            onClick={() => setInstRetryTick((t) => t + 1)}
+                          >
+                            <RotateCcw size={13} strokeWidth={2} aria-hidden="true" />
+                            <span>Retry</span>
+                          </button>
+                        </div>
+                      ) : loadingInstitutions && filteredInstitutions.length === 0 ? (
                         <div className="wiz-empty-state">
                           <Loader2 size={20} className="wiz-spinner" aria-hidden="true" />
-                          <p>Checking verified institutions matching your preferences...</p>
+                          <p>Searching verified universities and colleges...</p>
                         </div>
                       ) : filteredInstitutions.length > 0 ? (
                         filteredInstitutions.map((inst) => {
@@ -1128,15 +1134,19 @@ export function EnquirySection() {
                                   <MapPin size={12} strokeWidth={1.8} aria-hidden="true" />
                                   {[inst.city, inst.country].filter(Boolean).join(", ")}
                                 </span>
-                                {inst.matchingCourses.length > 0 && (
-                                  <div className="wiz-inst-courses">
-                                    {inst.matchingCourses.slice(0, 3).map((courseLabel) => (
+                                <div className="wiz-inst-courses">
+                                  {inst.courseVerified && inst.matchingCourses.length > 0 ? (
+                                    inst.matchingCourses.slice(0, 3).map((courseLabel) => (
                                       <span key={courseLabel} className="wiz-inst-tag">
                                         {courseLabel}
                                       </span>
-                                    ))}
-                                  </div>
-                                )}
+                                    ))
+                                  ) : (
+                                    <span className="wiz-inst-tag is-unverified">
+                                      Course availability not listed
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                               <span className="wiz-card-check" aria-hidden="true">
                                 {isSelected && <Check size={14} strokeWidth={2.5} />}
@@ -1144,38 +1154,18 @@ export function EnquirySection() {
                             </button>
                           );
                         })
-                      ) : (
+                      ) : !hasSearched && !instSearch.trim() ? (
                         <div className="wiz-empty-state">
                           <p className="wiz-empty-title">
-                            {instSearch.trim()
-                              ? `No institutions matched "${instSearch.trim()}".`
-                              : "No matching institutions listed yet for this combination."}
+                            Start typing to find universities and colleges
                           </p>
-                          <p className="wiz-empty-desc">
-                            Our counsellors maintain additional verified options offline. You can
-                            continue with &ldquo;I am open to suggestions&rdquo; and we will share tailored recommendations.
-                          </p>
-                          {!formData.openToSuggestions && (
-                            <button
-                              type="button"
-                              className="wiz-empty-cta"
-                              onClick={() => {
-                                setFormData((prev) => ({ ...prev, openToSuggestions: true }));
-                                clearError("institutions");
-                              }}
-                            >
-                              Choose &ldquo;I am open to suggestions&rdquo;
-                            </button>
-                          )}
+                        </div>
+                      ) : (
+                        <div className="wiz-empty-state">
+                          <p className="wiz-empty-title">No matching institutions found</p>
                         </div>
                       )}
                     </div>
-
-                    {fieldErrors.institutions && (
-                      <span className="enq-error-msg" role="alert">
-                        {fieldErrors.institutions}
-                      </span>
-                    )}
                   </div>
                 )}
 
