@@ -46,6 +46,7 @@ export const MBBS_UNIVERSITIES: MbbsUniversityEntry[] = [
     country: "Kyrgyzstan",
     location: "Kyrgyzstan",
     programme: "MBBS",
+    imageUrl: "/images/mbbs/ihsm.jpg",
   },
   {
     id: "kg-ihsm-iuk-tokmok",
@@ -71,6 +72,7 @@ export const MBBS_UNIVERSITIES: MbbsUniversityEntry[] = [
     country: "Kyrgyzstan",
     location: "Kyrgyzstan",
     programme: "MBBS",
+    imageUrl: "/images/mbbs/iuk-city.jpg",
   },
 
   // KAZAKHSTAN
@@ -117,6 +119,7 @@ export const MBBS_UNIVERSITIES: MbbsUniversityEntry[] = [
     country: "Tajikistan",
     location: "Tajikistan",
     programme: "MBBS",
+    imageUrl: "/images/mbbs/atsmu.jpg",
   },
 
   // RUSSIA
@@ -127,6 +130,7 @@ export const MBBS_UNIVERSITIES: MbbsUniversityEntry[] = [
     country: "Russia",
     location: "Russia",
     programme: "MBBS",
+    imageUrl: "/images/mbbs/susu.jpg",
   },
   {
     id: "ru-bsmu",
@@ -135,6 +139,7 @@ export const MBBS_UNIVERSITIES: MbbsUniversityEntry[] = [
     country: "Russia",
     location: "Russia",
     programme: "MBBS",
+    imageUrl: "/images/mbbs/bsmu.jpg",
   },
 
   // VIETNAM

@@ -7947,3 +7947,628 @@ section.mbbs-section {
     gap: 8px 12px;
   }
 }
+
+/* ───── Editorial Counselling Wizard Refinement (.wize-*) ───── */
+.wize-progress {
+  margin-bottom: 26px;
+}
+
+.wize-progress-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.wize-progress-num {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #cbb07a;
+  font-variant-numeric: tabular-nums;
+}
+
+.wize-progress-num em {
+  font-style: normal;
+  color: rgba(243, 238, 228, 0.36);
+}
+
+.wize-progress-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(243, 238, 228, 0.62);
+}
+
+.wize-progress-bars {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.wize-bar {
+  position: relative;
+  height: 2px;
+  padding: 0;
+  border: none;
+  background: rgba(243, 238, 228, 0.14);
+  cursor: default;
+  transition: background 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s ease;
+}
+
+.wize-bar::after {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+
+.wize-bar.is-done {
+  background: rgba(185, 154, 98, 0.62);
+  cursor: pointer;
+}
+
+.wize-bar.is-done:hover {
+  background: #cbb07a;
+  transform: scaleY(1.6);
+}
+
+.wize-bar.is-done:focus-visible {
+  outline: 1.5px solid #cbb07a;
+  outline-offset: 4px;
+}
+
+.wize-bar.is-active {
+  background: #faf7f1;
+}
+
+/* Minimal Breadcrumb (replaces boxed green pill) */
+.wize-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8fc8a9;
+}
+
+.wize-crumb i {
+  font-style: normal;
+  color: rgba(243, 238, 228, 0.28);
+}
+
+/* Step 1 — Architectural Hairline Stream Rows */
+.wize-rows {
+  border-top: 1px solid rgba(243, 238, 228, 0.12);
+}
+
+.wize-row {
+  width: 100%;
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 12px 20px 8px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(243, 238, 228, 0.12);
+  color: #faf7f1;
+  cursor: pointer;
+  transition: background 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    padding-left 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.16s ease;
+}
+
+.wize-row:hover {
+  background: rgba(250, 247, 241, 0.035);
+  padding-left: 14px;
+}
+
+.wize-row:active {
+  transform: scale(0.996);
+}
+
+.wize-row.is-selected {
+  background: rgba(185, 154, 98, 0.08);
+  padding-left: 14px;
+  box-shadow: inset 2px 0 0 #cbb07a;
+}
+
+.wize-row:focus-visible {
+  outline: 1.5px solid #cbb07a;
+  outline-offset: -2px;
+}
+
+.wize-row-num {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: rgba(243, 238, 228, 0.36);
+  font-variant-numeric: tabular-nums;
+  width: 22px;
+  flex-shrink: 0;
+}
+
+.wize-row.is-selected .wize-row-num {
+  color: #cbb07a;
+}
+
+.wize-row-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.wize-row-title {
+  font-family: var(--font-marcellus), Marcellus, serif;
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1.15;
+  color: #faf7f1;
+}
+
+.wize-row-desc {
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(243, 238, 228, 0.64);
+}
+
+.wize-radio {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(243, 238, 228, 0.34);
+  flex-shrink: 0;
+  position: relative;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.wize-row.is-selected .wize-radio,
+.wize-undecided-row.is-selected .wize-radio {
+  border-color: #cbb07a;
+  background: #cbb07a;
+  box-shadow: inset 0 0 0 3px #0c1d15;
+}
+
+/* Step 2 — Typographic Course Index */
+.wize-course-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
+  border-top: 1px solid rgba(243, 238, 228, 0.12);
+}
+
+.wize-course-item {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 4px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(243, 238, 228, 0.10);
+  color: rgba(243, 238, 228, 0.72);
+  font: 400 14.5px var(--font-manrope), Manrope, sans-serif;
+  cursor: pointer;
+  transition: color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    padding-left 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.14s ease;
+}
+
+.wize-course-item:hover {
+  color: #faf7f1;
+  border-bottom-color: rgba(243, 238, 228, 0.28);
+  padding-left: 6px;
+}
+
+.wize-course-item:active {
+  transform: scale(0.99);
+}
+
+.wize-course-item:focus-visible {
+  outline: 1.5px solid #cbb07a;
+  outline-offset: 2px;
+}
+
+.wize-course-item.is-selected {
+  color: #faf7f1;
+  font-weight: 600;
+  border-bottom-color: #cbb07a;
+  padding-left: 6px;
+}
+
+.wize-course-dot {
+  color: #cbb07a;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+/* Step 3 — Two Editorial Destination Columns */
+.wize-dest-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid rgba(243, 238, 228, 0.12);
+  border-bottom: 1px solid rgba(243, 238, 228, 0.12);
+}
+
+.wize-dest-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 32px 24px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: #faf7f1;
+  cursor: pointer;
+  position: relative;
+  transition: background 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.16s ease;
+}
+
+.wize-dest-option + .wize-dest-option {
+  border-left: 1px solid rgba(243, 238, 228, 0.12);
+}
+
+.wize-dest-option:hover {
+  background: rgba(250, 247, 241, 0.04);
+}
+
+.wize-dest-option:active {
+  transform: scale(0.992);
+}
+
+.wize-dest-option:focus-visible {
+  outline: 1.5px solid #cbb07a;
+  outline-offset: -2px;
+}
+
+.wize-dest-option.is-selected {
+  background: rgba(185, 154, 98, 0.09);
+  box-shadow: inset 0 -2px 0 #cbb07a;
+}
+
+.wize-dest-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: rgba(243, 238, 228, 0.4);
+  font-variant-numeric: tabular-nums;
+}
+
+.wize-dest-option.is-selected .wize-dest-eyebrow {
+  color: #cbb07a;
+}
+
+.wize-dest-title {
+  font-family: var(--font-marcellus), Marcellus, serif;
+  font-weight: 400;
+  font-size: 28px;
+  line-height: 1.1;
+  color: #faf7f1;
+}
+
+.wize-dest-sub {
+  font-size: 13.5px;
+  color: rgba(243, 238, 228, 0.64);
+}
+
+/* Minimal Editorial Underline Inputs (Steps 2, 4 & 5) */
+.wize-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 28px;
+}
+
+.wize-full {
+  grid-column: 1 / -1;
+}
+
+.wize-field label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(243, 238, 228, 0.68);
+  margin-bottom: 6px;
+}
+
+.wize-input {
+  width: 100%;
+  height: 42px;
+  padding: 0;
+  border: none;
+  border-bottom: 1px solid rgba(243, 238, 228, 0.24);
+  border-radius: 0;
+  background: transparent;
+  color: #faf7f1;
+  font: 400 15px var(--font-manrope), Manrope, sans-serif;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.wize-input::placeholder {
+  color: rgba(243, 238, 228, 0.34);
+}
+
+.wize-input:hover {
+  border-bottom-color: rgba(243, 238, 228, 0.44);
+}
+
+.wize-input:focus-visible {
+  border-bottom-color: #cbb07a;
+}
+
+.wize-input.is-invalid {
+  border-bottom-color: rgba(248, 113, 113, 0.85);
+}
+
+.wize-textarea {
+  height: auto;
+  min-height: 64px;
+  padding: 8px 0;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+/* Step 4 — Manual Institution Line & Undecided Row */
+.wize-manual-line {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.wize-manual-line .wize-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.wize-add-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  height: 40px;
+  padding: 0 2px;
+  background: transparent;
+  border: none;
+  color: #cbb07a;
+  font: 600 12.5px var(--font-manrope), Manrope, sans-serif;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+.wize-add-link:hover {
+  color: #faf7f1;
+}
+
+.wize-added-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.wize-added-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 12px;
+  background: rgba(250, 247, 241, 0.06);
+  border-bottom: 1px solid rgba(185, 154, 98, 0.52);
+  color: #faf7f1;
+  font-size: 12.5px;
+}
+
+.wize-added-tag button {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: none;
+  color: rgba(243, 238, 228, 0.58);
+  cursor: pointer;
+  padding: 0;
+}
+
+.wize-added-tag button:hover {
+  color: #fca5a5;
+}
+
+.wize-divider-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 8px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(243, 238, 228, 0.36);
+}
+
+.wize-divider-or::before,
+.wize-divider-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(243, 238, 228, 0.1);
+}
+
+.wize-undecided-row {
+  width: 100%;
+  min-height: 62px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 10px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(243, 238, 228, 0.12);
+  color: #faf7f1;
+  cursor: pointer;
+  transition: background 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.16s ease;
+}
+
+.wize-undecided-row:hover {
+  background: rgba(250, 247, 241, 0.035);
+}
+
+.wize-undecided-row:active {
+  transform: scale(0.994);
+}
+
+.wize-undecided-row:focus-visible {
+  outline: 1.5px solid #cbb07a;
+  outline-offset: -2px;
+}
+
+.wize-undecided-row.is-selected {
+  background: rgba(185, 154, 98, 0.08);
+  box-shadow: inset 2px 0 0 #cbb07a;
+}
+
+.wize-undecided-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #faf7f1;
+}
+
+/* Editorial Navigation Footer */
+.wize-footer {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(243, 238, 228, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.wize-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 4px;
+  background: transparent;
+  border: none;
+  color: rgba(243, 238, 228, 0.62);
+  font: 500 13.5px var(--font-manrope), Manrope, sans-serif;
+  cursor: pointer;
+  transition: color 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wize-back svg {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wize-back:hover:not(:disabled) {
+  color: #faf7f1;
+}
+
+.wize-back:hover:not(:disabled) svg {
+  transform: translateX(-3px);
+}
+
+.wize-back:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.wize-back:focus-visible {
+  outline: 1.5px solid #cbb07a;
+  outline-offset: 4px;
+}
+
+.wize-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 148px;
+  height: 46px;
+  padding: 0 28px;
+  border-radius: 2px;
+  border: 1px solid #faf7f1;
+  background: #faf7f1;
+  color: #0c1f16;
+  font: 600 13.5px var(--font-manrope), Manrope, sans-serif;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.16s ease;
+}
+
+.wize-primary-btn svg {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wize-primary-btn:hover:not(:disabled) {
+  background: #cbb07a;
+  border-color: #cbb07a;
+  color: #0a1710;
+  transform: translateY(-1px);
+}
+
+.wize-primary-btn:hover:not(:disabled) svg {
+  transform: translateX(3px);
+}
+
+.wize-primary-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.wize-primary-btn:focus-visible {
+  outline: 1.5px solid #cbb07a;
+  outline-offset: 3px;
+}
+
+.wize-primary-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .wize-course-list,
+  .wize-dest-pair,
+  .wize-fields-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .wize-dest-option {
+    padding: 22px 10px;
+  }
+
+  .wize-dest-option + .wize-dest-option {
+    border-left: none;
+    border-top: 1px solid rgba(243, 238, 228, 0.12);
+  }
+
+  .wize-manual-line {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .wize-primary-btn {
+    padding: 0 20px;
+  }
+}

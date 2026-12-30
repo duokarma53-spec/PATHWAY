@@ -5,20 +5,13 @@ import Link from "next/link";
 import {
   User,
   Phone,
-  Mail,
-  MessageSquare,
   MapPin,
   ChevronRight,
   ChevronLeft,
   ChevronDown,
   ArrowRight,
   ExternalLink,
-  FlaskConical,
-  Briefcase,
-  BookOpen,
   Check,
-  Globe,
-  Building2,
   Plus,
   X,
   CheckCircle2,
@@ -85,17 +78,20 @@ const INITIAL_WIZARD_STATE: WizardState = {
 
 const TOTAL_STEPS = 6;
 
+const STEP_LABELS = [
+  "Stream",
+  "Course",
+  "Destination",
+  "University",
+  "Details",
+  "Consent",
+] as const;
+
 function createIdempotencyKey() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
   return `enq-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-function StreamIcon({ stream }: { stream: StreamId }) {
-  if (stream === "Science") return <FlaskConical size={20} strokeWidth={1.7} aria-hidden="true" />;
-  if (stream === "Commerce") return <Briefcase size={20} strokeWidth={1.7} aria-hidden="true" />;
-  return <BookOpen size={20} strokeWidth={1.7} aria-hidden="true" />;
 }
 
 function WhatsAppSolidIcon() {
@@ -617,6 +613,39 @@ export function EnquirySection() {
             </div>
           ) : (
             <>
+              {/* Subtle Editorial Hairline Progress */}
+              <div className="wize-progress" aria-label={`Step ${step} of ${TOTAL_STEPS}`}>
+                <div className="wize-progress-meta">
+                  <span className="wize-progress-num">
+                    {String(step).padStart(2, "0")} <em>/ {String(TOTAL_STEPS).padStart(2, "0")}</em>
+                  </span>
+                  <span className="wize-progress-label">{STEP_LABELS[step - 1]}</span>
+                </div>
+                <div className="wize-progress-bars" role="presentation">
+                  {Array.from({ length: TOTAL_STEPS }, (_, idx) => {
+                    const num = idx + 1;
+                    const done = num < step;
+                    const active = num === step;
+                    return (
+                      <button
+                        key={num}
+                        type="button"
+                        disabled={!done}
+                        aria-label={`Go back to ${STEP_LABELS[idx]}`}
+                        className={`wize-bar ${done ? "is-done" : ""} ${active ? "is-active" : ""}`}
+                        onClick={() => {
+                          if (done) {
+                            setSubmitError(null);
+                            setFieldErrors({});
+                            setStep(num);
+                          }
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Dynamic Step Body */}
               <div key={step} className="wiz-step-panel">
                 {/* ── STEP 1: STREAM ── */}
@@ -627,8 +656,8 @@ export function EnquirySection() {
                       Choose one stream so we can tailor relevant courses for you.
                     </p>
 
-                    <div className="wiz-stream-grid" role="radiogroup" aria-label="Select stream">
-                      {STREAMS.map((streamOpt) => {
+                    <div className="wize-rows" role="radiogroup" aria-label="Select stream">
+                      {STREAMS.map((streamOpt, idx) => {
                         const selected = formData.stream === streamOpt.id;
                         return (
                           <button
@@ -636,7 +665,7 @@ export function EnquirySection() {
                             type="button"
                             role="radio"
                             aria-checked={selected}
-                            className={`wiz-select-card wiz-stream-card ${selected ? "is-selected" : ""}`}
+                            className={`wize-row ${selected ? "is-selected" : ""}`}
                             onClick={() => {
                               setFormData((prev) => {
                                 const validCourseIds = new Set(
@@ -659,17 +688,14 @@ export function EnquirySection() {
                               clearError("stream");
                             }}
                           >
-                            <span className="wiz-card-icon" aria-hidden="true">
-                              <StreamIcon stream={streamOpt.id} />
+                            <span className="wize-row-num" aria-hidden="true">
+                              {String(idx + 1).padStart(2, "0")}
                             </span>
-                            <span className="wiz-card-content">
-                              <strong className="wiz-card-title">{streamOpt.label}</strong>
-                              <span className="wiz-card-desc">{streamOpt.tagline}</span>
-                              <small className="wiz-card-meta">{streamOpt.examples}</small>
+                            <span className="wize-row-body">
+                              <strong className="wize-row-title">{streamOpt.label}</strong>
+                              <span className="wize-row-desc">{streamOpt.tagline}</span>
                             </span>
-                            <span className="wiz-card-check" aria-hidden="true">
-                              {selected && <Check size={14} strokeWidth={2.5} />}
-                            </span>
+                            <span className="wize-radio" aria-hidden="true" />
                           </button>
                         );
                       })}
@@ -686,15 +712,15 @@ export function EnquirySection() {
                 {/* ── STEP 2: COURSE ── */}
                 {step === 2 && (
                   <div>
-                    <div className="wiz-context-pill">
-                      <span>{formData.stream} Stream</span>
+                    <div className="wize-crumb">
+                      <span>{formData.stream}</span>
                     </div>
                     <h3 className="enq-form-title">Which course interests you?</h3>
                     <p className="enq-form-subtitle">
                       Select the course you want to explore. Pick &ldquo;Other&rdquo; if yours isn&apos;t listed.
                     </p>
 
-                    <div className="wiz-course-grid" role="radiogroup" aria-label="Select course">
+                    <div className="wize-course-list" role="radiogroup" aria-label="Select course">
                       {courseOptions.map((c) => {
                         const selected = formData.course === c.id;
                         return (
@@ -703,7 +729,7 @@ export function EnquirySection() {
                             type="button"
                             role="radio"
                             aria-checked={selected}
-                            className={`wiz-course-chip ${selected ? "is-selected" : ""}`}
+                            className={`wize-course-item ${selected ? "is-selected" : ""}`}
                             onClick={() => {
                               setFormData((prev) => ({
                                 ...prev,
@@ -717,45 +743,34 @@ export function EnquirySection() {
                             }}
                           >
                             <span>{c.label}</span>
-                            {selected && (
-                              <Check size={14} strokeWidth={2.5} aria-hidden="true" />
-                            )}
+                            <span className="wize-course-dot" aria-hidden="true">
+                              {selected && <Check size={13} strokeWidth={2.4} />}
+                            </span>
                           </button>
                         );
                       })}
                     </div>
 
                     {formData.course === "Other" && (
-                      <div className="enq-field wiz-other-field">
+                      <div className="wize-field wiz-other-field">
                         <label htmlFor="wiz-course-other">
-                          Tell us which course you are interested in. *
+                          Tell us which course you are interested in *
                         </label>
-                        <div
-                          className={`enq-input-wrap ${
-                            fieldErrors.courseOther ? "is-invalid" : ""
-                          }`}
-                        >
-                          <BookOpen
-                            size={16}
-                            strokeWidth={1.7}
-                            className="enq-field-icon"
-                            aria-hidden="true"
-                          />
-                          <input
-                            id="wiz-course-other"
-                            type="text"
-                            maxLength={120}
-                            placeholder="e.g. Forensic Science, Aviation, Digital Marketing..."
-                            value={formData.courseOther}
-                            onChange={(e) => {
-                              setFormData((prev) => ({
-                                ...prev,
-                                courseOther: e.target.value,
-                              }));
-                              clearError("courseOther");
-                            }}
-                          />
-                        </div>
+                        <input
+                          id="wiz-course-other"
+                          type="text"
+                          maxLength={120}
+                          className={`wize-input ${fieldErrors.courseOther ? "is-invalid" : ""}`}
+                          placeholder="e.g. Forensic Science, Aviation, Digital Marketing..."
+                          value={formData.courseOther}
+                          onChange={(e) => {
+                            setFormData((prev) => ({
+                              ...prev,
+                              courseOther: e.target.value,
+                            }));
+                            clearError("courseOther");
+                          }}
+                        />
                         {fieldErrors.courseOther && (
                           <span className="enq-error-msg" role="alert">
                             {fieldErrors.courseOther}
@@ -775,10 +790,10 @@ export function EnquirySection() {
                 {/* ── STEP 3: STUDY DESTINATION ── */}
                 {step === 3 && (
                   <div>
-                    <div className="wiz-context-pill">
-                      <span>
-                        {formData.stream} · {effectiveCourse}
-                      </span>
+                    <div className="wize-crumb">
+                      <span>{formData.stream}</span>
+                      <i aria-hidden="true">/</i>
+                      <span>{effectiveCourse}</span>
                     </div>
                     <h3 className="enq-form-title">Where would you like to study?</h3>
                     <p className="enq-form-subtitle">
@@ -786,7 +801,7 @@ export function EnquirySection() {
                     </p>
 
                     <div
-                      className="wiz-dest-grid"
+                      className="wize-dest-pair"
                       role="radiogroup"
                       aria-label="Study destination preference"
                     >
@@ -794,7 +809,7 @@ export function EnquirySection() {
                         type="button"
                         role="radio"
                         aria-checked={formData.studyPreference === "Domestic"}
-                        className={`wiz-select-card wiz-dest-card ${
+                        className={`wize-dest-option ${
                           formData.studyPreference === "Domestic" ? "is-selected" : ""
                         }`}
                         onClick={() => {
@@ -814,25 +829,16 @@ export function EnquirySection() {
                           clearError("studyPreference");
                         }}
                       >
-                        <span className="wiz-card-icon" aria-hidden="true">
-                          <Building2 size={20} strokeWidth={1.7} />
-                        </span>
-                        <span className="wiz-card-content">
-                          <strong className="wiz-card-title">Domestic</strong>
-                          <span className="wiz-card-desc">Study in India</span>
-                        </span>
-                        <span className="wiz-card-check" aria-hidden="true">
-                          {formData.studyPreference === "Domestic" && (
-                            <Check size={14} strokeWidth={2.5} />
-                          )}
-                        </span>
+                        <span className="wize-dest-eyebrow">01</span>
+                        <strong className="wize-dest-title">Domestic</strong>
+                        <span className="wize-dest-sub">Study in India</span>
                       </button>
 
                       <button
                         type="button"
                         role="radio"
                         aria-checked={formData.studyPreference === "International"}
-                        className={`wiz-select-card wiz-dest-card ${
+                        className={`wize-dest-option ${
                           formData.studyPreference === "International" ? "is-selected" : ""
                         }`}
                         onClick={() => {
@@ -852,18 +858,9 @@ export function EnquirySection() {
                           clearError("studyPreference");
                         }}
                       >
-                        <span className="wiz-card-icon" aria-hidden="true">
-                          <Globe size={20} strokeWidth={1.7} />
-                        </span>
-                        <span className="wiz-card-content">
-                          <strong className="wiz-card-title">International</strong>
-                          <span className="wiz-card-desc">Study Abroad</span>
-                        </span>
-                        <span className="wiz-card-check" aria-hidden="true">
-                          {formData.studyPreference === "International" && (
-                            <Check size={14} strokeWidth={2.5} />
-                          )}
-                        </span>
+                        <span className="wize-dest-eyebrow">02</span>
+                        <strong className="wize-dest-title">International</strong>
+                        <span className="wize-dest-sub">Study Abroad</span>
                       </button>
                     </div>
 
@@ -878,12 +875,13 @@ export function EnquirySection() {
                 {/* ── STEP 4: UNIVERSITY / COLLEGE PREFERENCE ── */}
                 {step === 4 && (
                   <div>
-                    <div className="wiz-context-pill">
+                    <div className="wize-crumb">
+                      <span>{formData.stream}</span>
+                      <i aria-hidden="true">/</i>
+                      <span>{effectiveCourse}</span>
+                      <i aria-hidden="true">/</i>
                       <span>
-                        {formData.stream} · {effectiveCourse} ·{" "}
-                        {formData.studyPreference === "Domestic"
-                          ? "India"
-                          : "Study Abroad"}
+                        {formData.studyPreference === "Domestic" ? "India" : "Study Abroad"}
                       </span>
                     </div>
                     <h3 className="enq-form-title">Preferred university or college</h3>
@@ -891,83 +889,68 @@ export function EnquirySection() {
                       Enter any universities or colleges you have in mind, or let us know if you haven&apos;t decided yet.
                     </p>
 
-                    {/* Manual Entry Area (hidden when "I haven't decided yet" is active) */}
                     {!formData.notDecidedYet && (
-                      <div className="enq-field" style={{ marginBottom: 14 }}>
+                      <div className="wize-field" style={{ marginBottom: 18 }}>
                         <label htmlFor="wiz-preferred-inst">Preferred University / College</label>
-                        <div className="wiz-manual-row">
-                          <div
-                            className={`enq-input-wrap wiz-manual-input ${
-                              fieldErrors.institutions ? "is-invalid" : ""
-                            }`}
-                          >
-                            <Building2
-                              size={16}
-                              strokeWidth={1.7}
-                              className="enq-field-icon"
-                              aria-hidden="true"
-                            />
-                            <input
-                              id="wiz-preferred-inst"
-                              type="text"
-                              maxLength={120}
-                              placeholder="Enter university or college name..."
-                              value={instInput}
-                              onChange={(e) => {
-                                setInstInput(e.target.value);
-                                clearError("institutions");
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  addManualInstitution();
-                                }
-                              }}
-                            />
-                          </div>
+                        <div className="wize-manual-line">
+                          <input
+                            id="wiz-preferred-inst"
+                            type="text"
+                            maxLength={120}
+                            className={`wize-input ${fieldErrors.institutions ? "is-invalid" : ""}`}
+                            placeholder="Enter university or college name..."
+                            value={instInput}
+                            onChange={(e) => {
+                              setInstInput(e.target.value);
+                              clearError("institutions");
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                addManualInstitution();
+                              }
+                            }}
+                          />
                           <button
                             type="button"
-                            className="wiz-add-btn"
+                            className="wize-add-link"
                             onClick={addManualInstitution}
                           >
-                            <Plus size={15} strokeWidth={2} aria-hidden="true" />
+                            <Plus size={14} strokeWidth={2} aria-hidden="true" />
                             <span>Add another</span>
                           </button>
                         </div>
 
                         {formData.selectedInstitutions.length > 0 && (
                           <div
-                            className="wiz-selected-area"
-                            style={{ marginTop: 12, marginBottom: 0 }}
+                            className="wize-added-list"
                             aria-label="Entered preferred institutions"
                           >
-                            <span className="wiz-selected-label">
-                              Added ({formData.selectedInstitutions.length})
-                            </span>
-                            <div className="wiz-selected-chips">
-                              {formData.selectedInstitutions.map((name) => (
-                                <span key={name} className="wiz-selected-chip">
-                                  <span>{name}</span>
-                                  <button
-                                    type="button"
-                                    aria-label={`Remove ${name}`}
-                                    onClick={() => removeManualInstitution(name)}
-                                  >
-                                    <X size={13} strokeWidth={2.2} aria-hidden="true" />
-                                  </button>
-                                </span>
-                              ))}
-                            </div>
+                            {formData.selectedInstitutions.map((name) => (
+                              <span key={name} className="wize-added-tag">
+                                <span>{name}</span>
+                                <button
+                                  type="button"
+                                  aria-label={`Remove ${name}`}
+                                  onClick={() => removeManualInstitution(name)}
+                                >
+                                  <X size={12} strokeWidth={2.2} aria-hidden="true" />
+                                </button>
+                              </span>
+                            ))}
                           </div>
                         )}
                       </div>
                     )}
 
-                    {/* I haven't decided yet option */}
+                    <div className="wize-divider-or" aria-hidden="true">
+                      <span>or</span>
+                    </div>
+
                     <button
                       type="button"
                       aria-pressed={formData.notDecidedYet}
-                      className={`wiz-open-option ${
+                      className={`wize-undecided-row ${
                         formData.notDecidedYet ? "is-selected" : ""
                       }`}
                       onClick={() => {
@@ -978,15 +961,13 @@ export function EnquirySection() {
                         clearError("institutions");
                       }}
                     >
-                      <span className="wiz-open-text">
-                        <strong>I haven&apos;t decided yet</strong>
-                        <small>
+                      <span className="wize-row-body">
+                        <strong className="wize-undecided-title">I haven&apos;t decided yet</strong>
+                        <span className="wize-row-desc">
                           I&apos;d like guidance from your counsellors to choose the right university or college.
-                        </small>
+                        </span>
                       </span>
-                      <span className="wiz-card-check" aria-hidden="true">
-                        {formData.notDecidedYet && <Check size={14} strokeWidth={2.5} />}
-                      </span>
+                      <span className="wize-radio" aria-hidden="true" />
                     </button>
 
                     {fieldErrors.institutions && (
@@ -1000,44 +981,36 @@ export function EnquirySection() {
                 {/* ── STEP 5: PERSONAL DETAILS ── */}
                 {step === 5 && (
                   <div>
-                    <div className="wiz-context-pill">
-                      <span>
-                        {formData.stream} · {effectiveCourse} ·{" "}
-                        {formData.studyPreference}
-                      </span>
+                    <div className="wize-crumb">
+                      <span>{formData.stream}</span>
+                      <i aria-hidden="true">/</i>
+                      <span>{effectiveCourse}</span>
+                      <i aria-hidden="true">/</i>
+                      <span>{formData.studyPreference}</span>
                     </div>
                     <h3 className="enq-form-title">Your personal details</h3>
                     <p className="enq-form-subtitle">
                       Share your contact information so a counsellor can reach out with tailored options.
                     </p>
 
-                    <div className="enq-grid">
-                      <div className="enq-field">
+                    <div className="wize-fields-grid">
+                      <div className="wize-field">
                         <label htmlFor="enq-firstname">First name *</label>
-                        <div
-                          className={`enq-input-wrap ${fieldErrors.firstName ? "is-invalid" : ""}`}
-                        >
-                          <User
-                            size={16}
-                            strokeWidth={1.7}
-                            className="enq-field-icon"
-                            aria-hidden="true"
-                          />
-                          <input
-                            id="enq-firstname"
-                            type="text"
-                            required
-                            maxLength={60}
-                            autoComplete="given-name"
-                            aria-invalid={Boolean(fieldErrors.firstName)}
-                            placeholder="First name"
-                            value={formData.firstName}
-                            onChange={(e) => {
-                              setFormData({ ...formData, firstName: e.target.value });
-                              clearError("firstName");
-                            }}
-                          />
-                        </div>
+                        <input
+                          id="enq-firstname"
+                          type="text"
+                          required
+                          maxLength={60}
+                          autoComplete="given-name"
+                          aria-invalid={Boolean(fieldErrors.firstName)}
+                          className={`wize-input ${fieldErrors.firstName ? "is-invalid" : ""}`}
+                          placeholder="First name"
+                          value={formData.firstName}
+                          onChange={(e) => {
+                            setFormData({ ...formData, firstName: e.target.value });
+                            clearError("firstName");
+                          }}
+                        />
                         {fieldErrors.firstName && (
                           <span className="enq-error-msg" role="alert">
                             {fieldErrors.firstName}
@@ -1045,32 +1018,23 @@ export function EnquirySection() {
                         )}
                       </div>
 
-                      <div className="enq-field">
+                      <div className="wize-field">
                         <label htmlFor="enq-lastname">Last name *</label>
-                        <div
-                          className={`enq-input-wrap ${fieldErrors.lastName ? "is-invalid" : ""}`}
-                        >
-                          <User
-                            size={16}
-                            strokeWidth={1.7}
-                            className="enq-field-icon"
-                            aria-hidden="true"
-                          />
-                          <input
-                            id="enq-lastname"
-                            type="text"
-                            required
-                            maxLength={60}
-                            autoComplete="family-name"
-                            aria-invalid={Boolean(fieldErrors.lastName)}
-                            placeholder="Last name"
-                            value={formData.lastName}
-                            onChange={(e) => {
-                              setFormData({ ...formData, lastName: e.target.value });
-                              clearError("lastName");
-                            }}
-                          />
-                        </div>
+                        <input
+                          id="enq-lastname"
+                          type="text"
+                          required
+                          maxLength={60}
+                          autoComplete="family-name"
+                          aria-invalid={Boolean(fieldErrors.lastName)}
+                          className={`wize-input ${fieldErrors.lastName ? "is-invalid" : ""}`}
+                          placeholder="Last name"
+                          value={formData.lastName}
+                          onChange={(e) => {
+                            setFormData({ ...formData, lastName: e.target.value });
+                            clearError("lastName");
+                          }}
+                        />
                         {fieldErrors.lastName && (
                           <span className="enq-error-msg" role="alert">
                             {fieldErrors.lastName}
@@ -1078,32 +1042,23 @@ export function EnquirySection() {
                         )}
                       </div>
 
-                      <div className="enq-field">
+                      <div className="wize-field">
                         <label htmlFor="enq-phone">Contact number *</label>
-                        <div
-                          className={`enq-input-wrap ${fieldErrors.phone ? "is-invalid" : ""}`}
-                        >
-                          <Phone
-                            size={16}
-                            strokeWidth={1.7}
-                            className="enq-field-icon"
-                            aria-hidden="true"
-                          />
-                          <input
-                            id="enq-phone"
-                            type="tel"
-                            required
-                            maxLength={25}
-                            autoComplete="tel"
-                            aria-invalid={Boolean(fieldErrors.phone)}
-                            placeholder="+91 98765 43210"
-                            value={formData.phone}
-                            onChange={(e) => {
-                              setFormData({ ...formData, phone: e.target.value });
-                              clearError("phone");
-                            }}
-                          />
-                        </div>
+                        <input
+                          id="enq-phone"
+                          type="tel"
+                          required
+                          maxLength={25}
+                          autoComplete="tel"
+                          aria-invalid={Boolean(fieldErrors.phone)}
+                          className={`wize-input ${fieldErrors.phone ? "is-invalid" : ""}`}
+                          placeholder="+91 98765 43210"
+                          value={formData.phone}
+                          onChange={(e) => {
+                            setFormData({ ...formData, phone: e.target.value });
+                            clearError("phone");
+                          }}
+                        />
                         {fieldErrors.phone && (
                           <span className="enq-error-msg" role="alert">
                             {fieldErrors.phone}
@@ -1111,31 +1066,22 @@ export function EnquirySection() {
                         )}
                       </div>
 
-                      <div className="enq-field">
+                      <div className="wize-field">
                         <label htmlFor="enq-email">Email address (optional)</label>
-                        <div
-                          className={`enq-input-wrap ${fieldErrors.email ? "is-invalid" : ""}`}
-                        >
-                          <Mail
-                            size={16}
-                            strokeWidth={1.7}
-                            className="enq-field-icon"
-                            aria-hidden="true"
-                          />
-                          <input
-                            id="enq-email"
-                            type="email"
-                            maxLength={180}
-                            autoComplete="email"
-                            aria-invalid={Boolean(fieldErrors.email)}
-                            placeholder="you@example.com"
-                            value={formData.email}
-                            onChange={(e) => {
-                              setFormData({ ...formData, email: e.target.value });
-                              clearError("email");
-                            }}
-                          />
-                        </div>
+                        <input
+                          id="enq-email"
+                          type="email"
+                          maxLength={180}
+                          autoComplete="email"
+                          aria-invalid={Boolean(fieldErrors.email)}
+                          className={`wize-input ${fieldErrors.email ? "is-invalid" : ""}`}
+                          placeholder="you@example.com"
+                          value={formData.email}
+                          onChange={(e) => {
+                            setFormData({ ...formData, email: e.target.value });
+                            clearError("email");
+                          }}
+                        />
                         {fieldErrors.email && (
                           <span className="enq-error-msg" role="alert">
                             {fieldErrors.email}
@@ -1143,26 +1089,19 @@ export function EnquirySection() {
                         )}
                       </div>
 
-                      <div className="enq-field enq-full">
+                      <div className="wize-field wize-full">
                         <label htmlFor="enq-message">Short enquiry message (optional)</label>
-                        <div className="enq-input-wrap textarea-wrap">
-                          <MessageSquare
-                            size={16}
-                            strokeWidth={1.7}
-                            className="enq-field-icon top"
-                            aria-hidden="true"
-                          />
-                          <textarea
-                            id="enq-message"
-                            rows={3}
-                            maxLength={800}
-                            placeholder="Tell us anything else you would like our counsellors to know..."
-                            value={formData.message}
-                            onChange={(e) =>
-                              setFormData({ ...formData, message: e.target.value })
-                            }
-                          />
-                        </div>
+                        <textarea
+                          id="enq-message"
+                          rows={2}
+                          maxLength={800}
+                          className="wize-input wize-textarea"
+                          placeholder="Tell us anything else you would like our counsellors to know..."
+                          value={formData.message}
+                          onChange={(e) =>
+                            setFormData({ ...formData, message: e.target.value })
+                          }
+                        />
                       </div>
                     </div>
                   </div>
@@ -1396,16 +1335,16 @@ export function EnquirySection() {
                 )}
               </div>
 
-              {/* Navigation Footer */}
-              <div className="wiz-nav-footer">
+              {/* Editorial Navigation Footer */}
+              <div className="wize-footer">
                 {step > 1 ? (
                   <button
                     type="button"
-                    className="wiz-btn-back"
+                    className="wize-back"
                     onClick={goBack}
                     disabled={submitting}
                   >
-                    <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />
+                    <ChevronLeft size={15} strokeWidth={1.9} aria-hidden="true" />
                     <span>Back</span>
                   </button>
                 ) : (
@@ -1415,20 +1354,20 @@ export function EnquirySection() {
                 {step < TOTAL_STEPS ? (
                   <button
                     type="button"
-                    className="enq-submit-btn wiz-btn-next"
+                    className="wize-primary-btn"
                     onClick={goNext}
                   >
                     <span>Continue</span>
-                    <ArrowRight size={17} strokeWidth={2} aria-hidden="true" />
+                    <ArrowRight size={16} strokeWidth={1.9} aria-hidden="true" />
                   </button>
                 ) : (
                   <button
                     type="submit"
-                    className="enq-submit-btn wiz-btn-next"
+                    className="wize-primary-btn"
                     disabled={submitting || !challengeToken}
                   >
                     <span>{submitting ? "Submitting..." : "Submit Enquiry"}</span>
-                    <ArrowRight size={17} strokeWidth={2} aria-hidden="true" />
+                    <ArrowRight size={16} strokeWidth={1.9} aria-hidden="true" />
                   </button>
                 )}
               </div>
