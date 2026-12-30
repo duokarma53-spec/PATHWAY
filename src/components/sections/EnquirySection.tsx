@@ -20,7 +20,6 @@ import {
   Globe,
   Building2,
   Search,
-  Sparkles,
   X,
   CheckCircle2,
   Loader2,
@@ -57,7 +56,6 @@ interface WizardState {
   studyPreference: StudyPreference | "";
   preferredLocation: string;
   selectedInstitutions: string[];
-  openToSuggestions: boolean;
   firstName: string;
   lastName: string;
   phone: string;
@@ -79,7 +77,6 @@ const INITIAL_WIZARD_STATE: WizardState = {
   studyPreference: "",
   preferredLocation: "",
   selectedInstitutions: [],
-  openToSuggestions: false,
   firstName: "",
   lastName: "",
   phone: "",
@@ -129,7 +126,6 @@ export function EnquirySection() {
     studyPreference: string;
     preferredLocation: string;
     institutions: string[];
-    openToSuggestions: boolean;
     message: string;
   } | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -331,7 +327,6 @@ export function EnquirySection() {
       return {
         ...prev,
         selectedInstitutions: nextSelected,
-        openToSuggestions: exists ? prev.openToSuggestions : false,
       };
     });
     clearError("institutions");
@@ -412,10 +407,6 @@ export function EnquirySection() {
   const goNext = () => {
     if (!validateStep(step)) return;
     setSubmitError(null);
-    // If on step 4 with no matching institutions, automatically record open-to-suggestions so counsellors know
-    if (step === 4 && formData.selectedInstitutions.length === 0 && !formData.openToSuggestions) {
-      setFormData((prev) => ({ ...prev, openToSuggestions: true }));
-    }
     setStep((s) => Math.min(TOTAL_STEPS, s + 1));
     requestAnimationFrame(scrollToFormTop);
   };
@@ -469,8 +460,6 @@ export function EnquirySection() {
           studyPreference: formData.studyPreference,
           preferredLocation: formData.preferredLocation,
           selectedInstitutions: formData.selectedInstitutions,
-          openToSuggestions:
-            formData.openToSuggestions || formData.selectedInstitutions.length === 0,
           message: formData.message.trim(),
           privacyConsent: formData.privacyConsent,
           marketingConsent: formData.marketingConsent,
@@ -506,8 +495,6 @@ export function EnquirySection() {
             : "International — Study Abroad",
         preferredLocation: formData.preferredLocation,
         institutions: formData.selectedInstitutions,
-        openToSuggestions:
-          formData.openToSuggestions || formData.selectedInstitutions.length === 0,
         message:
           data.message ||
           "Your enquiry has been received. A counsellor will contact you.",
@@ -664,7 +651,7 @@ export function EnquirySection() {
                   <strong>
                     {submittedSummary.institutions.length > 0
                       ? submittedSummary.institutions.join(", ")
-                      : "Open to counsellor suggestions"}
+                      : "Not specified"}
                   </strong>
                 </div>
               </div>
@@ -1064,34 +1051,6 @@ export function EnquirySection() {
                       </div>
                     )}
 
-                    {/* Open to Suggestions Option */}
-                    <button
-                      type="button"
-                      className={`wiz-open-option ${
-                        formData.openToSuggestions ? "is-selected" : ""
-                      }`}
-                      onClick={() => {
-                        setFormData((prev) => ({
-                          ...prev,
-                          openToSuggestions: !prev.openToSuggestions,
-                        }));
-                        clearError("institutions");
-                      }}
-                    >
-                      <span className="wiz-open-icon" aria-hidden="true">
-                        <Sparkles size={16} strokeWidth={1.8} />
-                      </span>
-                      <span className="wiz-open-text">
-                        <strong>I am open to suggestions</strong>
-                        <small>
-                          Let Pathway counsellors shortlist verified options matching your profile.
-                        </small>
-                      </span>
-                      <span className="wiz-card-check" aria-hidden="true">
-                        {formData.openToSuggestions && <Check size={14} strokeWidth={2.5} />}
-                      </span>
-                    </button>
-
                     {/* Live Search Results, Empty, and Error States */}
                     <div className="wiz-inst-list" aria-label="Matching institutions">
                       {isInternationalMbbs && !selectedMbbsCountry ? (
@@ -1365,7 +1324,7 @@ export function EnquirySection() {
                           ? `${formData.selectedInstitutions.length} institution${
                               formData.selectedInstitutions.length > 1 ? "s" : ""
                             } selected`
-                          : "Open to suggestions"}
+                          : "No institution selected"}
                       </span>
                     </div>
 
@@ -1589,9 +1548,7 @@ export function EnquirySection() {
                     onClick={goNext}
                   >
                     <span>
-                      {step === 4 &&
-                      formData.selectedInstitutions.length === 0 &&
-                      !formData.openToSuggestions
+                      {step === 4 && formData.selectedInstitutions.length === 0
                         ? "Skip & Continue"
                         : "Continue"}
                     </span>

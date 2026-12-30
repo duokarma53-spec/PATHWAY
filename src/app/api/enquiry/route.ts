@@ -205,7 +205,6 @@ export async function POST(req: NextRequest) {
     }
 
     const preferredLocation = sanitizePlainText(String(body.preferredLocation || ""), 80);
-    const openToSuggestions = body.openToSuggestions === true;
 
     let selectedInstitutions: string[] = [];
     if (Array.isArray(body.selectedInstitutions)) {
@@ -231,9 +230,7 @@ export async function POST(req: NextRequest) {
       preferredLocation ? `Preferred ${studyPreference === "Domestic" ? "State" : "Country"}: ${preferredLocation}` : null,
       selectedInstitutions.length > 0
         ? `Selected Institutions: ${selectedInstitutions.join(", ")}`
-        : openToSuggestions
-          ? "Institutions: Open to counsellor suggestions"
-          : "Institutions: Not specified",
+        : "Institutions: Not specified",
     ].filter(Boolean);
 
     const summaryBlock = summaryLines.join(" | ");
