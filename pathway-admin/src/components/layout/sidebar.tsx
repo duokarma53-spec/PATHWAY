@@ -185,7 +185,7 @@ export function Sidebar() {
       pwToast.info("In Safari, tap Share → Add to Home Screen to install Pathway CRM.")
       return
     }
-    pwToast.info("Open in a normal browser window (not Incognito) or refresh once to trigger the Install popup.")
+    pwToast.info("Refresh once to trigger the Install popup, or click the Install icon in the address bar.")
   }
 
   const showInstallOption = isHydrated && !isInstalled

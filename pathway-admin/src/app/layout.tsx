@@ -28,7 +28,6 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "Pathway | Admin CRM",
   description: "Internal Operations and CRM platform for Pathway Education Consultancy.",
-  manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
@@ -66,6 +65,12 @@ export default function RootLayout({
   return (
     <html lang="en" style={{ colorScheme: "light" }} suppressHydrationWarning>
       <head>
+        {/* Explicit head tags so Next.js 15 streaming metadata never moves manifest into <body> */}
+        <link rel="manifest" href="/manifest.webmanifest" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="Pathway CRM" />
         <script
           dangerouslySetInnerHTML={{
             __html: `(function(){window.__pathwayDeferredPrompt=null;window.__pathwayAppInstalled=false;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__pathwayDeferredPrompt=e;window.dispatchEvent(new Event('pathway:installprompt'));});window.addEventListener('appinstalled',function(){window.__pathwayDeferredPrompt=null;window.__pathwayAppInstalled=true;window.dispatchEvent(new Event('pathway:appinstalled'));});})();`,
