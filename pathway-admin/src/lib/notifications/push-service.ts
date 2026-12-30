@@ -319,8 +319,8 @@ export async function showLocalNativeNotification({
       if (registration && registration.showNotification) {
         await registration.showNotification(title, {
           body,
-          icon: "/images/logo.png",
-          badge: "/images/logo.png",
+          icon: "/icons/icon-192.png",
+          badge: "/icons/icon-192.png",
           tag,
           silent: false,
           renotify: true,
@@ -333,7 +333,7 @@ export async function showLocalNativeNotification({
 
     new Notification(title, {
       body,
-      icon: "/images/logo.png",
+      icon: "/icons/icon-192.png",
       tag,
       silent: false,
     });
@@ -370,22 +370,22 @@ export function initNotificationAudioUnlock(): () => void {
   const unlock = () => {
     try {
       const ctx = getAudioContext();
-      if (ctx && ctx.state === "suspended") {
-        void ctx.resume();
+      if (ctx && ctx.state !== "running") {
+        void ctx.resume().catch(() => {});
       }
     } catch {
       // Ignore unlock errors
     }
-    window.removeEventListener("pointerdown", unlock);
-    window.removeEventListener("keydown", unlock);
-    audioUnlockAttached = false;
   };
 
-  window.addEventListener("pointerdown", unlock, { passive: true, once: true });
-  window.addEventListener("keydown", unlock, { passive: true, once: true });
+  // Keep unlock attached so iOS Safari / backgrounded tabs re-arm audio after suspension
+  window.addEventListener("pointerdown", unlock, { passive: true });
+  window.addEventListener("touchend", unlock, { passive: true });
+  window.addEventListener("keydown", unlock, { passive: true });
 
   return () => {
     window.removeEventListener("pointerdown", unlock);
+    window.removeEventListener("touchend", unlock);
     window.removeEventListener("keydown", unlock);
     audioUnlockAttached = false;
   };
@@ -429,7 +429,7 @@ export function playNotificationSound(): void {
       osc2.stop(now + 0.55);
     };
 
-    if (ctx.state === "suspended") {
+    if (ctx.state !== "running") {
       void ctx.resume().then(triggerChime).catch(() => {});
     } else {
       triggerChime();

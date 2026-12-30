@@ -8572,3 +8572,319 @@ section.mbbs-section {
     padding: 0 20px;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   ENQUIRY SECTION — LIQUID GLASS UI OVERRIDE (Scoped strictly to #enquiry)
+   Deep forest-green translucent glass + warm champagne specular depth
+   ───────────────────────────────────────────────────────────────────────── */
+#enquiry .enquiry-glass-form.wiz-form {
+  position: relative;
+  border-radius: 26px !important;
+  background: linear-gradient(
+    155deg,
+    rgba(22, 48, 38, 0.54) 0%,
+    rgba(11, 27, 21, 0.62) 55%,
+    rgba(8, 21, 16, 0.72) 100%
+  ) !important;
+  backdrop-filter: blur(28px) saturate(155%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(155%) !important;
+  border: 1px solid rgba(217, 191, 138, 0.30) !important;
+  border-top: 1px solid rgba(246, 232, 196, 0.46) !important;
+  box-shadow:
+    0 32px 76px -18px rgba(3, 12, 9, 0.72),
+    0 12px 30px -10px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 248, 230, 0.30),
+    inset 0 -1px 0 rgba(217, 191, 138, 0.14) !important;
+  overflow: hidden;
+}
+
+/* Subtle liquid sheen across the top glass edge */
+#enquiry .enquiry-glass-form.wiz-form::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    120% 55% at 15% 0%,
+    rgba(244, 229, 193, 0.16) 0%,
+    rgba(143, 200, 169, 0.05) 38%,
+    transparent 65%
+  );
+  z-index: 0;
+}
+
+#enquiry .enquiry-glass-form.wiz-form > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Left direct-contact cards matched in translucent liquid glass */
+#enquiry .enquiry-contact-card {
+  border-radius: 18px !important;
+  background: linear-gradient(
+    145deg,
+    rgba(24, 52, 41, 0.50) 0%,
+    rgba(11, 27, 21, 0.58) 100%
+  ) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+  border: 1px solid rgba(217, 191, 138, 0.26) !important;
+  box-shadow:
+    0 12px 28px -12px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 248, 230, 0.20) !important;
+  transition: transform 0.22s ease, border-color 0.22s ease, background 0.22s ease !important;
+}
+
+#enquiry .enquiry-contact-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(235, 208, 152, 0.52) !important;
+  background: linear-gradient(
+    145deg,
+    rgba(30, 62, 49, 0.62) 0%,
+    rgba(15, 35, 27, 0.68) 100%
+  ) !important;
+}
+
+/* Progress bars as liquid champagne pills */
+#enquiry .wize-progress-bars {
+  gap: 6px;
+}
+
+#enquiry .wize-bar {
+  height: 3px !important;
+  border-radius: 999px !important;
+  background: rgba(243, 238, 228, 0.16) !important;
+  overflow: hidden;
+  transition: background 0.28s ease, box-shadow 0.28s ease !important;
+}
+
+#enquiry .wize-bar.is-done,
+#enquiry .wize-bar.is-active {
+  background: linear-gradient(90deg, #E5CC98 0%, #F8F0DC 100%) !important;
+  box-shadow: 0 0 10px rgba(229, 204, 152, 0.45);
+}
+
+/* Liquid Stream / Option Rows (Step 1) */
+#enquiry .wize-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: none !important;
+}
+
+#enquiry .wize-row {
+  border-radius: 16px !important;
+  padding: 15px 16px !important;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 250, 238, 0.065) 0%,
+    rgba(255, 250, 238, 0.025) 100%
+  ) !important;
+  border: 1px solid rgba(243, 238, 228, 0.14) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 244, 0.10) !important;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+#enquiry .wize-row:hover {
+  background: linear-gradient(
+    145deg,
+    rgba(244, 229, 193, 0.12) 0%,
+    rgba(244, 229, 193, 0.045) 100%
+  ) !important;
+  border-color: rgba(217, 191, 138, 0.36) !important;
+  transform: translateY(-1px);
+}
+
+#enquiry .wize-row.is-selected {
+  background: linear-gradient(
+    145deg,
+    rgba(217, 191, 138, 0.22) 0%,
+    rgba(143, 200, 169, 0.10) 100%
+  ) !important;
+  border-color: rgba(229, 204, 152, 0.62) !important;
+  box-shadow:
+    0 10px 24px -10px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 248, 230, 0.32) !important;
+}
+
+#enquiry .wize-radio {
+  border-color: rgba(243, 238, 228, 0.36) !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+
+#enquiry .wize-row.is-selected .wize-radio {
+  border-color: #EBD29B !important;
+  background: rgba(235, 210, 155, 0.22) !important;
+  box-shadow: 0 0 0 3px rgba(235, 210, 155, 0.16) !important;
+}
+
+/* Liquid Course Pills (Step 2) */
+#enquiry .wize-course-list {
+  gap: 8px !important;
+}
+
+#enquiry .wize-course-item {
+  border-radius: 14px !important;
+  padding: 12px 14px !important;
+  background: rgba(255, 250, 238, 0.055) !important;
+  border: 1px solid rgba(243, 238, 228, 0.14) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 244, 0.08) !important;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease !important;
+}
+
+#enquiry .wize-course-item:hover {
+  background: rgba(244, 229, 193, 0.11) !important;
+  border-color: rgba(217, 191, 138, 0.36) !important;
+}
+
+#enquiry .wize-course-item.is-selected {
+  background: linear-gradient(
+    135deg,
+    rgba(217, 191, 138, 0.24) 0%,
+    rgba(143, 200, 169, 0.12) 100%
+  ) !important;
+  border-color: rgba(229, 204, 152, 0.62) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 230, 0.28) !important;
+}
+
+/* Liquid Destination Cards (Step 3) */
+#enquiry .wize-dest-pair {
+  gap: 10px !important;
+  border: none !important;
+}
+
+#enquiry .wize-dest-option {
+  border-radius: 18px !important;
+  padding: 24px 18px !important;
+  background: rgba(255, 250, 238, 0.055) !important;
+  border: 1px solid rgba(243, 238, 228, 0.15) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 244, 0.10) !important;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease !important;
+}
+
+#enquiry .wize-dest-option + .wize-dest-option {
+  border-left: 1px solid rgba(243, 238, 228, 0.15) !important;
+}
+
+#enquiry .wize-dest-option:hover {
+  border-color: rgba(217, 191, 138, 0.40) !important;
+  background: rgba(244, 229, 193, 0.10) !important;
+  transform: translateY(-1px);
+}
+
+#enquiry .wize-dest-option.is-selected {
+  background: linear-gradient(
+    155deg,
+    rgba(217, 191, 138, 0.22) 0%,
+    rgba(143, 200, 169, 0.10) 100%
+  ) !important;
+  border-color: rgba(229, 204, 152, 0.65) !important;
+  box-shadow:
+    0 12px 26px -12px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 248, 230, 0.32) !important;
+}
+
+/* Liquid Frosted Inputs & Textarea */
+#enquiry .wize-input,
+#enquiry .wize-textarea {
+  border-radius: 13px !important;
+  padding: 12px 14px !important;
+  background: rgba(7, 19, 14, 0.46) !important;
+  border: 1px solid rgba(243, 238, 228, 0.18) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.24) !important;
+  color: #F7F2E8 !important;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease !important;
+}
+
+#enquiry .wize-input:focus,
+#enquiry .wize-textarea:focus {
+  outline: none !important;
+  background: rgba(9, 24, 18, 0.62) !important;
+  border-color: rgba(229, 204, 152, 0.68) !important;
+  box-shadow:
+    0 0 0 3px rgba(229, 204, 152, 0.16),
+    inset 0 1px 2px rgba(0, 0, 0, 0.20) !important;
+}
+
+/* Liquid Pills for Added Institutions & Undecided Row */
+#enquiry .wize-added-tag {
+  border-radius: 999px !important;
+  background: rgba(217, 191, 138, 0.18) !important;
+  border: 1px solid rgba(229, 204, 152, 0.44) !important;
+  backdrop-filter: blur(10px);
+}
+
+#enquiry .wize-undecided-row {
+  border-radius: 14px !important;
+  padding: 13px 15px !important;
+  background: rgba(255, 250, 238, 0.05) !important;
+  border: 1px solid rgba(243, 238, 228, 0.14) !important;
+}
+
+/* Tactile Pill Primary & Secondary Buttons */
+#enquiry .wize-primary-btn {
+  border-radius: 999px !important;
+  background: linear-gradient(180deg, #FBF6EA 0%, #EDE2CA 100%) !important;
+  color: #10241C !important;
+  border: 1px solid rgba(255, 252, 242, 0.72) !important;
+  box-shadow:
+    0 10px 24px -10px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease !important;
+}
+
+#enquiry .wize-primary-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.03);
+  box-shadow:
+    0 14px 28px -10px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+#enquiry .wize-back,
+#enquiry .wiz-btn-secondary {
+  border-radius: 999px !important;
+  background: rgba(255, 250, 238, 0.08) !important;
+  border: 1px solid rgba(243, 238, 228, 0.22) !important;
+  color: #F3EEE4 !important;
+  backdrop-filter: blur(12px);
+  transition: background 0.18s ease, border-color 0.18s ease !important;
+}
+
+#enquiry .wize-back:hover:not(:disabled),
+#enquiry .wiz-btn-secondary:hover {
+  background: rgba(244, 229, 193, 0.16) !important;
+  border-color: rgba(229, 204, 152, 0.48) !important;
+}
+
+/* Liquid Glass Success Summary Card */
+#enquiry .wiz-summary-card {
+  border-radius: 18px !important;
+  background: linear-gradient(
+    155deg,
+    rgba(255, 250, 238, 0.075) 0%,
+    rgba(255, 250, 238, 0.025) 100%
+  ) !important;
+  border: 1px solid rgba(217, 191, 138, 0.28) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 230, 0.18) !important;
+}
+
+#enquiry .wiz-success-icon {
+  border-radius: 999px !important;
+  background: rgba(143, 200, 169, 0.16) !important;
+  border: 1px solid rgba(143, 200, 169, 0.45) !important;
+  box-shadow: 0 0 22px rgba(143, 200, 169, 0.22);
+}
+
+/* Mobile polish & prevent iOS zoom */
+@media (max-width: 767px) {
+  #enquiry .enquiry-glass-form.wiz-form {
+    border-radius: 22px !important;
+  }
+
+  #enquiry .wize-input,
+  #enquiry .wize-textarea {
+    font-size: 16px !important;
+  }
+}

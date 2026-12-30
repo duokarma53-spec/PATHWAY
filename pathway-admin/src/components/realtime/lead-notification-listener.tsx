@@ -85,51 +85,101 @@ export function LeadNotificationListener() {
   useEffect(() => {
     const cleanupAudio = initNotificationAudioUnlock();
     void syncExistingPushSubscription();
+    const mountStartedAt = new Date().toISOString();
+    let seeded = false;
+
+    const supabase = createClient();
+
+    const seedExisting = async () => {
+      try {
+        const [leadsRes, apptsRes, tasksRes, paysRes] = await Promise.all([
+          supabase
+            .from("leads")
+            .select("id")
+            .order("created_at", { ascending: false })
+            .limit(40),
+          supabase
+            .from("appointments")
+            .select("id")
+            .order("created_at", { ascending: false })
+            .limit(20),
+          supabase
+            .from("tasks")
+            .select("id")
+            .order("created_at", { ascending: false })
+            .limit(20),
+          supabase
+            .from("payments")
+            .select("id")
+            .order("created_at", { ascending: false })
+            .limit(20),
+        ]);
+        leadsRes.data?.forEach((r) => globalNotifiedSet.add(`lead-${r.id}`));
+        apptsRes.data?.forEach((r) => globalNotifiedSet.add(`appt-${r.id}`));
+        tasksRes.data?.forEach((r) => globalNotifiedSet.add(`task-${r.id}`));
+        paysRes.data?.forEach((r) => globalNotifiedSet.add(`pay-${r.id}`));
+      } catch {
+        // Ignore transient startup glitches
+      } finally {
+        seeded = true;
+      }
+    };
+
+    // Reliable polling safety net: catches new website enquiries & CRM rows even if
+    // Supabase Realtime WebSocket sleeps/drops on mobile or publication is disabled.
+    const pollForNewEvents = async () => {
+      if (!seeded) return;
+      try {
+        const { data: newLeads } = await supabase
+          .from("leads")
+          .select("id, full_name, destination, course, created_at")
+          .gte("created_at", mountStartedAt)
+          .order("created_at", { ascending: false })
+          .limit(10);
+
+        if (newLeads && newLeads.length > 0) {
+          for (const row of newLeads) {
+            const name = String(row.full_name || "New Student");
+            const dest = String(row.destination || row.course || "Counselling");
+            emitAlert(
+              {
+                id: `lead-${String(row.id)}`,
+                title: `New Inquiry: ${name}`,
+                body: `Interested in ${dest}. Tap to open and reply.`,
+                url: "/leads",
+                type: "inquiry",
+                createdAt: String(row.created_at || new Date().toISOString()),
+              },
+              row as Record<string, unknown>
+            );
+          }
+        }
+      } catch {
+        // Non-blocking fallback poll
+      }
+    };
+
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
         void syncExistingPushSubscription();
+        void pollForNewEvents();
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
-    const supabase = createClient();
 
     // Seed existing row IDs on mount so historical rows never trigger alerts
     if (!isInitialized.current) {
       isInitialized.current = true;
-      const seedExisting = async () => {
-        try {
-          const [leadsRes, apptsRes, tasksRes, paysRes] = await Promise.all([
-            supabase
-              .from("leads")
-              .select("id")
-              .order("created_at", { ascending: false })
-              .limit(30),
-            supabase
-              .from("appointments")
-              .select("id")
-              .order("created_at", { ascending: false })
-              .limit(20),
-            supabase
-              .from("tasks")
-              .select("id")
-              .order("created_at", { ascending: false })
-              .limit(20),
-            supabase
-              .from("payments")
-              .select("id")
-              .order("created_at", { ascending: false })
-              .limit(20),
-          ]);
-          leadsRes.data?.forEach((r) => globalNotifiedSet.add(`lead-${r.id}`));
-          apptsRes.data?.forEach((r) => globalNotifiedSet.add(`appt-${r.id}`));
-          tasksRes.data?.forEach((r) => globalNotifiedSet.add(`task-${r.id}`));
-          paysRes.data?.forEach((r) => globalNotifiedSet.add(`pay-${r.id}`));
-        } catch {
-          // Ignore transient startup glitches
-        }
-      };
       void seedExisting();
+    } else {
+      seeded = true;
     }
+
+    const pollTimer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void pollForNewEvents();
+      }
+    }, 12000);
 
     // Listen to real-time INSERTs across core CRM tables
     const channel = supabase
@@ -245,6 +295,7 @@ export function LeadNotificationListener() {
 
     return () => {
       cleanupAudio();
+      window.clearInterval(pollTimer);
       document.removeEventListener("visibilitychange", onVisibility);
       supabase.removeChannel(channel);
       if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {

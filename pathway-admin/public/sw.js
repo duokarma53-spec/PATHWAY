@@ -1,6 +1,6 @@
 // Pathway Admin CRM Service Worker
 // Bump SW_VERSION whenever caching or push behavior changes so clients drop stale workers
-const SW_VERSION = 'v2026-12-28-pwa-icons-v3';
+const SW_VERSION = 'v2026-12-30-push-v4';
 
 const CACHE_NAME = `pathway-admin-${SW_VERSION}`;
 
@@ -87,12 +87,13 @@ self.addEventListener('push', (event) => {
 
   const notificationOptions = {
     body: payload.body,
-    icon: '/images/logo.png',
-    badge: '/images/logo.png',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
     silent: false,
     vibrate: [250, 100, 250, 100, 250],
     tag: payload.tag || `pathway-${Date.now()}`,
     renotify: true,
+    requireInteraction: false,
     data: {
       url: payload.url || '/leads',
       timestamp: Date.now()
@@ -155,8 +156,8 @@ self.addEventListener('message', (event) => {
     const { title, body, url, tag } = event.data;
     self.registration.showNotification(title || 'Pathway CRM Alert', {
       body: body || 'New student activity detected.',
-      icon: '/images/logo.png',
-      badge: '/images/logo.png',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
       silent: false,
       vibrate: [250, 100, 250, 100, 250],
       tag: tag || `pathway-${Date.now()}`,

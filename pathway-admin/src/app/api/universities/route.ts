@@ -93,7 +93,8 @@ export async function POST(req: NextRequest) {
     .ilike("name", `%${name.replace(/[%_,]/g, "")}%`);
 
   if (checkErr) {
-    return NextResponse.json({ error: checkErr.message }, { status: 500 });
+    console.error("[/api/universities] check error:", checkErr.code, checkErr.message);
+    return NextResponse.json({ error: "Unable to verify university record right now." }, { status: 500 });
   }
 
   const duplicate = findDuplicateUniversity(existingRows || [], {
@@ -132,7 +133,8 @@ export async function POST(req: NextRequest) {
         { status: 409 }
       );
     }
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("[/api/universities] insert error:", error.code, error.message);
+    return NextResponse.json({ error: "Unable to save university right now." }, { status: 500 });
   }
 
   return NextResponse.json({ data }, { status: 201 });
@@ -167,7 +169,8 @@ export async function PATCH(req: NextRequest) {
     .ilike("name", `%${name.replace(/[%_,]/g, "")}%`);
 
   if (checkErr) {
-    return NextResponse.json({ error: checkErr.message }, { status: 500 });
+    console.error("[/api/universities] check error:", checkErr.code, checkErr.message);
+    return NextResponse.json({ error: "Unable to verify university record right now." }, { status: 500 });
   }
 
   const duplicate = findDuplicateUniversity(
@@ -194,7 +197,8 @@ export async function PATCH(req: NextRequest) {
     if (error.code === "23505") {
       return NextResponse.json({ error: DUPLICATE_MESSAGE }, { status: 409 });
     }
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("[/api/universities] update error:", error.code, error.message);
+    return NextResponse.json({ error: "Unable to update university right now." }, { status: 500 });
   }
 
   return NextResponse.json({ data });

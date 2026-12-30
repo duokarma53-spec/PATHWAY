@@ -406,11 +406,16 @@ export async function POST(req: NextRequest) {
   // Fire-and-forget push notification dispatch to CRM laptops & phones
   const crmBaseUrl = process.env.CRM_APP_URL?.trim().replace(/\/+$/, "");
   const pushSecret = process.env.INTERNAL_PUSH_SECRET?.trim();
-  if (crmBaseUrl && pushSecret) {
+  if (!crmBaseUrl || !pushSecret) {
+    console.warn(
+      "[/api/enquiry] Push webhook skipped: missing CRM_APP_URL or INTERNAL_PUSH_SECRET on website deployment."
+    );
+  } else {
     try {
-      await fetch(`${crmBaseUrl}/api/notifications/webhook`, {
+      const pushRes = await fetch(`${crmBaseUrl}/api/notifications/webhook`, {
         method: "POST",
-        signal: AbortSignal.timeout(2500),
+        // Allow enough time for serverless cold start so phone push is never aborted early
+        signal: AbortSignal.timeout(6500),
         headers: {
           "Content-Type": "application/json",
           "x-pathway-push-secret": pushSecret,
@@ -422,8 +427,19 @@ export async function POST(req: NextRequest) {
           tag: `lead-${idempotencyKey}`,
         }),
       });
-    } catch {
-      // Never block or fail a student enquiry if push dispatch times out
+      if (!pushRes.ok) {
+        const errBody = await pushRes.text().catch(() => "");
+        console.error(
+          "[/api/enquiry] Push webhook failed:",
+          pushRes.status,
+          errBody.slice(0, 200)
+        );
+      }
+    } catch (pushErr) {
+      console.error(
+        "[/api/enquiry] Push webhook request error:",
+        pushErr instanceof Error ? pushErr.message : "unknown"
+      );
     }
   }
 
