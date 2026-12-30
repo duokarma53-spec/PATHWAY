@@ -13,15 +13,28 @@ import {
   verifySignedChallenge,
   verifyTurnstileIfConfigured,
 } from "@/lib/security/server";
+import {
+  COURSES_BY_STREAM,
+  type StreamId,
+} from "@/lib/counselling-wizard-data";
 import { POLICY_VERSION } from "@/lib/policy-content";
 
 export const dynamic = "force-dynamic";
 
 const ALLOWED_FIELDS = new Set([
   "fullName",
+  "firstName",
+  "lastName",
   "phone",
   "email",
   "interestedService",
+  "stream",
+  "course",
+  "courseOther",
+  "studyPreference",
+  "preferredLocation",
+  "selectedInstitutions",
+  "openToSuggestions",
   "message",
   "privacyConsent",
   "marketingConsent",
@@ -37,7 +50,11 @@ const ALLOWED_FIELDS = new Set([
   "website", // honeypot
 ]);
 
-const SERVICES = new Set([
+const VALID_STREAMS = new Set<StreamId>(["Science", "Commerce", "Arts"]);
+const VALID_PREFERENCES = new Set(["Domestic", "International"]);
+const VALID_GUARDIAN_RELATIONSHIPS = new Set(["Parent", "Legal Guardian", "Other"]);
+
+const LEGACY_SERVICES = new Set([
   "University selection",
   "Application guidance",
   "Overseas education",
@@ -75,7 +92,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
   }
 
-  // Phase 3: Enforce data minimization strictly by rejecting unpermitted extra fields
+  // Enforce data minimization strictly by rejecting unpermitted extra fields
   for (const key of Object.keys(body)) {
     if (!ALLOWED_FIELDS.has(key)) {
       return NextResponse.json(
@@ -117,15 +134,33 @@ export async function POST(req: NextRequest) {
   }
 
   // 4. Input extraction & validation
-  const fullName = sanitizePlainText(String(body.fullName || ""), 120);
-  const phone = sanitizePlainText(String(body.phone || ""), 25);
-  const email = sanitizePlainText(String(body.email || ""), 180);
-  const interestedService = sanitizePlainText(String(body.interestedService || "Not decided yet"), 80);
-  const message = sanitizePlainText(String(body.message || ""), 800);
+  const firstName = sanitizePlainText(String(body.firstName || ""), 60);
+  const lastName = sanitizePlainText(String(body.lastName || ""), 60);
+  const rawFullName = sanitizePlainText(String(body.fullName || ""), 120);
+  const fullName = (firstName || lastName)
+    ? sanitizePlainText(`${firstName} ${lastName}`, 120)
+    : rawFullName;
 
-  if (fullName.length < 2) {
+  const isWizardPayload =
+    body.stream !== undefined ||
+    body.course !== undefined ||
+    body.studyPreference !== undefined ||
+    body.firstName !== undefined;
+
+  if (isWizardPayload) {
+    if (firstName.length < 1) {
+      return NextResponse.json({ error: "Please enter your first name." }, { status: 400 });
+    }
+    if (lastName.length < 1) {
+      return NextResponse.json({ error: "Please enter your last name." }, { status: 400 });
+    }
+  } else if (fullName.length < 2) {
     return NextResponse.json({ error: "Please enter your full name." }, { status: 400 });
   }
+
+  const phone = sanitizePlainText(String(body.phone || ""), 25);
+  const email = sanitizePlainText(String(body.email || ""), 180);
+  const message = sanitizePlainText(String(body.message || ""), 800);
 
   const digits = phone.replace(/\D/g, "");
   if (digits.length < 7 || digits.length > 15) {
@@ -136,16 +171,88 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Please enter a valid email address." }, { status: 400 });
   }
 
-  const serviceValue = SERVICES.has(interestedService) ? interestedService : "Not decided yet";
+  // Wizard structured selections validation
+  let serviceValue = "Not decided yet";
+  let combinedMessage = message;
+  const suspiciousValues: string[] = [fullName, phone, email, message];
 
-  if (hasSuspiciousPayload([fullName, phone, email, message])) {
+  if (isWizardPayload) {
+    const stream = sanitizePlainText(String(body.stream || ""), 30) as StreamId;
+    if (!VALID_STREAMS.has(stream)) {
+      return NextResponse.json({ error: "Please select a valid stream." }, { status: 400 });
+    }
+
+    const course = sanitizePlainText(String(body.course || ""), 80);
+    const validCourses = new Set(COURSES_BY_STREAM[stream].map((c) => c.id));
+    if (!course || !validCourses.has(course)) {
+      return NextResponse.json({ error: "Please select a course for your chosen stream." }, { status: 400 });
+    }
+
+    const courseOther = sanitizePlainText(String(body.courseOther || ""), 120);
+    if (course === "Other" && courseOther.length < 2) {
+      return NextResponse.json(
+        { error: "Please tell us which course you are interested in." },
+        { status: 400 }
+      );
+    }
+
+    const studyPreference = sanitizePlainText(String(body.studyPreference || ""), 30);
+    if (!VALID_PREFERENCES.has(studyPreference)) {
+      return NextResponse.json(
+        { error: "Please select Domestic or International study preference." },
+        { status: 400 }
+      );
+    }
+
+    const preferredLocation = sanitizePlainText(String(body.preferredLocation || ""), 80);
+    const openToSuggestions = body.openToSuggestions === true;
+
+    let selectedInstitutions: string[] = [];
+    if (Array.isArray(body.selectedInstitutions)) {
+      selectedInstitutions = Array.from(
+        new Set(
+          body.selectedInstitutions
+            .slice(0, 10)
+            .map((item) => sanitizePlainText(String(item || ""), 120))
+            .filter(Boolean)
+        )
+      );
+    }
+
+    suspiciousValues.push(courseOther, preferredLocation, ...selectedInstitutions);
+
+    const effectiveCourse = course === "Other" ? courseOther : course;
+    serviceValue = `${stream} · ${effectiveCourse} (${studyPreference})`.slice(0, 80);
+
+    const summaryLines = [
+      `Stream: ${stream}`,
+      `Course: ${effectiveCourse}`,
+      `Study Preference: ${studyPreference === "Domestic" ? "Domestic (India)" : "International (Study Abroad)"}`,
+      preferredLocation ? `Preferred ${studyPreference === "Domestic" ? "State" : "Country"}: ${preferredLocation}` : null,
+      selectedInstitutions.length > 0
+        ? `Selected Institutions: ${selectedInstitutions.join(", ")}`
+        : openToSuggestions
+          ? "Institutions: Open to counsellor suggestions"
+          : "Institutions: Not specified",
+    ].filter(Boolean);
+
+    const summaryBlock = summaryLines.join(" | ");
+    combinedMessage = message
+      ? `${summaryBlock}\n\nStudent Message: ${message}`.slice(0, 800)
+      : summaryBlock.slice(0, 800);
+  } else {
+    const interestedService = sanitizePlainText(String(body.interestedService || "Not decided yet"), 80);
+    serviceValue = LEGACY_SERVICES.has(interestedService) ? interestedService : "Not decided yet";
+  }
+
+  if (hasSuspiciousPayload(suspiciousValues)) {
     await logSecurityEvent(supabase, "validation_failed", "high", "/api/enquiry", ipHash, {
       reason: "suspicious_pattern",
     });
     return NextResponse.json({ error: "Invalid characters in submission." }, { status: 400 });
   }
 
-  // 5. Phase 5 & 6: Server-side consent & minor parental consent enforcement
+  // 5. Server-side consent & minor parental consent enforcement
   if (body.privacyConsent !== true) {
     return NextResponse.json(
       { error: "Please agree to the Privacy Policy before submitting your enquiry." },
@@ -163,7 +270,8 @@ export async function POST(req: NextRequest) {
 
   const isUnder18 = body.isUnder18 === true;
   const guardianName = sanitizePlainText(String(body.guardianName || ""), 120);
-  const guardianRelationship = sanitizePlainText(String(body.guardianRelationship || ""), 60);
+  const rawRel = sanitizePlainText(String(body.guardianRelationship || ""), 60);
+  const guardianRelationship = VALID_GUARDIAN_RELATIONSHIPS.has(rawRel) ? rawRel : "";
   const guardianConsent = body.guardianConsent === true;
 
   if (isUnder18) {
@@ -178,7 +286,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 6. Rate limiting (configurable, shared-IP tolerant via phone+IP dual bucket)
+  // 6. Rate limiting
   const rlCfg = getRateLimitConfig("enquiry");
   const phoneBucket = `enquiry:phone:${hashIdentifier(digits)}`;
   const ipBucket = `enquiry:ip:${ipHash}`;
@@ -189,7 +297,6 @@ export async function POST(req: NextRequest) {
     rlCfg.maxPerBucket,
     rlCfg.windowSec
   );
-  // Allow up to sharedIpCeiling per IP when distinct verified users share campus/home Wi-Fi
   const ipAllowed = await enforceRateLimit(
     supabase,
     ipBucket,
@@ -212,9 +319,10 @@ export async function POST(req: NextRequest) {
   }
 
   // 7. Idempotency & Duplicate Check
-  const idempotencyKey = sanitizePlainText(String(body.idempotencyKey || ""), 80) || `${ipHash}:${Date.now()}`;
+  const idempotencyKey =
+    sanitizePlainText(String(body.idempotencyKey || ""), 80) || `${ipHash}:${Date.now()}`;
   const submissionDigest = hashIdentifier(
-    `${digits}|${fullName.toLowerCase()}|${serviceValue}|${message.toLowerCase().slice(0, 120)}`
+    `${digits}|${fullName.toLowerCase()}|${serviceValue}|${combinedMessage.toLowerCase().slice(0, 120)}`
   );
 
   const memCheck = checkMemIdempotencyOrDuplicate(idempotencyKey, submissionDigest);
@@ -236,13 +344,13 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // 8. Persist safely via SECURITY DEFINER RPC (never open table insert from browser)
+  // 8. Persist safely via SECURITY DEFINER RPC (zero breaking DB changes)
   const { data: rpcResult, error: rpcErr } = await supabase.rpc("submit_public_enquiry", {
     p_full_name: fullName,
     p_phone: phone,
     p_email: email || null,
     p_service: serviceValue,
-    p_message: message,
+    p_message: combinedMessage,
     p_idempotency_key: idempotencyKey,
     p_submission_digest: submissionDigest,
     p_policy_version: POLICY_VERSION,
@@ -259,7 +367,10 @@ export async function POST(req: NextRequest) {
     console.error("[/api/enquiry] submit_public_enquiry RPC error:", rpcErr.code, rpcErr.message);
     if (rpcErr.code === "23505") {
       return NextResponse.json(
-        { error: "A similar enquiry was already received. Please wait a few minutes and re-submit the form." },
+        {
+          error:
+            "A similar enquiry was already received. Please wait a few minutes and re-submit the form.",
+        },
         { status: 409 }
       );
     }
@@ -271,14 +382,17 @@ export async function POST(req: NextRequest) {
 
   if (rpcResult?.duplicate) {
     return NextResponse.json(
-      { error: "A matching enquiry was already received. Please wait a few minutes and re-submit the form." },
+      {
+        error:
+          "A matching enquiry was already received. Please wait a few minutes and re-submit the form.",
+      },
       { status: 409 }
     );
   }
 
   markMemSubmission(idempotencyKey, submissionDigest);
 
-  // Fire-and-forget native push dispatch to CRM laptops & phones (never blocks enquiry response)
+  // Fire-and-forget push notification dispatch to CRM laptops & phones
   const crmBaseUrl = process.env.CRM_APP_URL?.trim().replace(/\/+$/, "");
   const pushSecret = process.env.INTERNAL_PUSH_SECRET?.trim();
   if (crmBaseUrl && pushSecret) {
@@ -292,7 +406,7 @@ export async function POST(req: NextRequest) {
         },
         body: JSON.stringify({
           title: `New Inquiry: ${fullName}`,
-          body: `Interested in ${serviceValue}. Tap to view and reply.`,
+          body: `${serviceValue}. Tap to view and reply.`,
           url: "/leads",
           tag: `lead-${idempotencyKey}`,
         }),

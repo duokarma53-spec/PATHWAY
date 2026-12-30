@@ -1792,6 +1792,18 @@ export function LeadsClientView({
               </div>
             </div>
 
+            {/* Enquiry Details & Wizard Selection Summary */}
+            {drawerLead.message && (
+              <div className="pw-liquid-well p-4 space-y-2">
+                <h3 className="text-[13px] font-semibold text-[var(--pw-ink)]">
+                  Enquiry Details
+                </h3>
+                <div className="text-[12.5px] leading-relaxed text-[var(--pw-ink-secondary)] whitespace-pre-wrap break-words">
+                  {drawerLead.message}
+                </div>
+              </div>
+            )}
+
             {/* Next Follow-up */}
             <div className="pw-liquid-well p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-1.5">

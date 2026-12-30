@@ -2439,6 +2439,758 @@ section.enquiry-showcase {
   color: #FEE2E2;
 }
 
+/* ───── Multi-Step Student Counselling Wizard ───── */
+.wiz-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 490px;
+}
+
+.wiz-header {
+  margin-bottom: 22px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(243, 238, 228, 0.10);
+}
+
+.wiz-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.wiz-step-counter {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #CBB07A;
+}
+
+.wiz-step-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(243, 238, 228, 0.78);
+}
+
+.wiz-progress-track {
+  position: relative;
+  height: 2px;
+  width: 100%;
+  background: rgba(243, 238, 228, 0.14);
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+
+.wiz-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #8FC8A9 0%, #CBB07A 100%);
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wiz-steps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.wiz-step-item {
+  min-width: 0;
+}
+
+.wiz-step-dot {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0;
+  background: transparent;
+  border: none;
+  color: rgba(243, 238, 228, 0.42);
+  font: 500 10.5px var(--font-manrope), Manrope, sans-serif;
+  cursor: default;
+  transition: color 0.2s ease;
+}
+
+.wiz-step-dot.is-completed {
+  color: #8FC8A9;
+  cursor: pointer;
+}
+
+.wiz-step-dot.is-completed:hover {
+  color: #FAF7F1;
+}
+
+.wiz-step-dot.is-current {
+  color: #FAF7F1;
+}
+
+.wiz-dot-circle {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(243, 238, 228, 0.22);
+  display: grid;
+  place-items: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(250, 247, 241, 0.03);
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.wiz-step-dot.is-current .wiz-dot-circle {
+  border-color: #CBB07A;
+  background: rgba(185, 154, 98, 0.20);
+  color: #FAF7F1;
+}
+
+.wiz-step-dot.is-completed .wiz-dot-circle {
+  border-color: #8FC8A9;
+  background: #1B5E40;
+  color: #FAF7F1;
+}
+
+.wiz-dot-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.wiz-step-panel {
+  flex: 1;
+  animation: wizFadeSlide 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes wizFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.wiz-context-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  margin-bottom: 12px;
+  border-radius: 2px;
+  background: rgba(143, 200, 169, 0.12);
+  border: 1px solid rgba(143, 200, 169, 0.28);
+  color: #8FC8A9;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+/* Stream & Destination Selectable Cards */
+.wiz-stream-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wiz-dest-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.wiz-select-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 16px;
+  text-align: left;
+  border-radius: 4px;
+  border: 1px solid rgba(243, 238, 228, 0.18);
+  background: rgba(250, 247, 241, 0.04);
+  color: #FAF7F1;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+}
+
+.wiz-select-card:hover {
+  border-color: rgba(185, 154, 98, 0.56);
+  background: rgba(250, 247, 241, 0.08);
+  transform: translateY(-1px);
+}
+
+.wiz-select-card:focus-visible {
+  outline: 2px solid #CBB07A;
+  outline-offset: 2px;
+}
+
+.wiz-select-card.is-selected {
+  border-color: #CBB07A;
+  background: rgba(27, 94, 64, 0.34);
+  box-shadow: inset 3px 0 0 #CBB07A;
+}
+
+.wiz-card-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #CBB07A;
+  background: rgba(185, 154, 98, 0.12);
+  border: 1px solid rgba(185, 154, 98, 0.30);
+}
+
+.wiz-select-card.is-selected .wiz-card-icon {
+  color: #FAF7F1;
+  background: #1B5E40;
+  border-color: #8FC8A9;
+}
+
+.wiz-card-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wiz-card-title {
+  font-family: var(--font-marcellus), Marcellus, serif;
+  font-size: 18px;
+  font-weight: 400;
+  color: #FAF7F1;
+  line-height: 1.2;
+}
+
+.wiz-card-desc {
+  font-size: 12.5px;
+  color: rgba(243, 238, 228, 0.78);
+  line-height: 1.4;
+}
+
+.wiz-card-meta {
+  font-size: 11px;
+  color: #8FC8A9;
+  margin-top: 2px;
+}
+
+.wiz-card-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(243, 238, 228, 0.26);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #0A1710;
+  background: transparent;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.wiz-select-card.is-selected .wiz-card-check,
+.wiz-open-option.is-selected .wiz-card-check,
+.wiz-inst-item.is-selected .wiz-card-check {
+  background: #CBB07A;
+  border-color: #CBB07A;
+  color: #0A1710;
+}
+
+/* Course Chips Grid */
+.wiz-course-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.wiz-course-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 13px;
+  text-align: left;
+  border-radius: 4px;
+  border: 1px solid rgba(243, 238, 228, 0.18);
+  background: rgba(250, 247, 241, 0.04);
+  color: rgba(243, 238, 228, 0.90);
+  font: 500 13px var(--font-manrope), Manrope, sans-serif;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.wiz-course-chip:hover {
+  border-color: rgba(185, 154, 98, 0.56);
+  background: rgba(250, 247, 241, 0.08);
+  color: #FAF7F1;
+}
+
+.wiz-course-chip.is-selected {
+  border-color: #CBB07A;
+  background: rgba(27, 94, 64, 0.38);
+  color: #FAF7F1;
+}
+
+.wiz-course-chip.is-selected svg {
+  color: #CBB07A;
+  flex-shrink: 0;
+}
+
+.wiz-other-field {
+  margin-top: 14px;
+}
+
+/* Destination Location Picker */
+.wiz-location-box {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(243, 238, 228, 0.12);
+}
+
+.wiz-location-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(243, 238, 228, 0.86);
+  margin-bottom: 10px;
+}
+
+.wiz-location-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wiz-loc-chip {
+  padding: 7px 12px;
+  border-radius: 2px;
+  border: 1px solid rgba(243, 238, 228, 0.20);
+  background: rgba(250, 247, 241, 0.04);
+  color: rgba(243, 238, 228, 0.86);
+  font: 500 12px var(--font-manrope), Manrope, sans-serif;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.wiz-loc-chip:hover {
+  border-color: rgba(185, 154, 98, 0.56);
+  color: #FAF7F1;
+}
+
+.wiz-loc-chip.is-selected {
+  border-color: #CBB07A;
+  background: rgba(185, 154, 98, 0.22);
+  color: #FAF7F1;
+}
+
+/* Step 4: Institutions Search, Chips, List & Empty State */
+.wiz-search-wrap {
+  margin-bottom: 12px;
+}
+
+.wiz-selected-area {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: rgba(27, 94, 64, 0.24);
+  border: 1px solid rgba(143, 200, 169, 0.30);
+}
+
+.wiz-selected-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8FC8A9;
+  margin-bottom: 7px;
+}
+
+.wiz-selected-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wiz-selected-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 10px;
+  border-radius: 2px;
+  background: rgba(10, 23, 16, 0.72);
+  border: 1px solid rgba(185, 154, 98, 0.44);
+  color: #FAF7F1;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.wiz-selected-chip button {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: none;
+  color: rgba(243, 238, 228, 0.65);
+  cursor: pointer;
+  padding: 1px;
+}
+
+.wiz-selected-chip button:hover {
+  color: #FCA5A5;
+}
+
+.wiz-open-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  margin-bottom: 12px;
+  text-align: left;
+  border-radius: 4px;
+  border: 1px dashed rgba(185, 154, 98, 0.45);
+  background: rgba(185, 154, 98, 0.07);
+  color: #FAF7F1;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.wiz-open-option:hover {
+  background: rgba(185, 154, 98, 0.14);
+}
+
+.wiz-open-option.is-selected {
+  border-style: solid;
+  border-color: #CBB07A;
+  background: rgba(27, 94, 64, 0.34);
+}
+
+.wiz-open-icon {
+  color: #CBB07A;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.wiz-open-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wiz-open-text strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.wiz-open-text small {
+  font-size: 11.5px;
+  color: rgba(243, 238, 228, 0.72);
+}
+
+.wiz-inst-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 230px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.wiz-inst-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  text-align: left;
+  border-radius: 4px;
+  border: 1px solid rgba(243, 238, 228, 0.16);
+  background: rgba(250, 247, 241, 0.03);
+  color: #FAF7F1;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.wiz-inst-item:hover {
+  border-color: rgba(185, 154, 98, 0.50);
+  background: rgba(250, 247, 241, 0.07);
+}
+
+.wiz-inst-item.is-selected {
+  border-color: #CBB07A;
+  background: rgba(27, 94, 64, 0.30);
+}
+
+.wiz-inst-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.wiz-inst-info strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #FAF7F1;
+}
+
+.wiz-inst-loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: rgba(243, 238, 228, 0.70);
+}
+
+.wiz-inst-courses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 3px;
+}
+
+.wiz-inst-tag {
+  font-size: 10.5px;
+  color: #8FC8A9;
+  background: rgba(143, 200, 169, 0.10);
+  border: 1px solid rgba(143, 200, 169, 0.24);
+  padding: 2px 7px;
+  border-radius: 2px;
+}
+
+.wiz-empty-state {
+  padding: 20px 16px;
+  border-radius: 4px;
+  border: 1px solid rgba(243, 238, 228, 0.12);
+  background: rgba(250, 247, 241, 0.03);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: rgba(243, 238, 228, 0.76);
+  font-size: 12.5px;
+}
+
+.wiz-empty-title {
+  margin: 0;
+  font-weight: 600;
+  color: #FAF7F1;
+  font-size: 13px;
+}
+
+.wiz-empty-desc {
+  margin: 0;
+  max-width: 44ch;
+  line-height: 1.5;
+  font-size: 12px;
+  color: rgba(243, 238, 228, 0.68);
+}
+
+.wiz-empty-cta {
+  margin-top: 6px;
+  padding: 7px 14px;
+  border-radius: 2px;
+  border: 1px solid rgba(185, 154, 98, 0.48);
+  background: rgba(185, 154, 98, 0.14);
+  color: #FAF7F1;
+  font: 600 12px var(--font-manrope), Manrope, sans-serif;
+  cursor: pointer;
+}
+
+.wiz-empty-cta:hover {
+  background: rgba(185, 154, 98, 0.26);
+}
+
+.wiz-spinner {
+  color: #CBB07A;
+  animation: wizSpin 0.9s linear infinite;
+}
+
+@keyframes wizSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Step 6 Review Strip */
+.wiz-review-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 10px 13px;
+  border-radius: 4px;
+  background: rgba(250, 247, 241, 0.04);
+  border: 1px solid rgba(243, 238, 228, 0.14);
+  font-size: 12px;
+  color: rgba(243, 238, 228, 0.82);
+}
+
+.wiz-review-strip strong {
+  color: #CBB07A;
+  font-weight: 600;
+}
+
+/* Wizard Navigation Footer */
+.wiz-nav-footer {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(243, 238, 228, 0.10);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wiz-btn-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 46px;
+  padding: 0 18px;
+  border-radius: 2px;
+  border: 1px solid rgba(243, 238, 228, 0.26);
+  background: transparent;
+  color: rgba(243, 238, 228, 0.88);
+  font: 600 13.5px var(--font-manrope), Manrope, sans-serif;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.wiz-btn-back:hover:not(:disabled) {
+  border-color: #CBB07A;
+  background: rgba(250, 247, 241, 0.08);
+  color: #FAF7F1;
+}
+
+.wiz-btn-back:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.enq-submit-btn.wiz-btn-next {
+  margin-top: 0;
+  width: auto;
+  min-width: 170px;
+  height: 46px;
+  padding: 0 24px;
+}
+
+/* Confirmation Success State */
+.wiz-success-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 12px 0;
+}
+
+.wiz-success-icon {
+  color: #8FC8A9;
+  margin-bottom: 12px;
+}
+
+.wiz-success-text {
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: rgba(243, 238, 228, 0.82);
+  margin: 0 0 20px;
+}
+
+.wiz-summary-card {
+  width: 100%;
+  padding: 16px;
+  margin-bottom: 22px;
+  border-radius: 4px;
+  background: rgba(250, 247, 241, 0.05);
+  border: 1px solid rgba(243, 238, 228, 0.14);
+  border-left: 2px solid #CBB07A;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wiz-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  font-size: 13px;
+}
+
+.wiz-summary-row span {
+  color: rgba(243, 238, 228, 0.62);
+  flex-shrink: 0;
+}
+
+.wiz-summary-row strong {
+  color: #FAF7F1;
+  font-weight: 600;
+  text-align: right;
+}
+
+.wiz-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 2px;
+  border: 1px solid rgba(185, 154, 98, 0.48);
+  background: rgba(185, 154, 98, 0.10);
+  color: #FAF7F1;
+  font: 600 13px var(--font-manrope), Manrope, sans-serif;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.wiz-btn-secondary:hover {
+  background: rgba(185, 154, 98, 0.22);
+  border-color: #CBB07A;
+}
+
+@media (max-width: 640px) {
+  .wiz-dot-label {
+    display: none;
+  }
+
+  .wiz-dest-grid,
+  .wiz-course-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .wiz-nav-footer {
+    flex-direction: row;
+  }
+
+  .enq-submit-btn.wiz-btn-next {
+    min-width: 140px;
+    padding: 0 18px;
+  }
+
+  .wiz-summary-row {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .wiz-summary-row strong {
+    text-align: left;
+  }
+}
+
 /* ───── Deep-Forest Architectural Final Footer ───── */
 .pw-footer-dark {
   position: relative;
